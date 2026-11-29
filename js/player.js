@@ -7,6 +7,40 @@ import { sfx } from './audio.js';
 import { settleY } from './interiors.js';
 import { makeHuman, animateHuman } from './characters.js';
 import { clamp } from './util.js';
+import { zombies } from './zombies.js';
+import { npcs } from './npc.js';
+
+/* Characters between the camera and you turn see-through, so a brute in front of the lens never hides the fight. */
+const ghostMats = new Map(), seg = new THREE.Vector3(), rel = new THREE.Vector3(), ghosted = new Set();
+function ghostOf(m) {
+  let g = ghostMats.get(m);
+  if (!g) { g = m.clone(); g.transparent = true; g.opacity = 0.22; g.depthWrite = false; ghostMats.set(m, g); }
+  return g;
+}
+function setGhost(root, on) {
+  if (!!root.userData.ghost === on) return;
+  root.userData.ghost = on;
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    if (on) { o.userData.mat0 = o.material; o.material = ghostOf(o.material); o.castShadow = false; }
+    else if (o.userData.mat0) { o.material = o.userData.mat0; o.castShadow = true; }
+  });
+}
+function fadeOccluders(tx, ty, tz) {
+  const c = G.camera.position; seg.set(tx - c.x, ty - c.y, tz - c.z); const L = seg.length(); if (L < 0.5) return; seg.divideScalar(L);
+  const now = new Set();
+  const test = (o, r) => {
+    if (!o.mesh || !o.mesh.visible) return;
+    rel.set(o.pos.x - c.x, o.pos.y + 1.1 * r - c.y, o.pos.z - c.z);
+    const t = rel.dot(seg); if (t < 0 || t > L - 0.9) return;                     // only between the lens and you
+    const d = rel.addScaledVector(seg, -t).length();
+    if (d < 0.75 * r + 0.25) now.add(o.mesh);
+  };
+  for (const z of zombies) if (Math.abs(z.pos.x - tx) < 14 && Math.abs(z.pos.z - tz) < 14) test(z, z.k?.scale || 1);
+  for (const n of npcs) if (Math.abs(n.pos.x - tx) < 14 && Math.abs(n.pos.z - tz) < 14) test(n, 1);
+  for (const m of ghosted) if (!now.has(m)) { setGhost(m, false); ghosted.delete(m); }
+  for (const m of now) { setGhost(m, true); ghosted.add(m); }
+}
 
 export function createPlayer() {
   const look = G.save.player.look || { shirt: 0xc0503a, pants: 0x2f3e55, skin: 0x8d5a3b, hair: 0x1c1a22, hairStyle: 'spiky' };
@@ -98,4 +132,5 @@ export function followCamera(dt, x, y, z, dist, shoulder = 0) {
   G.camera.position.lerp(camPos, Math.min(1, dt * 14));
   G.camera.lookAt(camTarget);
   if (G.shake) { const k = G.shake * 0.6; G.camera.position.x += (Math.random() - 0.5) * k; G.camera.position.y += (Math.random() - 0.5) * k; }
+  fadeOccluders(camTarget.x, camTarget.y, camTarget.z);
 }

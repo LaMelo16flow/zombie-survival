@@ -34,6 +34,8 @@ Every decision changes where the story goes. Create your own faction, recruit su
 | Drive: get in/out · gas/brake · steer · horn | E · W/S · A/D · F | USE · stick · HIT |
 
 ## Build log
+Full development notes for each version: [DEVLOG.md](DEVLOG.md)
+
 - **v0.1** — 3D open world (1 km²), third-person character, camera, PC + touch controls
 - **v0.2** — zombies (walker, runner, brute), melee + guns, health/food/water/stamina, day–night cycle (night = more, faster zombies), flashlight, death screen
 - **v0.3** — 10 places to explore (town, gas station, farm, hospital, military fort, mall, lab, 3 faction camps), walk-in buildings, lootable crates that refill, backpack (eat/drink/heal), map with discovery, hordes guarding dangerous places
@@ -68,6 +70,7 @@ Every decision changes where the story goes. Create your own faction, recruit su
 - **v0.31** — survivors are people: each has a name, a personality (brave / cautious / hot-headed in a fight; kind / greedy / cheerful / grim / quiet at heart), a skill (medic, mechanic, hunter, cook, builder, scout), something they love and something they hate. Build a bond (Stranger → Acquaintance → Friend → Trusted → Loyal) by talking every day, giving gifts and helping; three personal quests each; help build their camp in four stages (shelter, fire & stash, wall — a safe place, workshop & garden — trading); recruit Friends, who fight by their personality, make things every day with their skill (for you, your base stockpile or their camp), speak up in the field, patch you up if they're medics, approve or disapprove of what you do — and leave if the bond breaks. New People screen (L)
 - **v0.32** — cinematic conversations: talking to a survivor, a member or a faction leader cuts to a film shot (letterbox bars, HUD hidden, over-the-shoulder camera on the speaker that slowly pushes in, the two of you facing each other, the speaker's head moving as they talk); story moments get a slow orbit while a narrator reads. Voice acting system: every dialogue line can have a recorded voice (ElevenLabs) — 10 survivor voices by personality, the three faction leaders and a narrator; barks are quieter with distance. Settings: Voices on/off, Cinematic conversations on/off
 - **v0.33** — the voices are in: 244 recorded lines (ElevenLabs) — 10 survivor voices (a woman and a man for each personality), Mara, Kane and Brother Elias, and a narrator for the story moments. Clips are cut from one take per actor and checked against a word-timed transcript
+- **v0.34** — playtest fixes: the camera no longer clips through house roofs and walls; zombies and people between the camera and you turn see-through; cars stop at deep water and parked cars are pulled out of lakes. Full notes in DEVLOG.md
 
 ## Saving to GitHub
 1. Create a fine-grained token: github.com → Settings → Developer settings → Personal access tokens → Fine-grained tokens → *Generate new token*.

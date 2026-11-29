@@ -1,6 +1,6 @@
 import * as THREE from '../lib/three.module.min.js';
 import { G } from './state.js';
-import { addFlat, heightAt, addBox, addCircle, addCullable, addOBox } from './world.js';
+import { addFlat, heightAt, addBox, addCircle, addCullable, addOBox, addSlab } from './world.js';
 import { addInteractable } from './interact.js';
 import { spawnGroup } from './zombies.js';
 import { toast, banner } from './ui.js';
@@ -69,7 +69,7 @@ function building(scene, x, z, w, d, h, color, roofColor = 0xc0574a) {
   const wall = (wx, wz, ww, wd) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(ww, h, wd), M(color));
     m.position.set(wx, h / 2, wz); m.castShadow = m.receiveShadow = true; g.add(m);
-    addBox(x + wx, z + wz, ww, wd);
+    addBox(x + wx, z + wz, ww, wd, y + h + 0.4);      // the height lets the camera know it can't pass through
   };
   wall(0, -d / 2, w, T);                 // back
   wall(-w / 2, 0, T, d); wall(w / 2, 0, T, d);  // sides
@@ -79,6 +79,7 @@ function building(scene, x, z, w, d, h, color, roofColor = 0xc0574a) {
   const floor = new THREE.Mesh(new THREE.BoxGeometry(w, 0.1, d), M(0x5b5048)); floor.position.y = 0.05; floor.receiveShadow = true; g.add(floor);
   const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, 0.3, d + 0.6), M(roofColor)); roof.position.y = h + 0.15; roof.castShadow = true; roof.userData.keep = true; g.add(roof);
   scene.add(g);
+  addSlab(x, z, w + 0.6, d + 0.6, y + h - 0.2, y + h + 0.6);   // the camera stays out of the roof
   buildings.push({ x, z, hw: w / 2, hd: d / 2, roof });
   registerDoor('d' + Math.round(x) + '_' + Math.round(z), x, z + d / 2, door, 0);
   return g;

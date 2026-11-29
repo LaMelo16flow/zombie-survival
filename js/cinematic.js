@@ -42,7 +42,7 @@ export const cinematic = {
       const rx = dz * act.side, rz = -dx * act.side;                 // over the player's shoulder
       // over the shoulder: a fixed distance from the speaker, to the side of the player's head
       const back = 3.0 - Math.min(t, 8) * 0.07;
-      cam.position.set(N.x - dx * back + rx * 1.15, N.y + 1.85, N.z - dz * back + rz * 1.15);
+      cam.position.set(N.x - dx * back + rx * 1.45, N.y + 1.85, N.z - dz * back + rz * 1.45);
       tgt.set(N.x + rx * 0.35, N.y + 1.45, N.z + rz * 0.35);
       cam.lookAt(tgt);
       // the two face each other

@@ -103,11 +103,16 @@ export function addOBox(x, z, w, d, rot) {
   const r = Math.hypot(w, d) / 2; insert(c, x - r, z - r, x + r, z + r); return c;
 }
 export function addCircle(x, z, r) { const c = { t: 0, x, z, r }; insert(c, x - r, z - r, x + r, z + r); return c; }
+// A roof or ceiling slab: only the camera treats it as solid (people and zombies walk under it).
+export function addSlab(x, z, w, d, bottom, top) { const c = { t: 3, x, z, hw: w / 2, hd: d / 2, bottom, top }; insert(c, x - w / 2, z - d / 2, x + w / 2, z + d / 2); return c; }
 export function addBox(x, z, w, d, top) { const c = { t: 1, x, z, hw: w / 2, hd: d / 2, top }; insert(c, x - w / 2, z - d / 2, x + w / 2, z + d / 2); return c; }
 // Is this point inside something solid and tall (city towers)? Used to stop the camera going through walls.
 export function solidAt(x, y, z) {
   const list = grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL)));
-  if (list) for (const c of list) if (c.t === 1 && c.top !== undefined && y < c.top && Math.abs(x - c.x) < c.hw + 0.3 && Math.abs(z - c.z) < c.hd + 0.3) return true;
+  if (list) for (const c of list) {
+    if (c.t === 1 && c.top !== undefined && y < c.top && Math.abs(x - c.x) < c.hw + 0.3 && Math.abs(z - c.z) < c.hd + 0.3) return true;
+    if (c.t === 3 && y > c.bottom && y < c.top && Math.abs(x - c.x) < c.hw && Math.abs(z - c.z) < c.hd) return true;
+  }
   return false;
 }
 
@@ -134,7 +139,7 @@ export function collide(pos, r) {
         pos.x += ox * c.cs + oz * c.sn; pos.z += -ox * c.sn + oz * c.cs;
         c.touched = G_time();
       }
-    } else {
+    } else if (c.t === 1) {
       const nx = clamp(pos.x, c.x - c.hw, c.x + c.hw), nz = clamp(pos.z, c.z - c.hd, c.z + c.hd);
       const dx = pos.x - nx, dz = pos.z - nz, d2 = dx * dx + dz * dz;
       if (d2 < r * r) {

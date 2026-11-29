@@ -455,7 +455,7 @@ export function openPeople() {
 let medicCd = 0, barkT = 8, wasFighting = new Set();
 export const survivorSystem = {
   init() {
-    G.people = { attachMember, person, people, say, talk, openPeople, bond, tierName };
+    G.people = { attachMember, person, people, say, talk, openPeople, bond, tierName, bubbles };
     G.openPeople = openPeople;
     layer = document.createElement('div'); layer.id = 'bubbles'; document.body.appendChild(layer);
     const s = S();

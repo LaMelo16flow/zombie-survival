@@ -54,6 +54,13 @@ const wheelGeo = merge([paint(new THREE.CylinderGeometry(0.42, 0.42, 0.32, 12).r
 export const vehicles = [];
 function spawnVehicle(data) {
   const T = TYPES[data.type];
+  // a car left in a lake (or an old save's spawn) is pulled out onto the nearest dry ground
+  if (heightAt(data.x, data.z) < WATER + 0.3) {
+    search: for (let r = 3; r < 80; r += 3) for (let a = 0; a < 6.28; a += 0.4) {
+      const x = data.x + Math.sin(a) * r, z = data.z + Math.cos(a) * r;
+      if (heightAt(x, z) > WATER + 0.8 && heightAt(x + 3, z) > WATER + 0.5 && heightAt(x - 3, z) > WATER + 0.5 && heightAt(x, z + 3) > WATER + 0.5 && heightAt(x, z - 3) > WATER + 0.5) { data.x = x; data.z = z; break search; }
+    }
+  }
   const g = new THREE.Group();
   const body = new THREE.Mesh(bodyGeo(data.type, data.color), MAT); body.castShadow = true; g.add(body);
   const wheels = [];
@@ -130,6 +137,14 @@ function drive(dt) {
   const h = v.g.rotation.y;
   const before = { x: v.pos.x, z: v.pos.z };
   v.pos.x += Math.sin(h) * v.speed * dt; v.pos.z += Math.cos(h) * v.speed * dt;
+  // deep water stops the car at the shore (shallow water only slows it)
+  const nose = Math.sign(v.speed || 1) * T.len / 2;
+  const hNose = heightAt(v.pos.x + Math.sin(h) * nose, v.pos.z + Math.cos(h) * nose);
+  if (hNose < WATER - 1.4 && hNose < heightAt(before.x, before.z) - 0.05) {          // getting deeper: stop (driving out is fine)
+    v.pos.x = before.x; v.pos.z = before.z;
+    if (Math.abs(v.speed) > 6) { shake(0.12); toast('Too deep to drive through.', 1.5); }
+    v.speed = 0;
+  }
   // collisions: test a circle at the front and at the back (our own body collider is taken out while we test)
   if (v.dyn) { removeCollider(v.dyn); v.dyn = null; }
   let hit = 0;
