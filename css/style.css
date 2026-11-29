@@ -274,3 +274,16 @@ input[type=range] { padding: 0; accent-color: var(--flare); border: 0; backgroun
   font: 500 13px/1.3 var(--ui); text-align: center; box-shadow: 0 4px 14px rgba(0,0,0,.35); white-space: normal; }
 .bubble::after { content: ''; position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%); border: 6px solid transparent; border-bottom: 0; border-top-color: rgba(14,20,24,.86); }
 [data-device=phone] .bubble { font-size: 11px; max-width: 180px; }
+
+/* ---------- Cinematic conversations (v0.32) ---------- */
+body::before, body::after { content: ''; position: fixed; left: 0; right: 0; height: 9vh; background: #000; z-index: 4; pointer-events: none; transition: transform .45s cubic-bezier(.2,.8,.2,1); }
+body::before { top: 0; transform: translateY(-100%); }
+body::after { bottom: 0; transform: translateY(100%); }
+body.cine::before, body.cine::after { transform: none; }
+body.cine #hud, body.cine #bubbles { opacity: 0; transition: opacity .3s; }
+#hud { transition: opacity .3s; }
+body.cine #modal { background: linear-gradient(to left, rgba(0,0,0,.5), transparent 60%); backdrop-filter: none; -webkit-backdrop-filter: none; }
+body.cine #modal.dialog { align-items: flex-end; justify-content: center; padding-right: 3vw; }
+body.cine #modal.dialog .panel { width: min(470px, 46vw); max-height: 78vh; background: rgba(16,26,34,.82); }
+@media (max-height: 500px) { body.cine #modal.dialog .panel { width: min(430px, 50vw); max-height: 80vh; padding: 14px; } }
+@media (prefers-reduced-motion: reduce) { body::before, body::after { transition: none; } }

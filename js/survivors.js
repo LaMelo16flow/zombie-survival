@@ -134,7 +134,7 @@ const bubbles = [];
 export function line(p, key) { return LINES[p.heart]?.[key] || ''; }
 export function say(p, key, n = live.get(p.id) || npcOf(p)) {
   const text = line(p, key); if (!text) return '';
-  G.voice?.speak(p, key);
+  G.voice?.speak(p, key, n);
   if (n && n.alive) bubble(n, text);
   return text;
 }

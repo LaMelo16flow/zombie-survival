@@ -236,7 +236,7 @@ export const storySystem = {
     if (doc && Math.hypot(doc.pos.x - G.player.pos.x, doc.pos.z - G.player.pos.z) < 6) { const s = G.save.stats; s.hp = Math.min(s.maxHp, s.hp + dt * 1.5); }
     checkT -= dt; if (checkT > 0) return; checkT = 0.5;
     const ch = chapter(); if (ch > (S().chapter || 1)) { S().chapter = ch; G.banner?.(CHAPTERS[ch], 'CHAPTER ' + ch, 4); }
-    for (const E of EVENTS) if (!S().done[E.id] && E.when()) { S().done[E.id] = day(); E.run(); return; }
+    for (const E of EVENTS) if (!S().done[E.id] && E.when()) { S().done[E.id] = day(); G.narrateNext = true; E.run(); G.narrateNext = false; return; }
     for (const E of ENDINGS) if (!S().endings.includes(E.id) && E.when()) { showEnding(E); return; }
   }
 };

@@ -265,6 +265,7 @@ addEventListener('keydown', e => { if (G.paused && !document.querySelector('#mod
 // choices: [{ label, fn, disabled?, note? }]
 export function showChoice(title, text, choices, { lock = false } = {}) {
   G.lockModal = lock;
+  if (G.narrateNext) { G.narrateNext = false; G.cinematic?.narrate(); G.voice?.narrate(text); }
   showModal(`<div class="panel"><h2>${title}</h2><p>${text}</p><div class="choices">
     ${choices.map((c, i) => `<button data-c="${i}" ${c.disabled ? 'disabled' : ''}><span class="k">${i + 1}</span><span>${c.label}${c.note ? `<small>${c.note}</small>` : ''}</span></button>`).join('')}
     </div></div>`, 'dialog');

@@ -10,6 +10,7 @@ import { toon } from './style.js';
 import { fortifyCamp } from './defenses.js';
 import { addFlag } from './props.js';
 import { attachMember, person } from './survivors.js';
+import { LEADER_LINES } from './lines.js';
 
 export const FACTIONS = {
   haven:  { name: 'Riverside Haven', leader: 'Mara', shirt: 0x5a7a4a, css: '#7fb069', loc: 'haven',
@@ -47,7 +48,7 @@ export const karma = d => { G.save.karma += d; };
 function spawnCamp(f) {
   const F = FACTIONS[f], L = LOCATIONS.find(l => l.id === F.loc);
   if (G.save.factions.destroyed.includes(f)) return;
-  const leader = spawnNPC({ name: F.leader, faction: f, role: 'leader', shirt: F.shirt, hat: F.hat, x: L.x, z: L.z - 4, hp: 200, weapon: 'pistol' });
+  const leader = F.npc = spawnNPC({ name: F.leader, faction: f, role: 'leader', shirt: F.shirt, hat: F.hat, x: L.x, z: L.z - 4, hp: 200, weapon: 'pistol' });
   leader.talk = addInteractable({ getPos: () => leader.pos, r: 2.6, enabled: () => leader.alive && relation(f) !== 'hostile',
     label: () => `Talk to ${F.leader} (${F.name})`, action: () => talkToLeader(f) });
   fortifyCamp(L, f, F, relation);
@@ -77,7 +78,8 @@ function trade(f) {
 
 export function talkToLeader(f) {
   const F = FACTIONS[f], fs = G.save.factions, rel = relation(f), mine = fs.player;
-  const greet = { friendly: 'Good to see you, friend.', ally: 'Our people stand with yours.', neutral: 'State your business.' }[rel] || '...';
+  const greet = LEADER_LINES[f][rel] || LEADER_LINES[f].neutral;
+  G.cinematic?.focus(F.npc); G.voice?.leader(f, greet);
   const choices = [
     { label: 'Trade', fn: () => trade(f) },
     { label: 'Is there work for me?', fn: () => G.story?.offerWork(f) || showChoice(F.leader, '"Nothing right now. Come back another day."', [{ label: 'OK' }]) }

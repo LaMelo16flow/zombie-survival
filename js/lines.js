@@ -132,3 +132,10 @@ export const LINES = {
   }
 };
 export const LINE_KEYS = Object.keys(LINES.kind);
+
+// Faction leaders greet you by how they see you.
+export const LEADER_LINES = {
+  haven: { neutral: "State your business. We help people here, but we're not fools.", friendly: 'Good to see you, friend. The children keep asking about you.', ally: 'Our people stand with yours. Whatever comes, we face it together.' },
+  wolves: { neutral: "You've got guts, walking in here. Talk fast.", friendly: 'Look who it is. The Wolves remember who is useful.', ally: 'Say the word, and the Wolves ride with you.' },
+  order: { neutral: 'The Signal told me you would come. Speak, child.', friendly: 'The Signal smiles on you. Few are so blessed.', ally: 'Together we will carry the Signal to every corner of this dead world.' }
+};

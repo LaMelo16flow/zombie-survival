@@ -1,7 +1,7 @@
 # Regenerates sw.js with the list of every game file. Run after adding files:  python3 tools-make-sw.py
 import os, re
 ver = re.search(r"VERSION = '([^']+)'", open('js/state.js').read()).group(1)
-files = ['./', 'index.html', 'manifest.webmanifest', 'css/style.css']
+files = ['./', 'index.html', 'manifest.webmanifest', 'css/style.css', 'audio/voice/manifest.json']   # voice clips are cached as they play
 for d in ['js', 'lib', 'icons']:
     files += sorted(f'{d}/{f}' for f in os.listdir(d))
 tpl = open('sw.template.js').read()

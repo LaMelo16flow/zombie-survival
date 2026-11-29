@@ -8,7 +8,7 @@ import { isTouch } from './input.js';
 */
 const KEY = 'deadground.settings';
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
-export const settings = Object.assign({ quality: 'auto', outlines: true, sens: 1, invertY: false, fps: false, tips: true }, load());
+export const settings = Object.assign({ quality: 'auto', outlines: true, sens: 1, invertY: false, fps: false, tips: true, voices: true, cinematic: true }, load());
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch {} };
 
 const LEVELS = ['low', 'medium', 'high'];
@@ -57,6 +57,8 @@ export function openGameSettings(back) {
     <h3>Look sensitivity</h3><input type="range" id="st-sens" min="0.3" max="2.5" step="0.1" value="${settings.sens}">
     <h3>Invert look up/down</h3><div class="tabs">${opt('invertY', false, 'Normal')}${opt('invertY', true, 'Inverted')}</div>
     <h3>Show FPS</h3><div class="tabs">${opt('fps', false, 'Off')}${opt('fps', true, 'On')}</div>
+    <h3>Voices</h3><div class="tabs">${opt('voices', true, 'On')}${opt('voices', false, 'Off')}</div>
+    <h3>Cinematic conversations</h3><div class="tabs">${opt('cinematic', true, 'On')}${opt('cinematic', false, 'Off')}</div>
     <h3>Tutorial tips</h3><div class="tabs">${opt('tips', true, 'On')}${opt('tips', false, 'Off')}</div>
     <button class="primary" id="st-back">Done</button></div>`);
   document.querySelectorAll('[data-set]').forEach(b => b.onclick = () => {

@@ -17,6 +17,8 @@ import { interactSystem } from './interact.js';
 import { npcSystem } from './npc.js';
 import { factionSystem } from './factions.js';
 import { survivorSystem } from './survivors.js';
+import { cinematic } from './cinematic.js';
+import { initVoice } from './voice.js';
 import { storySystem } from './story.js';
 import { effectsSystem } from './effects.js';
 import { weatherSystem } from './weather.js';
@@ -109,12 +111,14 @@ function loop(now) {
   else if (!G.running) { G.time += dt; G.sky.update(G.camera, dt); G.water.time.value += dt; G.camera.position.set(Math.sin(G.time * 0.05) * 60, 30, Math.cos(G.time * 0.05) * 60); G.camera.lookAt(0, 8, 0); }
   updateCulling(dt, G.camera.position, G.scene.fog.far, G.drawScale || 1);
   trackFrame(dt);
+  cinematic.update(dt);
   if (settings.outlines) G.outline.render(G.scene, G.camera); else G.renderer.render(G.scene, G.camera);
 }
 
 initRenderer();
 initInput(canvas);
 buildWorld();
+G.cinematic = cinematic; initVoice();
 G.grassMeshes = G_grass; G.trigger = trigger; G.saveNow = saveLocal; G.settings = settings; G.openGameSettings = openGameSettings;
 initSettings();
 initInstall();
