@@ -7,6 +7,30 @@ Every round follows the same loop: **playtest → pick the biggest problems → 
 
 ---
 
+## v0.36 — Horde nights and supply runs
+
+**Why:** once you had a base, nothing ever threatened it again after the one-time siege in the story. Walls, traps and guards had little purpose, and members could only follow you or stand still.
+
+**Changes**
+- **Horde nights** (`js/horde.js`): every 4th night from day 4, once you own a base.
+  - 18:00 warning (banner + message): "A horde is gathering. It will hit your base at 21:00."
+  - Three waves — 21:00, 22:30 and after midnight — spawned 45–65 m out from three directions and walking to the base. Size grows with the day (6 + 1.2 × day + 3 per wave, max 40); brutes and screamers join from day 8, exploders and armoured zombies from day 12.
+  - **If you're there:** fight it out. Alive at dawn = you held: ammo, medicine and scrap from the bodies, and every member's bond goes up.
+  - **If you're away:** walls, stone walls, gates, barricades, spike traps, towers and torches around the base add up to a defence score, plus 4 per guard (more for brave or Trusted ones). Beat a sixth of the night's zombies and they hold; if not, half the stockpile is gone, guards are hurt and one may die.
+  - The base menu now shows the next horde night.
+- **Supply runs:** a new order when you talk to a member. They leave for ~6 hours, then come back with loot from their skill (×1.5 if brave, ×1.5 if Trusted), plus scrap and sometimes food. Risk of coming back hurt: 10 %, less for cautious people, more for hot-heads and at night. People on a run aren't in the world, and a saved game remembers they're away.
+
+**Tested** (headless Chrome, scripted)
+- Claimed Miller Farm, recruited two members, sent one on a run: she disappeared, came back after 6 game hours with ammo and scrap and full health.
+- Day 4: warning at 18:00, wave 1 at 21:00 (14 zombies walking in from the fields), wave 2 at 22:30, wave 3 after midnight, "Dawn — You held the line" with the loot.
+- No console errors.
+
+**Known issues / next**
+- The away-from-base outcome was only checked by reading the code path, not by a scripted night.
+- Horde zombies don't target walls you built (only doors and gates can be broken), so walls are very strong.
+
+---
+
 ## v0.35 — Survivor stories: choices that come from your people
 
 **Why:** after v0.31 every survivor had a personality, but nothing *happened* between them. The game needed moments where the people you collected pull you in different directions.

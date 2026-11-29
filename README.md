@@ -72,6 +72,7 @@ Full development notes for each version: [DEVLOG.md](DEVLOG.md)
 - **v0.33** — the voices are in: 244 recorded lines (ElevenLabs) — 10 survivor voices (a woman and a man for each personality), Mara, Kane and Brother Elias, and a narrator for the story moments. Clips are cut from one take per actor and checked against a word-timed transcript
 - **v0.34** — playtest fixes: the camera no longer clips through house roofs and walls; zombies and people between the camera and you turn see-through; cars stop at deep water and parked cars are pulled out of lakes. Full notes in DEVLOG.md
 - **v0.35** — survivor stories: quarrels in your crew, a bitten stranger knocking at night, Wolves shaking down a camp you built, graves for the fallen, keepsakes from Loyal friends; two new endings (Found Family, Nobody Left)
+- **v0.36** — horde nights every 4th night from day 4 (three growing waves on your base; guards and defences hold it if you're away); supply runs: send a member out for loot from their skill, with some risk
 
 ## Saving to GitHub
 1. Create a fine-grained token: github.com → Settings → Developer settings → Personal access tokens → Fine-grained tokens → *Generate new token*.

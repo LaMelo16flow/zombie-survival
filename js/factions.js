@@ -114,7 +114,7 @@ export function dismissMember(n) {
 }
 export function setMemberMode(n, mode, home) { setMode(n, mode); if (home) { n.home = { ...home }; n.data.hx = home.x; n.data.hz = home.z; n.data.atBase = false; } if (mode === 'follow') n.data.camp = null; }
 
-function spawnMember(data) {
+export function spawnMember(data) {
   const mine = G.save.factions.player;
   const p = data.pid && person(data.pid);
   const n = spawnNPC({ name: data.name, role: 'member', faction: null, shirt: new THREE.Color(mine.color).getHex(), hairStyle: p?.look?.hairStyle, x: data.x, z: data.z, weapon: data.weapon, data, hp: 100 });
@@ -202,7 +202,8 @@ function claimBase(L) {
 function manageBase(L) {
   const mine = G.save.factions.player, s = mine.stock, inv = G.save.inv;
   const guards = mine.members.filter(m => m.mode === 'guard' && m.atBase).length;
-  showChoice(`${esc(mine.name)} — ${L.name}`, `Guards at base: ${guards} (each finds 1 food + 1 water a day).<br>Stockpile: ${Object.entries(s).filter(([, v]) => v > 0).map(([k, v]) => `${v} ${k}`).join(', ') || 'empty'}<br><small>Members guarding here also make things with their skills.</small>`, [
+  const nextH = (() => { let d = G.save.world.day; while (!(d >= 4 && d % 4 === 0)) d++; return d; })();
+  showChoice(`${esc(mine.name)} — ${L.name}`, `Next horde night: <b>day ${nextH}</b>${nextH === G.save.world.day ? ' (tonight at 21:00)' : ''}. Guards and walls, traps and towers around the base hold it if you're away.<br>Guards at base: ${guards} (each finds 1 food + 1 water a day).<br>Stockpile: ${Object.entries(s).filter(([, v]) => v > 0).map(([k, v]) => `${v} ${k}`).join(', ') || 'empty'}<br><small>Members guarding here also make things with their skills.</small>`, [
     { label: 'Collect the stockpile', disabled: !Object.values(s).some(v => v > 0), fn: () => { for (const [k, v] of Object.entries(s)) { inv[k] = (inv[k] || 0) + v; s[k] = 0; } toast('Collected the stockpile.'); } },
     { label: 'Order followers to guard the base', fn: () => { for (const n of members()) if (n.mode === 'follow') { setMode(n, 'guard'); n.home = { x: L.x + (Math.random() - 0.5) * L.r, z: L.z + (Math.random() - 0.5) * L.r }; n.data.hx = n.home.x; n.data.hz = n.home.z; n.data.atBase = true; } toast('They take up positions.'); } },
     { label: 'Sleep until morning', note: 'Heals you fully', fn: () => {
@@ -221,7 +222,7 @@ export const factionSystem = {
     G.npcList = () => npcs;
     for (const f of Object.keys(FACTIONS)) spawnCamp(f);
     if (fs.player) {
-      for (const m of fs.player.members) spawnMember(m);
+      for (const m of fs.player.members) if (!m.away) spawnMember(m);   // people out on a supply run come back later
       if (fs.player.base) buildBaseVisuals(LOCATIONS.find(l => l.id === fs.player.base));
     }
     // claim/manage points at every location

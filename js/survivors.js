@@ -350,6 +350,7 @@ function talkMember(p, n) {
   const quote = say(p, greetKey(p), n);
   const choices = [chatChoice(p, n), giftChoice(p, n, () => talkMember(p, n)), questChoice(p, n, () => talkMember(p, n)),
     { label: n.mode === 'follow' ? 'Hold this position' : 'Follow me', fn: () => setMemberMode(n, n.mode === 'follow' ? 'guard' : 'follow') }];
+  choices.push({ label: 'Go on a supply run', note: `About 6 hours. ${SKILLS[p.skill].label}s bring back ${Object.keys(SKILLS[p.skill].makes).map(k => GOOD_NAME[k]).join(' and ')}, plus scrap. There is some risk.`, fn: () => G.crewOrders?.sendOnRun(n) });
   if (p.out >= 2) choices.push({ label: 'Go back and run your camp', note: 'They guard it and add what they make to it', fn: () => { setMemberMode(n, 'guard', { x: p.hx, z: p.hz }); n.data.camp = p.id; } });
   choices.push({ label: 'Part ways', note: 'They leave your faction', fn: () => { bond(p, -10, true); leaveYou(p); } }, { label: 'Leave' });
   G.cinematic?.focus(n);
