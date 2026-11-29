@@ -8,6 +8,7 @@ import { heightAt, addCircle } from './world.js';
 import { toast, showChoice, showModal, showHub, closeModal, esc } from './ui.js';
 import { toon } from './style.js';
 import { fortifyCamp } from './defenses.js';
+import { addFlag } from './props.js';
 
 export const FACTIONS = {
   haven:  { name: 'Riverside Haven', leader: 'Mara', shirt: 0x5a7a4a, css: '#7fb069', loc: 'haven',
@@ -201,7 +202,7 @@ const claimable = L => !L.faction && G.save.world.discovered.includes(L.id) && !
 
 function buildBaseVisuals(L) {
   const mine = G.save.factions.player;
-  const flag = G.addFlag(L.x + 3, L.z + 3, new THREE.Color(mine.color).getHex(), 7);   // waves in the wind
+  const flag = addFlag(L.x + 3, L.z + 3, new THREE.Color(mine.color).getHex(), 7);   // waves in the wind
   addCircle(L.x + 3, L.z + 3, 0.3);
   const mat = toon(0x8a6342);
   for (let i = 0; i < 14; i++) {
