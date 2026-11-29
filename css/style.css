@@ -280,7 +280,8 @@ body::before, body::after { content: ''; position: fixed; left: 0; right: 0; hei
 body::before { top: 0; transform: translateY(-100%); }
 body::after { bottom: 0; transform: translateY(100%); }
 body.cine::before, body.cine::after { transform: none; }
-body.cine #hud, body.cine #bubbles, body.cine #touch { opacity: 0; transition: opacity .3s; }
+body.cine #hud, body.cine #touch { opacity: 0; transition: opacity .3s; }
+body.cine #bubbles { display: none; }
 #hud { transition: opacity .3s; }
 body.cine #modal { background: linear-gradient(to left, rgba(0,0,0,.5), transparent 60%); backdrop-filter: none; -webkit-backdrop-filter: none; }
 body.cine #modal.dialog { align-items: flex-end; justify-content: center; padding-right: 3vw; }

@@ -7,6 +7,33 @@ Every round follows the same loop: **playtest → pick the biggest problems → 
 
 ---
 
+## v0.35 — Survivor stories: choices that come from your people
+
+**Why:** after v0.31 every survivor had a personality, but nothing *happened* between them. The game needed moments where the people you collected pull you in different directions.
+
+**Changes**
+- New story events (`js/stories.js`), at most one a day, never the same kind twice in a row, all written to the journal:
+  - **A quarrel** — one of your members catches another (greedy or hot-headed) hiding food. Take a side (+8 / −12 bond), share it out (2 food, karma +1), or stay out of it (both −4).
+  - **A knock in the night** — near your base or a survivor's camp, a stranger with a bloody bandage begs to come in. 40 % of them are bitten. Let them in (a new survivor joins… or turns into a runner at night), spend medicine to check the wound (then send them away or end it quietly — grim members respect it, kind ones don't), or turn them away (kind members disapprove).
+  - **A shakedown** — Iron Wolves lean on a camp you helped build. Pay 6 scrap (+15 bond), fight them off (four hostile raiders wait at the camp until tomorrow: win → +20 bond, Wolves −10; don't show up → the camp is emptied, −15), or look away (−20, greedy members approve).
+  - **A grave** — the day after a member dies, the crew gathers. Say a few words (everyone's bond up, karma +1) or keep moving (grim approves, kind is hurt).
+  - **A keepsake** — a Loyal survivor gives you their lucky charm: +10 max health for good.
+- Two new endings: **Found Family** (day 8+, five people at Trusted or better, two walled camps, karma 5+) and **Nobody Left** (day 10+, robbed three or more survivors and nobody trusts you).
+- Robberies are now counted, and any NPC can be made hostile on its own (`forceHostile`) — used for the raiders.
+- Conversations: if the speaker is right behind you, you turn see-through so you don't block the shot; speech bubbles are hidden during conversations.
+
+**Tested** (headless Chrome, scripted)
+- Recruited a greedy and a kind survivor → the quarrel picked the greedy one as the food thief and offered all four choices.
+- Grave, keepsake and knock events open with the right text and choices.
+- Shakedown → "Fight them off" spawned 4 hostile raiders at the camp; killing them cleared the raid and raised the owner's bond to 20.
+- No console errors.
+
+**Known issues / next**
+- The stranger at the door is not shown as a person yet (the scene orbits around you).
+- Story events have no recorded voice-over (their text includes names); the survivors involved still speak their own recorded lines.
+
+---
+
 ## v0.34 — Playtest fixes: camera, roofs, cars and water
 
 **Playtest findings** (from filming the trailers)

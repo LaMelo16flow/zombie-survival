@@ -87,6 +87,8 @@ const live = new Map();          // person id → their NPC this session
 const camps = new Map();         // person id → camp meshes
 const flames = [];
 
+// someone new who turns up (story events); they settle where they are
+export function makeStranger(x, z, bondV = 0) { const p = makePerson({ x, z, bond: bondV, met: true }); spawnPerson(p); return p; }
 function makePerson(o = {}) {
   const sex = o.sex || (Math.random() < 0.5 ? 'f' : 'm');
   const skill = o.skill || pick(Object.keys(SKILLS));
@@ -375,6 +377,7 @@ function rob(p, n) {
   inv.scrap += 1 + Math.floor(Math.random() * 3); inv.ammo += Math.floor(Math.random() * 4); inv.food += 1;
   for (const [k, v] of Object.entries(p.stash)) inv[k] = (inv[k] || 0) + v; p.stash = {};
   karma(-3); changeRep('wolves', 5); changeRep('haven', -6);
+  S().robbed = (S().robbed || 0) + 1;
   bond(p, -60); p.afraid = day() + 3; say(p, 'robbed', n);
   witness('cruel', n, p);
   toast(`You take ${esc(p.name)}'s supplies. They run.`); n.role = 'gone'; n.home = { x: n.pos.x + 80, z: n.pos.z + 80 }; live.delete(p.id);

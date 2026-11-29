@@ -177,6 +177,10 @@ const ENDINGS = [
     text: () => `With Riverside Haven at your side and the lie of the Signal gone, ${esc(mine().name)} becomes a real town. Children play behind the walls again.` },
   { id: 'choir', title: "The Signal's Choir", when: () => has('servedSignal') && G.save.factions.rep.order >= 70,
     text: () => 'You lead the dead to the unbelievers night after night. You never learn the Signal was only a machine. You die certain you were chosen.' },
+  { id: 'family', title: 'Found Family', when: () => { const ps = G.save.people?.list || []; return day() >= 8 && G.save.karma >= 5 && ps.filter(p => !p.dead && p.bond >= 60).length >= 5 && ps.filter(p => !p.dead && p.out >= 3).length >= 2; },
+    text: () => `It happens on an ordinary evening: five fires, five camps, five people who would walk into the dark for you — and you for them. ${(G.save.people.list.filter(p => !p.dead && p.bond >= 60).map(p => esc(p.name)).slice(0, 5).join(', '))}. The world ended. You built a family anyway.` },
+  { id: 'nobody', title: 'Nobody Left', when: () => { const ps = G.save.people?.list || []; return day() >= 10 && (G.save.people?.robbed || 0) >= 3 && !ps.some(p => !p.dead && p.bond >= 35); },
+    text: () => 'You took what you wanted, from whoever had it. Now when people see you on the road, they run. You have full pockets and no one to share a fire with.' },
   { id: 'lone', title: 'Lone Survivor', when: () => !mine() && day() >= 15,
     text: () => 'Fifteen days. No flag, no friends, no one to lose. You are still alive — and the road keeps going.' }
 ];

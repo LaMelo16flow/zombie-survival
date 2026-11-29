@@ -17,7 +17,7 @@ function ghostOf(m) {
   if (!g) { g = m.clone(); g.transparent = true; g.opacity = 0.22; g.depthWrite = false; ghostMats.set(m, g); }
   return g;
 }
-function setGhost(root, on) {
+export function setGhost(root, on) {
   if (!!root.userData.ghost === on) return;
   root.userData.ghost = on;
   root.traverse(o => {

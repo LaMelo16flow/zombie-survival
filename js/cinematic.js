@@ -6,6 +6,7 @@
 */
 import * as THREE from '../lib/three.module.min.js';
 import { G } from './state.js';
+import { setGhost } from './player.js';
 
 let act = null, hiddenT = 0;
 const tgt = new THREE.Vector3();
@@ -20,7 +21,7 @@ function start(mode, n) {
 }
 export function end() {
   if (!act) return;
-  act = null; document.body.classList.remove('cine');
+  act = null; document.body.classList.remove('cine'); setGhost(G.player.mesh, false);
   G.camera.clearViewOffset(); G.camera.updateProjectionMatrix();
   G.voice?.stop();
 }
@@ -45,6 +46,8 @@ export const cinematic = {
       cam.position.set(N.x - dx * back + rx * 1.45, N.y + 1.85, N.z - dz * back + rz * 1.45);
       tgt.set(N.x + rx * 0.35, N.y + 1.45, N.z + rz * 0.35);
       cam.lookAt(tgt);
+      // if you stand right in front of the lens, you turn see-through for the shot
+      setGhost(G.player.mesh, Math.hypot(cam.position.x - P.x, cam.position.z - P.z) < 1.5);
       // the two face each other
       G.player.mesh.rotation.y = Math.atan2(dx, dz);
       act.n.rot = Math.atan2(-dx, -dz); act.n.mesh.rotation.y = act.n.rot;

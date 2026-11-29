@@ -71,6 +71,7 @@ Full development notes for each version: [DEVLOG.md](DEVLOG.md)
 - **v0.32** — cinematic conversations: talking to a survivor, a member or a faction leader cuts to a film shot (letterbox bars, HUD hidden, over-the-shoulder camera on the speaker that slowly pushes in, the two of you facing each other, the speaker's head moving as they talk); story moments get a slow orbit while a narrator reads. Voice acting system: every dialogue line can have a recorded voice (ElevenLabs) — 10 survivor voices by personality, the three faction leaders and a narrator; barks are quieter with distance. Settings: Voices on/off, Cinematic conversations on/off
 - **v0.33** — the voices are in: 244 recorded lines (ElevenLabs) — 10 survivor voices (a woman and a man for each personality), Mara, Kane and Brother Elias, and a narrator for the story moments. Clips are cut from one take per actor and checked against a word-timed transcript
 - **v0.34** — playtest fixes: the camera no longer clips through house roofs and walls; zombies and people between the camera and you turn see-through; cars stop at deep water and parked cars are pulled out of lakes. Full notes in DEVLOG.md
+- **v0.35** — survivor stories: quarrels in your crew, a bitten stranger knocking at night, Wolves shaking down a camp you built, graves for the fallen, keepsakes from Loyal friends; two new endings (Found Family, Nobody Left)
 
 ## Saving to GitHub
 1. Create a fine-grained token: github.com → Settings → Developer settings → Personal access tokens → Fine-grained tokens → *Generate new token*.

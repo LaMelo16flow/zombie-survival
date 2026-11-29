@@ -48,7 +48,7 @@ export function spawnNPC(opts) {
 export function removeNPC(n) { G.scene.remove(n.mesh); const i = npcs.indexOf(n); if (i >= 0) npcs.splice(i, 1); }
 
 // Is this NPC hostile to the player right now?
-export const isHostile = n => n.faction && G.relation && G.relation(n.faction) === 'hostile';
+export const isHostile = n => n.forceHostile || (n.faction && G.relation && G.relation(n.faction) === 'hostile');
 
 function nearestZombie(n, range) {
   let best = null, bd = range;
