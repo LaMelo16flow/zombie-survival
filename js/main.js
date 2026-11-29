@@ -16,6 +16,7 @@ import { initHUD, updateHUD, uiSystem, banner } from './ui.js';
 import { interactSystem } from './interact.js';
 import { npcSystem } from './npc.js';
 import { factionSystem } from './factions.js';
+import { survivorSystem } from './survivors.js';
 import { storySystem } from './story.js';
 import { effectsSystem } from './effects.js';
 import { weatherSystem } from './weather.js';
@@ -82,7 +83,7 @@ function startGame(save) {
   document.getElementById('title').classList.add('hidden');
   document.getElementById('hud').classList.remove('hidden');
   createPlayer();
-  G.systems = [combatSystem, weatherSystem, dayNight, survival, zombieSystem, interactSystem, locationSystem, npcSystem, factionSystem, storySystem, storageSystem, effectsSystem, buildingSystem, vehicleSystem, craftingSystem, gatherSystem, animalSystem, bossSystem, characterSystem, missionSystem, regionSystem, defenseSystem, propSystem, tutorialSystem, uiSystem];
+  G.systems = [combatSystem, weatherSystem, dayNight, survival, zombieSystem, interactSystem, locationSystem, npcSystem, factionSystem, storySystem, storageSystem, effectsSystem, buildingSystem, vehicleSystem, craftingSystem, gatherSystem, animalSystem, bossSystem, characterSystem, missionSystem, regionSystem, defenseSystem, propSystem, survivorSystem, tutorialSystem, uiSystem];
   for (const s of G.systems) s.init?.();
   initHUD();
   input.enabled = true;

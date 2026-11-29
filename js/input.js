@@ -11,7 +11,7 @@ const KEYMAP = {
   ShiftLeft: 'sprint', ShiftRight: 'sprint', KeyE: 'interact', KeyF: 'attack', Space: 'dodge', KeyV: 'block', KeyR: 'shoot',
   KeyB: 'build', KeyM: 'map', KeyQ: 'faction', KeyJ: 'journal', KeyI: 'inventory', Escape: 'menu', KeyP: 'menu',
   Digit1: 'slot1', Digit2: 'slot2', Digit3: 'slot3', Digit4: 'slot4', Digit5: 'slot5', Digit6: 'slot6', Digit7: 'slot7', Digit8: 'slot8', Digit9: 'slot9', KeyC: 'craft', KeyZ: 'nextcat', KeyK: 'skills', KeyO: 'missions', KeyH: 'hub', Tab: 'hub',
-  KeyG: 'command', KeyT: 'rotate', KeyX: 'demolish'
+  KeyG: 'command', KeyL: 'people', KeyT: 'rotate', KeyX: 'demolish'
 };
 
 export function pressed(a) { return pressedQ.has(a); }

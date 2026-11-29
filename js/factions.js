@@ -9,6 +9,7 @@ import { toast, showChoice, showModal, showHub, closeModal, esc } from './ui.js'
 import { toon } from './style.js';
 import { fortifyCamp } from './defenses.js';
 import { addFlag } from './props.js';
+import { attachMember, person } from './survivors.js';
 
 export const FACTIONS = {
   haven:  { name: 'Riverside Haven', leader: 'Mara', shirt: 0x5a7a4a, css: '#7fb069', loc: 'haven',
@@ -89,61 +90,35 @@ export function talkToLeader(f) {
   showChoice(`${F.leader} — ${F.name}`, `<i>${F.about}</i><br><br>"${greet}"<br><small>Reputation: ${fs.rep[f]} (${rel})</small>`, choices);
 }
 
-/* ---------- Wandering survivors ---------- */
-const STORIES = [
-  'is hiding behind a car, clutching an empty water bottle.',
-  'is limping — a bite? No, just a bad fall, they swear.',
-  'is scavenging alone and looks like they have not slept in days.',
-  'lost their group to a horde last night.',
-  'is a former nurse looking for somewhere safe.',
-  'is a mechanic with a bag of tools and nowhere to go.'
-];
-function spawnWanderer(x, z) {
-  const n = spawnNPC({ name: randomName(), role: 'wanderer', shirt: [0x6b6b5a, 0x7a5a3a, 0x3a5a7a, 0x8a7a5a][Math.floor(Math.random() * 4)], x, z, weapon: Math.random() < 0.5 ? 'bat' : null });
-  n.story = STORIES[Math.floor(Math.random() * STORIES.length)];
-  n.talk = addInteractable({ getPos: () => n.pos, r: 2.4, enabled: () => n.alive && n.role === 'wanderer', label: () => `Talk to ${n.name}`, action: () => talkToWanderer(n) });
-  return n;
-}
-
-function talkToWanderer(n) {
-  const fs = G.save.factions, inv = G.save.inv, mine = fs.player;
-  const full = mine && mine.members.length >= maxMembers();
-  showChoice(n.name, `${n.name} ${n.story}`, [
-    { label: mine ? `Invite ${n.name} to join ${esc(mine.name)}` : 'Invite them to join you', note: !mine ? 'Create your faction first (Q / CREW)' : full ? 'Your group is full — claim a base for more room' : 'Costs 1 food', disabled: !mine || full || inv.food < 1,
-      fn: () => { inv.food--; recruit(n); karma(1); } },
-    { label: 'Give them food and water', note: 'Costs 1 food, 1 water', disabled: inv.food < 1 || inv.water < 1, fn: () => {
-      inv.food--; inv.water--; karma(2); changeRep('haven', 4); n.story = 'thanks you again for the food.'; } },
-    { label: 'Rob them', note: 'Take what they have', fn: () => {
-      inv.scrap += 1 + Math.floor(Math.random() * 3); inv.ammo += Math.floor(Math.random() * 4); inv.food += 1;
-      karma(-3); changeRep('wolves', 5); changeRep('haven', -6);
-      toast(`You take ${n.name}'s supplies. They run.`); n.role = 'gone'; n.home = { x: n.pos.x + 80, z: n.pos.z + 80 };
-      setTimeout(() => removeNPC(n), 15000);
-      G.emit('robbed', n);
-    } },
-    ...[G.missions?.wandererChoice(n)].filter(Boolean),
-    { label: 'Leave' }
-  ]);
-}
-
 /* ---------- Your faction ---------- */
 export const maxMembers = () => (G.save.factions.player?.base ? 8 : 3);
 
-function recruit(n) {
+// A survivor (see survivors.js) joins your faction. stayAt: they keep running their own camp for you.
+export function recruitPerson(n, p, stayAt = null) {
   const mine = G.save.factions.player;
-  removeInteractable(n.talk);
   removeNPC(n);
-  const data = { id: Date.now() + Math.random(), name: n.name, hp: n.hp, weapon: n.weapon || 'bat', mode: 'follow', x: n.pos.x, z: n.pos.z };
+  const data = { id: Date.now() + Math.random(), pid: p.id, name: p.name, hp: n.hp, weapon: p.weapon || 'bat', mode: stayAt ? 'guard' : 'follow', x: n.pos.x, z: n.pos.z };
+  if (stayAt) { data.hx = stayAt.x; data.hz = stayAt.z; data.camp = p.id; }
   mine.members.push(data);
   spawnMember(data);
-  toast(`<b>${n.name}</b> joined ${esc(mine.name)}!`, 3);
+  toast(`<b>${esc(p.name)}</b> joined ${esc(mine.name)}!`, 3);
   G.emit('recruited', data);
 }
+// A member leaves your faction (they go back to being a survivor in the world).
+export function dismissMember(n) {
+  const mine = G.save.factions.player;
+  mine.members = mine.members.filter(m => m !== n.data);
+  removeNPC(n);
+}
+export function setMemberMode(n, mode, home) { setMode(n, mode); if (home) { n.home = { ...home }; n.data.hx = home.x; n.data.hz = home.z; n.data.atBase = false; } if (mode === 'follow') n.data.camp = null; }
 
 function spawnMember(data) {
   const mine = G.save.factions.player;
-  const n = spawnNPC({ name: data.name, role: 'member', faction: null, shirt: new THREE.Color(mine.color).getHex(), x: data.x, z: data.z, weapon: data.weapon, data, hp: 100 });
+  const p = data.pid && person(data.pid);
+  const n = spawnNPC({ name: data.name, role: 'member', faction: null, shirt: new THREE.Color(mine.color).getHex(), hairStyle: p?.look?.hairStyle, x: data.x, z: data.z, weapon: data.weapon, data, hp: 100 });
   n.hp = data.hp; n.mode = data.mode;
   if (data.mode === 'guard') n.home = { x: data.hx ?? data.x, z: data.hz ?? data.z };
+  attachMember(n);     // personality, bond and a way to talk to them
   return n;
 }
 export const members = () => npcs.filter(n => n.role === 'member' && n.alive);
@@ -225,8 +200,8 @@ function claimBase(L) {
 function manageBase(L) {
   const mine = G.save.factions.player, s = mine.stock, inv = G.save.inv;
   const guards = mine.members.filter(m => m.mode === 'guard' && m.atBase).length;
-  showChoice(`${esc(mine.name)} — ${L.name}`, `Guards at base: ${guards} (each finds 1 food + 1 water a day).<br>Stockpile: 🥫 ${s.food} · 💧 ${s.water}`, [
-    { label: 'Collect the stockpile', disabled: !s.food && !s.water, fn: () => { inv.food += s.food; inv.water += s.water; toast(`Collected ${s.food} food, ${s.water} water.`); s.food = s.water = 0; } },
+  showChoice(`${esc(mine.name)} — ${L.name}`, `Guards at base: ${guards} (each finds 1 food + 1 water a day).<br>Stockpile: ${Object.entries(s).filter(([, v]) => v > 0).map(([k, v]) => `${v} ${k}`).join(', ') || 'empty'}<br><small>Members guarding here also make things with their skills.</small>`, [
+    { label: 'Collect the stockpile', disabled: !Object.values(s).some(v => v > 0), fn: () => { for (const [k, v] of Object.entries(s)) { inv[k] = (inv[k] || 0) + v; s[k] = 0; } toast('Collected the stockpile.'); } },
     { label: 'Order followers to guard the base', fn: () => { for (const n of members()) if (n.mode === 'follow') { setMode(n, 'guard'); n.home = { x: L.x + (Math.random() - 0.5) * L.r, z: L.z + (Math.random() - 0.5) * L.r }; n.data.hx = n.home.x; n.data.hz = n.home.z; n.data.atBase = true; } toast('They take up positions.'); } },
     { label: 'Sleep until morning', note: 'Heals you fully', fn: () => {
       const w = G.save.world; if (w.hour > 7) { w.day++; G.emit('newDay', w.day); } w.hour = 7;
@@ -243,11 +218,6 @@ export const factionSystem = {
     G.relation = relation; G.openFactionMenu = openFactionMenu;
     G.npcList = () => npcs;
     for (const f of Object.keys(FACTIONS)) spawnCamp(f);
-    // survivors scattered around the world
-    for (let i = 0; i < 9; i++) {
-      const L = LOCATIONS.filter(l => !l.faction)[i % 7];
-      spawnWanderer(L.x + (Math.random() - 0.5) * L.r * 1.6, L.z + (Math.random() - 0.5) * L.r * 1.6);
-    }
     if (fs.player) {
       for (const m of fs.player.members) spawnMember(m);
       if (fs.player.base) buildBaseVisuals(LOCATIONS.find(l => l.id === fs.player.base));
@@ -275,8 +245,6 @@ export const factionSystem = {
     G.on('newDay', () => {
       const mine = G.save.factions.player;
       if (mine?.base) { const g = mine.members.filter(m => m.mode === 'guard' && m.atBase).length; mine.stock.food += g; mine.stock.water += g; }
-      const P = G.player, a = Math.random() * 6.28;
-      spawnWanderer(P.pos.x + Math.sin(a) * 60, P.pos.z + Math.cos(a) * 60);   // a new survivor appears every day
     });
     G.on('npcDied', n => {
       if (n.faction && FACTIONS[n.faction]) changeRep(n.faction, n.role === 'leader' ? -40 : -8);

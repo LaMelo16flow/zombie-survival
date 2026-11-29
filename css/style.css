@@ -257,3 +257,20 @@ input[type=range] { padding: 0; accent-color: var(--flare); border: 0; backgroun
 #clock .t { white-space: nowrap; }
 [data-device=phone] #clock { width: auto; right: max(12px, env(safe-area-inset-right)); text-align: right; }
 [data-device=phone] #clock .s { justify-content: flex-end; }
+
+/* ---------- People: bond meter, traits, speech bubbles (v0.31) ---------- */
+.tier { font: 600 12px/1 var(--ui); color: var(--flare2); background: rgba(255,138,61,.12); border-radius: 999px; padding: 3px 8px; vertical-align: middle; margin-left: 6px; }
+.bond { position: relative; height: 6px; border-radius: 3px; background: rgba(255,255,255,.1); margin: 8px 0 2px; overflow: hidden; max-width: 320px; }
+.bond i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, var(--flare), var(--flare2)); border-radius: 3px; }
+.bond b { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(0,0,0,.45); }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.chip { font: 500 12px/1 var(--ui); color: var(--text); background: rgba(255,255,255,.08); border-radius: 6px; padding: 4px 7px; }
+.panel h2 .bond, .panel h2 .chips { font-size: 12px; }
+.row.person { align-items: flex-start; }
+.row.person .bond { margin: 6px 0; }
+.row.person.dead { opacity: .45; }
+#bubbles { position: fixed; inset: 0; pointer-events: none; z-index: 6; }
+.bubble { position: absolute; transform: translate(-50%, -100%); max-width: 240px; padding: 7px 11px; border-radius: 12px; background: rgba(14,20,24,.86); color: var(--text);
+  font: 500 13px/1.3 var(--ui); text-align: center; box-shadow: 0 4px 14px rgba(0,0,0,.35); white-space: normal; }
+.bubble::after { content: ''; position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%); border: 6px solid transparent; border-bottom: 0; border-top-color: rgba(14,20,24,.86); }
+[data-device=phone] .bubble { font-size: 11px; max-width: 180px; }

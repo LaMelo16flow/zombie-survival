@@ -96,7 +96,7 @@ export function wandererChoice(n) {
     if (act.type === 'fetch') return { label: `Give ${Object.entries(act.needs).map(([k, v]) => `${v} ${ITEMNAME[k] || k}`).join(', ')}`, disabled: !has(act.needs), fn: () => { for (const [k, v] of Object.entries(act.needs)) G.save.inv[k] -= v; complete(act); } };
     return null;
   }
-  if (M().active.filter(m => !m.chain).length >= 3) return { label: 'Do you need help?', note: 'You already have 3 side missions', disabled: true };
+  if (M().active.filter(m => !m.chain && !m.pid).length >= 3) return { label: 'Do you need help?', note: 'You already have 3 side missions', disabled: true };
   return { label: 'Do you need help?', fn: () => {
     n.uid = n.uid || 'w' + Date.now();
     const m = sideMission(n.name); m.giver = n.name; m.giverId = n.uid; if (m.giverHere) m.giverXZ = { x: n.pos.x, z: n.pos.z };
@@ -190,7 +190,7 @@ export const missionSystem = {
   init() {
     M();
     G.openMissions = openMissions;
-    G.missions = { leaderChoice, wandererChoice, tracked: trackedMission, objectiveText };
+    G.missions = { leaderChoice, wandererChoice, tracked: trackedMission, objectiveText, start, complete };
     beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 120, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0xffc94a, transparent: true, opacity: 0.35, depthWrite: false, fog: false, side: THREE.DoubleSide }));
     beacon.visible = false; G.scene.add(beacon);
     panel = document.createElement('div'); panel.id = 'mission'; document.getElementById('hud').appendChild(panel);

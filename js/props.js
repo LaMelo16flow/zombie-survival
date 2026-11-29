@@ -46,7 +46,7 @@ export function addSpinner(obj, axis, speed, swing = 0) { obj.userData.keep = tr
 /* ---------- Smoke ---------- */
 const smokes = [];
 const puffGeo = new THREE.IcosahedronGeometry(0.5, 0);
-function addSmoke(x, y, z, rate = 0.5) {
+export function addSmoke(x, y, z, rate = 0.5) {
   const mat = new THREE.MeshBasicMaterial({ color: 0xd8dde3, transparent: true, opacity: 0.5, depthWrite: false });
   const puffs = Array.from({ length: 10 }, (_, i) => { const m = new THREE.Mesh(puffGeo, mat.clone()); m.userData.t = i / 10 * 4; G.scene.add(m); return m; });
   smokes.push({ x, y, z, puffs, rate });

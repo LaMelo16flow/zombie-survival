@@ -22,7 +22,9 @@ function tracer(a, b) {
 
 // opts: { name, faction, role: 'guard'|'leader'|'wanderer'|'member', weapon, shirt, x, z, hp, data }
 export function spawnNPC(opts) {
-  const mesh = makeHuman({ skin: opts.skin ?? SKINS[Math.floor(Math.random() * SKINS.length)], shirt: opts.shirt ?? 0x777766, pants: 0x2a2c30, hat: opts.hat });
+  const look = { skin: opts.skin ?? SKINS[Math.floor(Math.random() * SKINS.length)], shirt: opts.shirt ?? 0x777766, pants: 0x2a2c30, hat: opts.hat };
+  if (opts.hairStyle) look.hairStyle = opts.hairStyle;
+  const mesh = makeHuman(look);
   mesh.position.set(opts.x, heightAt(opts.x, opts.z), opts.z);
   G.scene.add(mesh);
   if (opts.weapon) giveWeapon(mesh, opts.weapon);
@@ -85,7 +87,7 @@ function attack(n, target, d, isPlayer) {
   n.cd -= 0;
   if (n.cd > 0) return true;
   n.cd = ranged ? 1.3 : 0.9; n.attackT = 1;
-  const dmg = ranged ? (n.weapon === 'rifle' ? 34 : 18) : 14;
+  const dmg = (ranged ? (n.weapon === 'rifle' ? 34 : 18) : 14) * (n.dmgMul || 1);
   if (ranged) tracer(new THREE.Vector3(n.pos.x, n.pos.y + 1.4, n.pos.z), new THREE.Vector3(target.pos.x, target.pos.y + 1.2, target.pos.z));
   if (isPlayer) G.player.hurt(dmg * 0.6, 'raider', n);
   else if (target.k) hitZombie(target, dmg, n.pos.x, n.pos.z, 3);
@@ -122,7 +124,7 @@ export const npcSystem = {
       // patch themselves up when it's quiet (or a quick bandage in a fight if badly hurt)
       if (hpF < 1 && G.time - n.lastHit > 5 && (!th || th.d > 14)) n.hp = Math.min(n.maxHp, n.hp + dt * 4);
       if (hpF < 0.3 && n.healCd <= 0 && (!th || th.d > 5) && n.role !== 'wanderer') { n.healCd = 25; n.hp = Math.min(n.maxHp, n.hp + n.maxHp * 0.35); burst(n.pos.x, n.pos.y + 1.3, n.pos.z, 0x7ad35a, 6, 2, 0.1); }
-      const panic = th && (hpF < 0.35 || th.count >= (isRanged(n) ? 9 : 7) || (n.role === 'wanderer' && (!n.weapon || hpF < 0.7 || th.count > 2)));
+      const panic = th && (hpF < (n.nerve ?? 0.35) || th.count >= (isRanged(n) ? 9 : 7) || (n.role === 'wanderer' && (!n.weapon || hpF < 0.7 || th.count > 2)));
 
       if (n.role === 'sentry') {
         // lookout on a watchtower: stays up there, shoots zombies (and the player, if the faction is hostile)

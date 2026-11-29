@@ -107,14 +107,14 @@ export function showModal(html, cls = '') { const m = $('modal'); m.className = 
 const HUB = [
   ['bag', 'Backpack', 'bag', () => openInventory()], ['craft', 'Crafting', 'hammer', () => G.openCrafting?.()],
   ['build', 'Build', 'home', () => { closeModal(); G.trigger?.('build'); }], ['map', 'Map', 'map', () => openMap()],
-  ['missions', 'Missions', 'target', () => G.openMissions?.()], ['crew', 'Faction', 'users', () => G.openFactionMenu?.()],
+  ['missions', 'Missions', 'target', () => G.openMissions?.()], ['people', 'People', 'heart', () => G.openPeople?.()], ['crew', 'Faction', 'users', () => G.openFactionMenu?.()],
   ['skills', 'Skills', 'star', () => G.openSkills?.()], ['journal', 'Journal', 'book', () => G.openJournal?.()],
   ['system', 'Save & settings', 'gear', () => G.openPause?.()]
 ];
 let hubTab = 'bag';
 export function showHub(tab, html) {
   hubTab = tab;
-  const KEYS = { bag: 'I', craft: 'C', build: 'B', map: 'M', missions: 'O', crew: 'Q', skills: 'K', journal: 'J', system: 'P' }, pc = G.view?.device === 'pc';
+  const KEYS = { bag: 'I', craft: 'C', build: 'B', map: 'M', missions: 'O', people: 'L', crew: 'Q', skills: 'K', journal: 'J', system: 'P' }, pc = G.view?.device === 'pc';
   const rail = HUB.map(([id, label, ic]) => `<button data-hub="${id}" class="${id === tab ? 'on' : ''}">${icon(ic)}<span>${label}</span>${pc ? `<kbd>${KEYS[id]}</kbd>` : ''}</button>`).join('');
   showModal(`<div class="hub"><nav class="rail">${rail}<button class="close" data-hub="close">${icon('x')}<span>Close</span></button></nav>${html}</div>`);
   document.querySelectorAll('[data-hub]').forEach(b => b.onclick = () => { const id = b.dataset.hub; if (id === 'close') return closeModal(); HUB.find(h => h[0] === id)[3](); });
