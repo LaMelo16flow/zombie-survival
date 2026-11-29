@@ -25,7 +25,7 @@ export function end() {
   G.voice?.stop();
 }
 export const cinematic = {
-  focus(n) { if (n?.pos && G.settings?.cinematic !== false) start('speaker', n); },
+  focus(n) { if (n?.pos && G.settings?.cinematic !== false) { if (n.mesh) n.mesh.visible = true; start('speaker', n); } },
   narrate() { if (G.settings?.cinematic !== false) start('narrate', null); },
   end,
   get active() { return !!act; },
