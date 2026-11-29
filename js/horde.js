@@ -110,6 +110,13 @@ export const hordeSystem = {
   init() {
     S();
     G.crewOrders = { sendOnRun };
+    // blood moon: the sky turns red on horde nights (0…1)
+    G.bloodMoon = () => {
+      if (!base()) return 0; const h = G.save.world.hour, s = S();
+      if (hordeDay(day()) && h >= 18) return Math.min(1, (h - 18) / 2);
+      if (s.active && h < 6) return h < 5 ? 1 : 6 - h;
+      return 0;
+    };
     G.hordeNight = { isTonight: () => hordeDay(day()), wave: () => wave, force: () => { S().warned = day(); S().active = true; S().nights++; spawnWave(base(), 1); } };
   },
   update(dt) {

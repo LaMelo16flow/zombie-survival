@@ -7,6 +7,29 @@ Every round follows the same loop: **playtest → pick the biggest problems → 
 
 ---
 
+## v0.37 — Look & feel: your crew, blood moons, name tags (+ two bug fixes)
+
+**Why:** in the trailer footage every member wore the same faction shirt, so you couldn't tell your people apart. Horde nights looked like any other night. And it was hard to remember who was who in a crowd.
+
+**Changes**
+- **Your crew keep their own clothes** and wear your faction colour as a bandana, so each one is recognisable.
+- **Blood moon on horde nights:** from 18:00 the sky and fog turn deep red, the moon glows red, and the combat drums keep playing at half strength all night (more when the dead are on you). It fades out at dawn.
+- **Name tags:** people you've met show their name and how they see you (Friend, Trusted…) when you're within 10 m and nothing is attacking. Tags that would overlap stack up.
+
+**Bugs found while testing**
+- **Crash when a faction is wiped out by the story** (joining the Wolves' raid on Riverside Haven): its leader's death was treated as *you* killing them (wrong reputation, a "killed the leader" entry with no faction, then a crash). Also, some of that faction's people could survive by "dodging" the wipe-out. Now everyone in a wiped faction dies with it, and none of it counts against you.
+- **A dialogue choice could fire twice** if its button was tapped again before the box finished closing (on phones a quick double tap could, for example, recruit the same person twice). Every choice now fires exactly once.
+
+**Tested** (headless Chrome, scripted)
+- Recruited two survivors at the Miller Farm base: each keeps their own clothes with a blue bandana; name tags "Paz Friend", "Ada Friend" show and no longer overlap.
+- Day 4 at 21:40: blood moon at full strength (red sky, red fog), no console errors.
+- The Wolves' raid choice now destroys Riverside Haven without errors.
+
+**Known issues / next**
+- The blood moon tint is strong; it may need tuning on phones with darker screens.
+
+---
+
 ## v0.36 — Horde nights and supply runs
 
 **Why:** once you had a base, nothing ever threatened it again after the one-time siege in the story. Walls, traps and guards had little purpose, and members could only follow you or stand still.

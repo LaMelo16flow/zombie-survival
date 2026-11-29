@@ -44,20 +44,23 @@ export const dayNight = {
     tmp.setRGB(0.55, 0.6, 0.66).multiplyScalar((0.25 + light * 0.75) * (1 - (Wt.rain || 0) * 0.35));
     top.lerp(tmp, Wt.overcast * 0.75); hor.lerp(tmp, Wt.overcast * 0.6 + Wt.fog * 0.3);
     if (Wt.flash > 0) { top.lerp(C(0xeef2ff), Wt.flash * 0.7); hor.lerp(C(0xeef2ff), Wt.flash * 0.5); }
+    // horde night: a blood moon turns the sky and the fog red
+    const bm = G.bloodMoon?.() || 0;
+    if (bm > 0) { top.lerp(C(0x300606), bm * 0.85); hor.lerp(C(0x8c1c10), bm * 0.8); }
     G.scene.fog.color.copy(hor);
     G.scene.fog.near = lerp(25, 60, light) * (1 - Wt.fog * 0.85); G.scene.fog.far = lerp(130, 260, light) * (1 - Wt.fog * 0.65 - Wt.overcast * 0.15);
     // sun arcs across the sky; at night a blue moon light takes over (anime nights are blue, not black)
     const t = ((h - 6) / 12) * Math.PI, isDay = h > 5.5 && h < 20.5;
     if (isDay) G.sunDir.set(Math.cos(t) * 0.8, Math.max(0.12, Math.sin(t)), 0.35).normalize();
     else { const tm = (((h + 18) % 24 - 6) / 12) * Math.PI; G.sunDir.set(Math.cos(tm) * 0.7, Math.max(0.25, Math.sin(tm)), -0.3).normalize(); }
-    G.sun.color.copy(isDay ? tmp.copy(SUN_DAY).lerp(SUN_DUSK, Math.max(dawn, dusk)) : MOON);
+    G.sun.color.copy(isDay ? tmp.copy(SUN_DAY).lerp(SUN_DUSK, Math.max(dawn, dusk)) : tmp.copy(MOON).lerp(C(0xff6a5a), bm * 0.7));
     G.sun.intensity = (isDay ? 0.5 + light * 2.1 : 0.9) * (1 - Wt.overcast * 0.55);
     G.hemi.color.copy(top).lerp(C(0xffffff), 0.5); G.hemi.groundColor.copy(isDay ? C(0x4a5a2a) : C(0x1a2040));
     G.hemi.intensity = (0.75 + light * 0.25) * (1 - Wt.overcast * 0.3) + Wt.flash * 2.5;
     if (G.sky) {
       const u = G.sky.mat.uniforms;
       u.top.value.copy(top); u.horizon.value.copy(hor); u.sunDir.value.copy(G.sunDir);
-      u.sunCol.value.copy(isDay ? tmp.copy(SUN_DAY).lerp(SUN_DUSK, Math.max(dawn, dusk)) : C(0xdfe6ff)); u.sunVis.value = (isDay ? 1 : 0.6) * (1 - Wt.overcast);
+      u.sunCol.value.copy(isDay ? tmp.copy(SUN_DAY).lerp(SUN_DUSK, Math.max(dawn, dusk)) : tmp.copy(C(0xdfe6ff)).lerp(C(0xff3b2e), bm)); u.sunVis.value = (isDay ? 1 : 0.6) * (1 - Wt.overcast);
       G.sky.cMat.emissive.copy(hor).multiplyScalar(0.55); G.sky.cMat.color.setScalar((0.35 + light * 0.65) * (1 - Wt.overcast * 0.45));
       G.sky.sMat.opacity = clamp(1 - light * 3, 0, 1);
       G.sky.update(G.camera, dt);

@@ -270,8 +270,9 @@ export function showChoice(title, text, choices, { lock = false } = {}) {
     ${choices.map((c, i) => `<button data-c="${i}" ${c.disabled ? 'disabled' : ''}><span class="k">${i + 1}</span><span>${c.label}${c.note ? `<small>${c.note}</small>` : ''}</span></button>`).join('')}
     </div></div>`, 'dialog');
   G.sfx?.ui();
+  let chosen = false;   // a choice fires once, even on a double tap
   document.querySelectorAll('[data-c]').forEach(b => b.onclick = () => {
-    const c = choices[+b.dataset.c]; if (c.disabled) return; G.sfx?.ui();
+    const c = choices[+b.dataset.c]; if (c.disabled || chosen) return; chosen = true; G.sfx?.ui();
     G.lockModal = false; closeModal(); c.fn && c.fn();
   });
 }

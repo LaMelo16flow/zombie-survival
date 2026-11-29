@@ -73,6 +73,7 @@ Full development notes for each version: [DEVLOG.md](DEVLOG.md)
 - **v0.34** — playtest fixes: the camera no longer clips through house roofs and walls; zombies and people between the camera and you turn see-through; cars stop at deep water and parked cars are pulled out of lakes. Full notes in DEVLOG.md
 - **v0.35** — survivor stories: quarrels in your crew, a bitten stranger knocking at night, Wolves shaking down a camp you built, graves for the fallen, keepsakes from Loyal friends; two new endings (Found Family, Nobody Left)
 - **v0.36** — horde nights every 4th night from day 4 (three growing waves on your base; guards and defences hold it if you're away); supply runs: send a member out for loot from their skill, with some risk
+- **v0.37** — your crew keep their own clothes with your colours as a bandana; blood moon on horde nights; name tags over people you've met; fixes: a crash when the story wipes out a faction, and dialogue choices that could fire twice
 
 ## Saving to GitHub
 1. Create a fine-grained token: github.com → Settings → Developer settings → Personal access tokens → Fine-grained tokens → *Generate new token*.

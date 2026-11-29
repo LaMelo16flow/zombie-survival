@@ -89,7 +89,7 @@ export const weatherSystem = {
     }
     // music tension: how many zombies are chasing close by?
     const chasing = (G.zombieList?.() || []).filter(z => z.alive && z.state === 'chase' && Math.hypot(z.pos.x - G.player.pos.x, z.pos.z - G.player.pos.z) < 30).length;
-    setTension(Math.min(1, chasing / 4));
+    setTension(Math.max((G.bloodMoon?.() || 0) * 0.55, Math.min(1, chasing / 4)));   // horde nights keep the drums going
     updateAmbience(dt);
   }
 };

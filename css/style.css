@@ -288,3 +288,6 @@ body.cine #modal.dialog { align-items: flex-end; justify-content: center; paddin
 body.cine #modal.dialog .panel { width: min(470px, 46vw); max-height: 78vh; background: rgba(16,26,34,.82); }
 @media (max-height: 500px) { body.cine #modal.dialog .panel { width: min(430px, 50vw); max-height: 80vh; padding: 14px; } }
 @media (prefers-reduced-motion: reduce) { body::before, body::after { transition: none; } }
+.nametag { position: absolute; transform: translate(-50%, -100%); font: 600 12px/1 var(--ui); color: var(--text); text-shadow: 0 1px 3px rgba(0,0,0,.8); white-space: nowrap; pointer-events: none; }
+.nametag i { font-style: normal; font-weight: 500; color: var(--flare2); margin-left: 4px; }
+[data-device=phone] .nametag { font-size: 10px; }

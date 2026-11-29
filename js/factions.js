@@ -117,7 +117,8 @@ export function setMemberMode(n, mode, home) { setMode(n, mode); if (home) { n.h
 export function spawnMember(data) {
   const mine = G.save.factions.player;
   const p = data.pid && person(data.pid);
-  const n = spawnNPC({ name: data.name, role: 'member', faction: null, shirt: new THREE.Color(mine.color).getHex(), hairStyle: p?.look?.hairStyle, x: data.x, z: data.z, weapon: data.weapon, data, hp: 100 });
+  const fc = new THREE.Color(mine.color).getHex();   // they keep their own clothes and wear your colours as a bandana
+  const n = spawnNPC({ name: data.name, role: 'member', faction: null, shirt: p?.look?.shirt ?? fc, hat: fc, hairStyle: p?.look?.hairStyle, x: data.x, z: data.z, weapon: data.weapon, data, hp: 100 });
   n.hp = data.hp; n.mode = data.mode;
   if (data.mode === 'guard') n.home = { x: data.hx ?? data.x, z: data.hz ?? data.z };
   attachMember(n);     // personality, bond and a way to talk to them
@@ -250,8 +251,9 @@ export const factionSystem = {
       if (mine?.base) { const g = mine.members.filter(m => m.mode === 'guard' && m.atBase).length; mine.stock.food += g; mine.stock.water += g; }
     });
     G.on('npcDied', n => {
+      if (n.wiped) return;   // died when their faction was wiped out by the story, not by you
       if (n.faction && FACTIONS[n.faction]) changeRep(n.faction, n.role === 'leader' ? -40 : -8);
-      if (n.role === 'leader') { G.save.factions.leadersKilled.push(n.faction); G.emit('leaderKilled', n.faction); }
+      if (n.role === 'leader' && n.faction) { G.save.factions.leadersKilled.push(n.faction); G.emit('leaderKilled', n.faction); }
       if (n.role === 'member') {
         const mine = G.save.factions.player;
         mine.members = mine.members.filter(m => m !== n.data);
@@ -277,7 +279,8 @@ export function destroyFaction(f) {
   const fs = G.save.factions;
   if (!fs.destroyed.includes(f)) fs.destroyed.push(f);
   fs.allies = fs.allies.filter(a => a !== f);
-  for (const n of [...npcs]) if (n.faction === f) { n.faction = null; n.hurt(9999); }
+  // everyone in it dies with it (no dodging), and it isn't counted as you killing them
+  for (const n of [...npcs]) if (n.faction === f && n.alive) { n.wiped = true; n.hp = 0; n.alive = false; n.deadT = 0; G.emit('npcDied', n); }
 }
 
 // Hostile raiders appear near a point (used by story raids).

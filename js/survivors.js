@@ -146,7 +146,30 @@ function bubble(n, text) {
   bubbles.push({ n, el, t: 2.2 + text.length * 0.045 });
 }
 const v3 = new THREE.Vector3();
+// name tags over people you've met, when you're close and nothing is happening
+const tags = new Map();
+function updateTags() {
+  const P = G.player.pos, show = !G.paused && !document.body.classList.contains('cine');
+  const seen = new Set(), placed = [];
+  if (show) for (const n of npcs) {
+    if (!n.pid || !n.alive || !n.mesh.visible) continue;
+    const p = person(n.pid); if (!p?.met) continue;
+    const d = Math.hypot(n.pos.x - P.x, n.pos.z - P.z); if (d > 10 || nearbyDanger(n) || bubbles.some(b => b.n === n)) continue;
+    v3.set(n.pos.x, n.pos.y + 2.15, n.pos.z).project(G.camera);
+    if (v3.z >= 1 || Math.abs(v3.x) > 1 || Math.abs(v3.y) > 1) continue;
+    let el = tags.get(n);
+    if (!el) { el = document.createElement('div'); el.className = 'nametag'; layer.appendChild(el); tags.set(n, el); }
+    el.innerHTML = `${esc(p.name)} <i>${tierName(p)}</i>`;
+    const x = (v3.x + 1) / 2 * innerWidth; let y = (1 - v3.y) / 2 * innerHeight;
+    while (placed.some(q => Math.abs(q.x - x) < 70 && Math.abs(q.y - y) < 15)) y -= 15;   // stack tags that would overlap
+    placed.push({ x, y });
+    el.style.left = x + 'px'; el.style.top = y + 'px';
+    el.style.opacity = Math.min(1, (10 - d) / 3); seen.add(n);
+  }
+  for (const [n, el] of tags) if (!seen.has(n)) { el.remove(); tags.delete(n); }
+}
 function updateBubbles(dt) {
+  updateTags();
   for (let i = bubbles.length - 1; i >= 0; i--) {
     const b = bubbles[i]; b.t -= dt;
     const far = Math.hypot(b.n.pos.x - G.player.pos.x, b.n.pos.z - G.player.pos.z) > 40;
