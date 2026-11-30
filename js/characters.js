@@ -335,4 +335,27 @@ export function animateHuman(h, dt, speed, o = {}) {
   // ---------- hit flinch / stagger
   const fl = Math.max(hurt * 3, stagger > 0 ? 0.8 : 0);
   if (fl > 0) { p.torso.rotation.x -= 0.35 * fl; p.head.rotation.x -= 0.4 * fl; p.armL.rotation.x -= 0.3 * fl; p.armR.rotation.x -= 0.3 * fl; p.body.position.z = -0.06 * fl; }
+  // ---------- jumping, falling, climbing, landing (blended so it never snaps)
+  const air = o.air || 0, climb = o.climb || 0, land = o.land || 0;
+  A.air = lerp(A.air || 0, air, Math.min(1, dt * 10));
+  if (Math.abs(A.air) > 0.02 && !climb) {
+    const up = Math.max(0, A.air), down = Math.max(0, -A.air);
+    p.legL.rotation.x = lerp(p.legL.rotation.x, -0.9 * up - 0.25 * down, Math.abs(A.air)); p.shinL.rotation.x = lerp(p.shinL.rotation.x, 1.3 * up + 0.4 * down, Math.abs(A.air));
+    p.legR.rotation.x = lerp(p.legR.rotation.x, -0.2 * up + 0.3 * down, Math.abs(A.air)); p.shinR.rotation.x = lerp(p.shinR.rotation.x, 0.6 * up + 0.2 * down, Math.abs(A.air));
+    p.armL.rotation.z = lerp(p.armL.rotation.z, 0.5 + 0.5 * down, Math.abs(A.air)); p.armR.rotation.z = lerp(p.armR.rotation.z, -0.5 - 0.5 * down, Math.abs(A.air));
+    p.armL.rotation.x = lerp(p.armL.rotation.x, -0.5 * up - 1.2 * down, Math.abs(A.air)); if (!attack && !aim) p.armR.rotation.x = lerp(p.armR.rotation.x, -0.5 * up - 1.2 * down, Math.abs(A.air));
+    p.torso.rotation.x = lerp(p.torso.rotation.x, 0.15 * up - 0.1 * down, Math.abs(A.air));
+  }
+  if (climb > 0) {   // reach up, pull, swing a leg over
+    const reach = Math.sin(Math.min(1, climb * 1.6) * Math.PI / 2), pull = Math.sin(climb * Math.PI);
+    p.armL.rotation.x = p.armR.rotation.x = -2.8 * (1 - climb) - 0.6 * pull; p.foreL.rotation.x = p.foreR.rotation.x = -0.4 * pull;
+    p.armL.rotation.z = 0.25; p.armR.rotation.z = -0.25;
+    p.legL.rotation.x = -1.3 * pull; p.shinL.rotation.x = 1.6 * pull; p.legR.rotation.x = 0.4 * reach * (1 - climb); p.shinR.rotation.x = 0.8 * pull;
+    p.torso.rotation.x = 0.45 * pull; p.head.rotation.x = -0.2 * (1 - climb);
+  }
+  if (land > 0) {    // knees give on landing
+    const k = Math.min(1, land / 0.18);
+    p.body.position.y -= 0.18 * k; p.legL.rotation.x -= 0.55 * k; p.legR.rotation.x -= 0.55 * k; p.shinL.rotation.x += 1.0 * k; p.shinR.rotation.x += 1.0 * k;
+    p.torso.rotation.x += 0.25 * k; p.armL.rotation.z += 0.3 * k; p.armR.rotation.z -= 0.3 * k;
+  }
 }

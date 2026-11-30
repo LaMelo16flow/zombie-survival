@@ -5,7 +5,7 @@ import { burst, impact } from './effects.js';
 
 /*
   COMBAT FEEL
-  • Dodge roll (Space / DODGE): a quick roll in the direction you move, you can't be hit during it. Costs stamina.
+  • Dodge roll (Ctrl / DODGE): a quick roll in the direction you move, you can't be hit during it. Costs stamina.
   • Block (hold V / BLOCK): take far less damage from hits in front of you; block right as a hit lands
     ("perfect block") and the attacker staggers. Slows you down and drains stamina.
   • Combos: three melee hits in a row — the third hits harder and knocks back further.

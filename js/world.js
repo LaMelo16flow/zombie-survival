@@ -119,41 +119,71 @@ export function solidAt(x, y, z) {
 // Push a moving circle (pos.x/pos.z, radius r) out of obstacles.
 // Would something of radius r standing at x,z be inside an obstacle?
 export function blockedAt(x, z, r) { const p = { x, z }; collide(p, r); return Math.abs(p.x - x) + Math.abs(p.z - z) > 0.02; }
-export function collide(pos, r) {
-  const k = key(Math.floor(pos.x / CELL), Math.floor(pos.z / CELL));
-  const list = grid.get(k);
-  if (list) for (const c of list) {
-    if (c.t === 0) {
-      const dx = pos.x - c.x, dz = pos.z - c.z, rr = r + c.r, d2 = dx * dx + dz * dz;
-      if (d2 < rr * rr && d2 > 1e-6) { const d = Math.sqrt(d2), p = (rr - d) / d; pos.x += dx * p; pos.z += dz * p; }
-    } else if (c.t === 2) {
-      // rotate into the box frame, resolve, rotate back
-      const rx = pos.x - c.x, rz = pos.z - c.z;
-      const lx = rx * c.cs - rz * c.sn, lz = rx * c.sn + rz * c.cs;
-      const nx = clamp(lx, -c.hw, c.hw), nz = clamp(lz, -c.hd, c.hd);
-      let dx = lx - nx, dz = lz - nz; const d2 = dx * dx + dz * dz;
+// Push something of radius r out of every obstacle around it.
+// • checks every grid cell the circle touches (no misses at cell borders)
+// • up to 3 passes, so being squeezed between two things settles instead of snagging
+// • y (optional): things whose top is below your feet don't block you — you're standing on them
+const seen = new Set();
+function resolve(c, pos, r) {
+  if (c.t === 0) {
+    const dx = pos.x - c.x, dz = pos.z - c.z, rr = r + c.r, d2 = dx * dx + dz * dz;
+    if (d2 < rr * rr && d2 > 1e-6) { const d = Math.sqrt(d2), p = (rr - d) / d; pos.x += dx * p; pos.z += dz * p; return true; }
+  } else if (c.t === 2) {
+    const rx = pos.x - c.x, rz = pos.z - c.z;
+    const lx = rx * c.cs - rz * c.sn, lz = rx * c.sn + rz * c.cs;
+    const nx = clamp(lx, -c.hw, c.hw), nz = clamp(lz, -c.hd, c.hd);
+    const dx = lx - nx, dz = lz - nz, d2 = dx * dx + dz * dz;
+    if (d2 < r * r) {
       let ox = 0, oz = 0;
-      if (d2 < r * r) {
-        if (d2 > 1e-6) { const d = Math.sqrt(d2), p = (r - d) / d; ox = dx * p; oz = dz * p; }
-        else { const px = c.hw - Math.abs(lx), pz = c.hd - Math.abs(lz); if (px < pz) ox = Math.sign(lx || 1) * (px + r); else oz = Math.sign(lz || 1) * (pz + r); }
-        pos.x += ox * c.cs + oz * c.sn; pos.z += -ox * c.sn + oz * c.cs;
-        c.touched = G_time();
-      }
-    } else if (c.t === 1) {
-      const nx = clamp(pos.x, c.x - c.hw, c.x + c.hw), nz = clamp(pos.z, c.z - c.hd, c.z + c.hd);
-      const dx = pos.x - nx, dz = pos.z - nz, d2 = dx * dx + dz * dz;
-      if (d2 < r * r) {
-        if (d2 > 1e-6) { const d = Math.sqrt(d2), p = (r - d) / d; pos.x += dx * p; pos.z += dz * p; }
-        else { // centre inside the box: push out along the shortest axis
-          const px = c.hw - Math.abs(pos.x - c.x), pz = c.hd - Math.abs(pos.z - c.z);
-          if (px < pz) pos.x += Math.sign(pos.x - c.x || 1) * (px + r); else pos.z += Math.sign(pos.z - c.z || 1) * (pz + r);
-        }
+      if (d2 > 1e-6) { const d = Math.sqrt(d2), p = (r - d) / d; ox = dx * p; oz = dz * p; }
+      else { const px = c.hw - Math.abs(lx), pz = c.hd - Math.abs(lz); if (px < pz) ox = Math.sign(lx || 1) * (px + r); else oz = Math.sign(lz || 1) * (pz + r); }
+      pos.x += ox * c.cs + oz * c.sn; pos.z += -ox * c.sn + oz * c.cs;
+      c.touched = G_time(); return true;
+    }
+  } else if (c.t === 1) {
+    const nx = clamp(pos.x, c.x - c.hw, c.x + c.hw), nz = clamp(pos.z, c.z - c.hd, c.z + c.hd);
+    const dx = pos.x - nx, dz = pos.z - nz, d2 = dx * dx + dz * dz;
+    if (d2 < r * r) {
+      if (d2 > 1e-6) { const d = Math.sqrt(d2), p = (r - d) / d; pos.x += dx * p; pos.z += dz * p; }
+      else { const px = c.hw - Math.abs(pos.x - c.x), pz = c.hd - Math.abs(pos.z - c.z);
+        if (px < pz) pos.x += Math.sign(pos.x - c.x || 1) * (px + r); else pos.z += Math.sign(pos.z - c.z || 1) * (pz + r); }
+      return true;
+    }
+  }
+  return false;
+}
+export function collide(pos, r, y) {
+  for (let pass = 0; pass < 3; pass++) {
+    let moved = false; seen.clear();
+    const x0 = Math.floor((pos.x - r) / CELL), x1 = Math.floor((pos.x + r) / CELL), z0 = Math.floor((pos.z - r) / CELL), z1 = Math.floor((pos.z + r) / CELL);
+    for (let cx = x0; cx <= x1; cx++) for (let cz = z0; cz <= z1; cz++) {
+      const list = grid.get(key(cx, cz)); if (!list) continue;
+      for (const c of list) {
+        if (c.t === 3 || seen.has(c)) continue; seen.add(c);
+        if (y !== undefined && c.top !== undefined && y >= c.top - 0.12) continue;
+        if (resolve(c, pos, r)) moved = true;
       }
     }
+    if (!moved) break;
   }
   const lim = HALF - 8;
   pos.x = clamp(pos.x, -lim, lim); pos.z = clamp(pos.z, -lim, lim);
 }
+// The highest top of anything you could stand on at x,z (no higher than maxY), or -Infinity.
+export function topAt(x, z, maxY, r = 0.15) {
+  const list = grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL))); let best = -Infinity;
+  if (list) for (const c of list) {
+    if (c.top === undefined || c.top > maxY || c.top <= best || c.t === 3) continue;
+    let inside = false;
+    if (c.t === 0) inside = Math.hypot(x - c.x, z - c.z) < c.r + r;
+    else if (c.t === 1) inside = Math.abs(x - c.x) < c.hw + r && Math.abs(z - c.z) < c.hd + r;
+    else if (c.t === 2) { const rx = x - c.x, rz = z - c.z, lx = rx * c.cs - rz * c.sn, lz = rx * c.sn + rz * c.cs; inside = Math.abs(lx) < c.hw + r && Math.abs(lz) < c.hd + r; }
+    if (inside) best = c.top;
+  }
+  return best;
+}
+// Give an obstacle a height (absolute y of its top) so you can jump on it, climb it or vault it.
+export const withTop = (c, top) => { if (c) c.top = top; return c; };
 
 /* ---------- Building the 3D world (anime style) ---------- */
 const GRASS = [new THREE.Color(0x6cb24e), new THREE.Color(0x86c35a), new THREE.Color(0x58a047)];
@@ -299,7 +329,7 @@ export function buildForest(scene, avoid = () => false) {
     q.setFromEuler(new THREE.Euler(r() * 3, r() * 3, r() * 3));
     m.compose(p.set(x, heightAt(x, z), z), q, s.set(sc, sc * 0.7, sc));
     rocks.setMatrixAt(k++, m);
-    if (sc > 1) { addCircle(x, z, sc * 0.8); spots.rock.push({ x, z, i: spots.rock.length }); }
+    if (sc > 1) { withTop(addCircle(x, z, sc * 0.8), heightAt(x, z) + sc * 0.6); spots.rock.push({ x, z, i: spots.rock.length }); }
   }
   rocks.count = k; rocks.castShadow = true;
   splitInstanced(scene, rocks, 260);

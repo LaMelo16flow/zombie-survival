@@ -1,6 +1,6 @@
 import * as THREE from '../lib/three.module.min.js';
 import { G } from './state.js';
-import { heightAt, addBox } from './world.js';
+import { heightAt, addBox, topAt } from './world.js';
 import { addInteractable } from './interact.js';
 import { toon, paint, merge } from './style.js';
 import { toast } from './ui.js';
@@ -17,6 +17,7 @@ import { registerDoor } from './defenses.js';
 export const floors = [];   // { minX, maxX, minZ, maxZ, y, ramp?: { z0, z1, y0 } }
 export function surfaceAt(x, z, y) {
   let h = heightAt(x, z);
+  const t = topAt(x, z, y + 0.55); if (t > h) h = t;     // tops of crates, cars, rocks you stand on (and low steps)
   for (const f of floors) {
     if (x < f.minX || x > f.maxX || z < f.minZ || z > f.maxZ) continue;
     let fy = f.y;

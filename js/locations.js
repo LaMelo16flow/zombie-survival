@@ -1,6 +1,6 @@
 import * as THREE from '../lib/three.module.min.js';
 import { G } from './state.js';
-import { addFlat, heightAt, addBox, addCircle, addCullable, addOBox, addSlab } from './world.js';
+import { addFlat, heightAt, addBox, addCircle, addCullable, addOBox, addSlab, withTop } from './world.js';
 import { addInteractable } from './interact.js';
 import { spawnGroup } from './zombies.js';
 import { toast, banner } from './ui.js';
@@ -87,7 +87,9 @@ function building(scene, x, z, w, d, h, color, roofColor = 0xc0574a) {
 
 function prop(scene, geo, color, x, z, yOff = 0, collR = 0, rotY = 0) {
   const m = new THREE.Mesh(geo, M(color)); m.position.set(x, heightAt(x, z) + yOff, z); m.rotation.y = rotY;
-  m.castShadow = true; scene.add(m); if (collR) addCircle(x, z, collR); return m;
+  m.castShadow = true; scene.add(m);
+  if (collR) { if (!geo.boundingBox) geo.computeBoundingBox(); withTop(addCircle(x, z, collR), m.position.y + geo.boundingBox.max.y); }
+  return m;
 }
 
 function car(scene, x, z, rot, color) {
@@ -96,7 +98,8 @@ function car(scene, x, z, rot, color) {
   const cab = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.7, 2.2), M(0x22282c)); cab.position.set(0, 1.45, -0.2);
   g.add(body, cab); g.position.set(x, heightAt(x, z), z); g.rotation.y = rot;
   g.traverse(o => o.castShadow = true); scene.add(g);
-  addCircle(x + Math.sin(rot) * 1.1, z + Math.cos(rot) * 1.1, 1.1); addCircle(x - Math.sin(rot) * 1.1, z - Math.cos(rot) * 1.1, 1.1);
+  const top = heightAt(x, z) + 1.8;   // wrecks: you can climb on the roof
+  withTop(addOBox(x, z, 2.0, 4.3, rot), top);
 }
 
 const crateGeo = new THREE.BoxGeometry(0.9, 0.7, 0.7);
@@ -324,7 +327,7 @@ function palisade(scene, L, color) {
       g.push(paint(new THREE.ConeGeometry(0.23, 0.5, 6).translate(px, 3.15, 0), color)); }
     g.push(paint(new THREE.BoxGeometry(seg, 0.18, 0.12).translate(0, 2.2, 0.24), 0x5a4030), paint(new THREE.BoxGeometry(seg, 0.18, 0.12).translate(0, 0.8, 0.24), 0x5a4030));
     const m = new THREE.Mesh(merge(g), BATCH_MAT); m.position.set(x, heightAt(x, z), z); m.rotation.y = a; m.castShadow = true; scene.add(m);
-    addOBox(x, z, seg, 0.6, a);
+    withTop(addOBox(x, z, seg, 0.6, a), heightAt(x, z) + 3.3);
   }
 }
 

@@ -17,7 +17,7 @@ import { pressed } from './input.js';
 import { LOCATIONS } from './locations.js';
 import { addInteractable, removeInteractable } from './interact.js';
 import { spawnNPC, removeNPC, npcs } from './npc.js';
-import { heightAt, addCircle, addOBox, WATER, blockedAt } from './world.js';
+import { heightAt, addCircle, addOBox, WATER, blockedAt, withTop } from './world.js';
 import { toast, showChoice, showHub, closeModal, esc } from './ui.js';
 import { toon } from './style.js';
 import { addFlag, addSmoke } from './props.js';
@@ -434,7 +434,7 @@ function drawCamp(p) {
       const f = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.9, 6), new THREE.MeshBasicMaterial({ color: 0xff9a3a })); f.position.set(X - 1.5, y(X - 1.5, Z + 1.5) + 0.45, Z + 1.5); g.add(f); flames.push(f);
       addSmoke(X - 1.5, y(X - 1.5, Z + 1.5) + 1, Z + 1.5, 0.3);
       put(new THREE.BoxGeometry(0.9, 0.7, 0.9), 0x8a6342, X - 2.6, Z - 1.8, 0.35, 0.3); put(new THREE.BoxGeometry(0.7, 0.55, 0.7), 0x7a5332, X - 1.6, Z - 2.4, 0.28, 0.8);
-      addCircle(X - 2.2, Z - 2, 0.9);
+      withTop(addCircle(X - 2.2, Z - 2, 0.9), y(X - 2.2, Z - 2) + 0.7);
     }
     if (s === 2) {   // wall ring with a gap toward +z
       const R = 7, N = 18;
@@ -442,7 +442,7 @@ function drawCamp(p) {
         const a = i / N * 6.28, px = X + Math.sin(a) * R, pz = Z + Math.cos(a) * R, w = 2 * Math.PI * R / N * 0.98;
         put(new THREE.BoxGeometry(w, 1.9, 0.35), 0x8a6342, px, pz, 0.85, a);
         put(new THREE.ConeGeometry(0.16, 0.5, 4), 0xa98a6a, px, pz, 2.0);
-        addOBox(px, pz, w, 0.5, a);
+        withTop(addOBox(px, pz, w, 0.5, a), y(px, pz) + 1.9);
       }
     }
     if (s === 3) {   // workshop bench, garden bed, a flag

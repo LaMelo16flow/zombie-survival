@@ -7,6 +7,35 @@ Every round follows the same loop: **playtest → pick the biggest problems → 
 
 ---
 
+## v0.38 — Fortnite-style movement & collision, softer look
+
+**Why:** Melo asked for characters and collision "like in Fortnite". Movement felt stiff: you stopped dead at every rock and car, you couldn't jump, you could get stuck in corners, and the shading was harsh. This round fixes how moving feels; new character models (v0.39) and smoother animation (v0.40) come next.
+
+**Changes**
+- **Jump** (Space on PC, a new JUMP button on phones). Roll moved to **Ctrl** (still the Roll button on phones). The tutorial teaches it.
+- **Vault and climb:** jump at a low obstacle (up to about 1.35 m: fences, crates, rocks) and you vault over it; jump at something taller (up to about 2.35 m: car roofs, walls of crates) and you climb on top.
+- **You can stand on things:** cars, wrecks, rocks, crates and props now have a height. You can walk or jump onto them and walk off the edge, and small steps (under 0.55 m) are climbed automatically.
+- **Smoother collision:** colliders are checked in every grid cell your body touches, in up to three passes, so you slide along walls and out of corners instead of getting stuck or jittering.
+- **Momentum:** you speed up and slow down a little instead of starting and stopping instantly, with less control in the air.
+- **Landing:** a short knee bend; a big fall shakes the camera, and a very big fall hurts.
+- **Softer look:** smoother toon shading (6 soft steps instead of hard bands), thinner and lighter outlines that fade in the distance, slightly richer colour.
+
+**Bug found while testing**
+- Parked cars and wrecks were made of two circles with a gap in the middle, so you could stand inside a car's side and climbing never triggered. They now use one box the shape of the car.
+
+**Tested** (headless Chrome, scripted)
+- Jump peaks at 1.27 m and lands cleanly.
+- Climbed onto a parked car (height 6.48 → 8.03), then walked off and dropped back to the ground.
+- Vaulted a 1 m fence and landed on the far side.
+- Pushed into a corner: settles without jitter, walking out works.
+- Phone layout: Jump sits next to Roll and above Block without overlapping. No console errors.
+
+**Known issues / next**
+- Characters are still the old blocky models: v0.39 brings new rounded characters with faces and outfits.
+- You can't climb house walls (too tall on purpose) or ledges higher than 2.35 m.
+
+---
+
 ## v0.37 — Look & feel: your crew, blood moons, name tags (+ two bug fixes)
 
 **Why:** in the trailer footage every member wore the same faction shirt, so you couldn't tell your people apart. Horde nights looked like any other night. And it was hard to remember who was who in a crowd.

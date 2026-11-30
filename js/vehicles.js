@@ -1,7 +1,7 @@
 import * as THREE from '../lib/three.module.min.js';
 import { G } from './state.js';
 import { input, pressed, down, updateMoveFromKeys, addTouchButton } from './input.js';
-import { heightAt, collide, WATER, addCircle, removeCollider, addOBox } from './world.js';
+import { heightAt, collide, WATER, addCircle, removeCollider, addOBox, withTop } from './world.js';
 import { addInteractable } from './interact.js';
 import { toon, paint, merge } from './style.js';
 import { toast, showChoice } from './ui.js';
@@ -79,8 +79,9 @@ function spawnVehicle(data) {
   park(v);
   return v;
 }
-// Parked cars are solid: two circles along the body. They are removed while you drive it.
-function park(v) { unpark(v); const h = v.g.rotation.y, o = v.T.len / 2 - v.T.wid / 2; v.colls = [1, -1].map(s => addCircle(v.pos.x + Math.sin(h) * o * s, v.pos.z + Math.cos(h) * o * s, v.T.wid / 2 + 0.05)); }
+// Parked cars are solid (and you can climb on them). The box is removed while you drive it.
+// one box the size of the car (two circles left a gap at the doors you could walk into)
+function park(v) { unpark(v); v.colls = [withTop(addOBox(v.pos.x, v.pos.z, v.T.wid + 0.1, v.T.len + 0.1, v.g.rotation.y), v.pos.y + 1.55)]; }
 function unpark(v) { for (const c of v.colls || []) removeCollider(c); v.colls = []; }
 
 function repair(v) {

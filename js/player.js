@@ -1,12 +1,13 @@
 import * as THREE from '../lib/three.module.min.js';
 import { G } from './state.js';
-import { input, down, updateMoveFromKeys } from './input.js';
-import { heightAt, collide, inWater, solidAt } from './world.js';
+import { input, down, pressed, updateMoveFromKeys, addTouchButton } from './input.js';
+import { heightAt, collide, inWater, solidAt, topAt, blockedAt } from './world.js';
 import { WATER } from './world.js';
 import { sfx } from './audio.js';
-import { settleY } from './interiors.js';
+import { settleY, surfaceAt } from './interiors.js';
 import { makeHuman, animateHuman } from './characters.js';
 import { clamp } from './util.js';
+import { damage } from './survival.js';
 import { zombies } from './zombies.js';
 import { npcs } from './npc.js';
 
@@ -60,7 +61,9 @@ export function createPlayer() {
 const camTarget = new THREE.Vector3();
 const camPos = new THREE.Vector3();
 
+let touchAdded = false;
 export function updatePlayer(dt) {
+  if (!touchAdded) { touchAdded = true; addTouchButton('JUMP', 'jump'); }
   const P = G.player;
   updateMoveFromKeys();
 
@@ -70,44 +73,96 @@ export function updatePlayer(dt) {
   P.camPitch = clamp(P.camPitch + input.lookY * 0.0028 * sens * inv, -0.25, 1.1);
   if (G.driving) { G.driveUpdate(dt); followCamera(dt, P.pos.x, P.pos.y + 1.6, P.pos.z, 10); syncSave(); return; }
 
-  // Movement relative to camera
+  // Movement relative to camera, with acceleration (snappy on the ground, softer in the air)
+  const swimming = inWater(P.pos.x, P.pos.z) && P.pos.y < WATER - 0.6;
   const sprint = down('sprint') && (P.canSprint ? P.canSprint() : true);
   const maxSpeed = (sprint && !P.blocking ? 8.5 : 4.6) * (P.speedMul || 1) * (P.combatSpeed ?? 1) * (inWater(P.pos.x, P.pos.z) ? 0.55 : 1);
   const fx = -Math.sin(P.camYaw), fz = -Math.cos(P.camYaw);
   const rx = -fz, rz = fx;
   let vx = (fx * -input.mz + rx * input.mx), vz = (fz * -input.mz + rz * input.mx);
   const mag = Math.min(1, Math.hypot(input.mx, input.mz));
+  let tvx = 0, tvz = 0;
   if (mag > 0.05) {
-    const l = Math.hypot(vx, vz); vx /= l; vz /= l;
-    P.pos.x += vx * maxSpeed * mag * dt;
-    P.pos.z += vz * maxSpeed * mag * dt;
+    const l = Math.hypot(vx, vz); vx /= l; vz /= l; tvx = vx * maxSpeed * mag; tvz = vz * maxSpeed * mag;
     const target = Math.atan2(vx, vz);
     let d = target - P.rot; d = Math.atan2(Math.sin(d), Math.cos(d));
-    P.rot += d * Math.min(1, dt * 12);
+    P.rot += d * Math.min(1, dt * (P.air ? 5 : 12));
   }
-  P.moving = mag > 0.05;
+  const acc = P.air ? 4 : mag > 0.05 ? 14 : 18;
+  P.vx = (P.vx || 0) + (tvx - (P.vx || 0)) * Math.min(1, acc * dt);
+  P.vz = (P.vz || 0) + (tvz - (P.vz || 0)) * Math.min(1, acc * dt);
+  if (!P.mantle) { P.pos.x += P.vx * dt; P.pos.z += P.vz * dt; }
+  P.moving = mag > 0.05 && !P.air;
   if (P.rollT > 0) P.moving = false;
   if (P.moving) { P.stepT = (P.stepT || 0) - dt * (sprint ? 1.7 : 1) * mag; if (P.stepT <= 0) { P.stepT = 0.42; sfx.step(inWater(P.pos.x, P.pos.z)); } }
   P.sprinting = sprint && P.moving;
-  P.speed = mag * (sprint ? 1 : 0.55);
+  P.speed = P.air ? 0 : Math.hypot(P.vx, P.vz) / 8.5;
+
+  // Jump / vault / climb (Space). Against something low and thin you vault over it,
+  // against something up to ~2.3 m high you pull yourself up onto it, otherwise you jump.
+  if (pressed('jump') && !P.air && !P.mantle && !P.elevated && !swimming && !(P.rollT > 0)) {
+    if (!tryMantle(P)) { P.vy = 8.2; P.air = true; P.jumpT = 0; sfx.step?.(false); }
+  }
   if (P.elevated) {   // standing on a hunting stand: stay on the platform
     const e = P.elevated, dx = P.pos.x - e.x, dz = P.pos.z - e.z, l = Math.hypot(dx, dz);
     if (l > 0.75) { P.pos.x = e.x + dx / l * 0.75; P.pos.z = e.z + dz / l * 0.75; }
-    P.pos.y = e.y;
+    P.pos.y = e.y; P.air = false; P.vy = 0;
+  } else if (P.mantle) {
+    const m = P.mantle; m.t += dt / m.dur; const k = Math.min(1, m.t), e = k * k * (3 - 2 * k);
+    P.pos.x = m.x0 + (m.x1 - m.x0) * e; P.pos.z = m.z0 + (m.z1 - m.z0) * e;
+    P.pos.y = m.y0 + (m.y1 - m.y0) * e + Math.sin(k * Math.PI) * m.arc;
+    if (k >= 1) { P.mantle = null; P.air = m.drop; P.vy = 0; P.vx *= 0.6; P.vz *= 0.6; }
   } else {
-    collide(P.pos, P.radius);
-    settleY(P.pos, dt, WATER - 1.1);   // floors, stairs; swim instead of sinking
+    collide(P.pos, P.radius, P.pos.y);
+    const ground = Math.max(surfaceAt(P.pos.x, P.pos.z, P.pos.y), WATER - 1.1);
+    if (P.air) {
+      P.vy -= 24 * dt; P.pos.y += P.vy * dt; P.jumpT = (P.jumpT || 0) + dt;
+      if (P.pos.y <= ground) {                                 // landing
+        const hard = P.vy < -12; P.pos.y = ground; P.air = false;
+        P.landT = hard ? 0.35 : 0.18; if (hard) { shake(0.15); if (P.vy < -17) damage(Math.round((-P.vy - 17) * 6), null, 'fall'); }
+        P.vy = 0; sfx.step(false);
+      }
+    } else if (ground >= P.pos.y - 0.45) {
+      P.pos.y += Math.min(ground - P.pos.y, 9 * dt) + Math.max(0, ground - P.pos.y - 9 * dt);   // walk up steps and slopes smoothly
+      if (P.pos.y < ground) P.pos.y = ground;
+    } else { P.air = true; P.vy = 0; P.jumpT = 0; }          // walked off an edge: fall
   }
+  P.landT = Math.max(0, (P.landT || 0) - dt);
   P.mesh.rotation.y = P.rot;
 
   if (P.attackT > 0) P.attackT = Math.max(0, P.attackT - dt * 3);
   P.hurtT = Math.max(0, (P.hurtT || 0) - dt);
   animateHuman(P.mesh, dt, P.speed, { attack: P.attackT, aim: P.aiming, roll: P.rollT > 0 ? 1 - P.rollT / 0.42 : 0, block: P.blocking,
-    swim: inWater(P.pos.x, P.pos.z) && P.pos.y < WATER - 0.6, hurt: P.hurtT, combo: P.combo ? P.combo.n : 1 });
+    swim: swimming, hurt: P.hurtT, combo: P.combo ? P.combo.n : 1,
+    air: P.air ? (P.vy > 0 ? 1 : -1) : 0, climb: P.mantle ? Math.min(1, P.mantle.t) : 0, land: P.landT });
 
   followCamera(dt, P.pos.x, P.pos.y + (G.view?.height || 1.7), P.pos.z, P.camDist, G.view?.shoulder || 0);
   syncSave();
 }
+// Look just ahead: low & thin → vault over it; up to 2.3 m → climb onto it.
+function tryMantle(P) {
+  // aim where you're moving (or facing if standing still)
+  const sp = Math.hypot(P.vx || 0, P.vz || 0);
+  const dirx = sp > 0.5 ? P.vx / sp : Math.sin(P.rot), dirz = sp > 0.5 ? P.vz / sp : Math.cos(P.rot), y = P.pos.y;
+  for (let reach = 0.5; reach <= 1.3; reach += 0.1) {
+    const px = P.pos.x + dirx * reach, pz = P.pos.z + dirz * reach;
+    const top = topAt(px, pz, y + 2.35, 0.05); const h = top - y;
+    if (!(h > 0.45 && h <= 2.35)) continue;
+    // something above the ledge would hit your head
+    if (topAt(px, pz, y + 6, 0.05) > top + 0.1) continue;
+    const bx = P.pos.x + dirx * (reach + 1.1), bz = P.pos.z + dirz * (reach + 1.1);
+    const beyond = topAt(bx, bz, y + 2.35, 0.2);
+    if (h <= 1.35 && beyond < top - 0.3 && !blockedAt(bx, bz, P.radius)) {         // vault over
+      P.mantle = { t: 0, dur: 0.42, x0: P.pos.x, z0: P.pos.z, y0: y, x1: bx, z1: bz, y1: Math.max(heightAt(bx, bz), beyond > -Infinity ? beyond : -99, y - 0.2), arc: h + 0.25, drop: true, vault: true };
+    } else {                                                                     // climb up
+      const ox = P.pos.x + dirx * (reach + 0.35), oz = P.pos.z + dirz * (reach + 0.35);
+      P.mantle = { t: 0, dur: h > 1.3 ? 0.7 : 0.45, x0: P.pos.x, z0: P.pos.z, y0: y, x1: ox, z1: oz, y1: top, arc: 0.25, drop: false, vault: false };
+    }
+    P.vy = 0; sfx.step?.(false); return true;
+  }
+  return false;
+}
+const shake = v => { G.shake = Math.max(G.shake || 0, v); };
 function syncSave() { const P = G.player, s = G.save.player; s.x = P.pos.x; s.z = P.pos.z; s.rot = P.rot; }
 
 // Orbit camera around a point (used on foot and in vehicles)

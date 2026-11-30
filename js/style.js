@@ -1,17 +1,19 @@
 import * as THREE from '../lib/three.module.min.js';
 
 /*
-  ANIME CEL-SHADED LOOK
-  • toon(): flat 3-band shading (light / mid / shadow) instead of smooth lighting
+  STYLISED LOOK (v0.38: softer)
+  • toon(): soft stylised shading — a smooth ramp from shadow to light instead of hard bands
   • Outline: a post-process pass that draws ink lines wherever depth jumps (silhouettes)
   • Sky: painted gradient dome with sun, puffy clouds and stars
 */
 
 /* ---------- Toon materials ---------- */
 const gradient = (() => {
-  const d = new Uint8Array([90, 90, 90, 255, 175, 175, 175, 255, 255, 255, 255, 255]); // shadow / mid / light
-  const t = new THREE.DataTexture(d, 3, 1, THREE.RGBAFormat);
-  t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true;
+  // shadow → light, sampled smoothly: soft gradients with a gentle shoulder, toy-like rather than flat cel bands
+  const v = [118, 150, 190, 228, 250, 255];
+  const d = new Uint8Array(v.flatMap(x => [x, x, x, 255]));
+  const t = new THREE.DataTexture(d, v.length, 1, THREE.RGBAFormat);
+  t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true;
   return t;
 })();
 const cache = new Map();
@@ -36,7 +38,7 @@ export class Outline {
       uniforms: {
         tColor: { value: this.rt.texture }, tDepth: { value: this.rt.depthTexture },
         near: { value: 0.1 }, far: { value: 600 }, px: { value: new THREE.Vector2(1 / size.x, 1 / size.y) },
-        ink: { value: new THREE.Color(0x1a1420) }, night: { value: 0 }
+        ink: { value: new THREE.Color(0x2a2440) }, night: { value: 0 }
       },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
@@ -46,18 +48,18 @@ export class Outline {
         void main(){
           vec4 c = texture2D(tColor, vUv);
           float D = lin(vUv);
-          float w = clamp(1.6 - D / 60.0, 0.8, 1.6);            // thicker lines up close
+          float w = clamp(1.1 - D / 80.0, 0.6, 1.1);            // thin lines, a touch thicker up close
           float e = 0.0;
           e = max(e, abs(lin(vUv + vec2(px.x * w, 0.0)) - D));
           e = max(e, abs(lin(vUv - vec2(px.x * w, 0.0)) - D));
           e = max(e, abs(lin(vUv + vec2(0.0, px.y * w)) - D));
           e = max(e, abs(lin(vUv - vec2(0.0, px.y * w)) - D));
-          float edge = smoothstep(0.035, 0.09, e / D) * (1.0 - smoothstep(70.0, 170.0, D));
-          // anime grade: a little more saturation and contrast
+          float edge = smoothstep(0.05, 0.12, e / D) * (1.0 - smoothstep(50.0, 130.0, D));
+          // bright, saturated grade with lifted shadows
           float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
-          vec3 col = mix(vec3(l), c.rgb, 1.12);
-          col = (col - 0.5) * 1.06 + 0.5;
-          col = mix(col, ink * (0.6 + night), edge * 0.92);
+          vec3 col = mix(vec3(l), c.rgb, 1.2);
+          col = (col - 0.5) * 1.04 + 0.52;
+          col = mix(col, ink * (0.75 + night * 0.5), edge * 0.55);
           gl_FragColor = vec4(max(col, 0.0), 1.0);
           #include <colorspace_fragment>
         }`,
