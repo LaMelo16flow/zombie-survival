@@ -1,6 +1,6 @@
 import * as THREE from '../lib/three.module.min.js';
 import { G } from './state.js';
-import { makeHuman, giveWeapon, animateHuman, HAIR_STYLES, HAIR_COLORS } from './characters.js';
+import { makeHuman, giveWeapon, animateHuman, HAIR_STYLES, HAIR_COLORS, OUTFITS, HEADWEAR } from './characters.js';
 import { heightAt } from './world.js';
 import { pressed, addTouchButton } from './input.js';
 import { toast, showModal, showHub, closeModal, esc } from './ui.js';
@@ -85,7 +85,8 @@ export function openSkills() {
 /* ---------- Character creator ---------- */
 let preview = null;
 export function openCreator(onDone) {
-  const look = { skin: 0x8d5a3b, hair: 0x1c1a22, hairStyle: 'spiky', shirt: 0xc0503a, pants: 0x2f3e55 };
+  const look = { skin: 0x8d5a3b, hair: 0x1c1a22, hairStyle: 'curly', shirt: 0xc0503a, pants: 0x2f3e55, outfit: 'jacket', headwear: 'none', build: 'm', shoes: 0xe8e4e0 };
+  const SHOES = [0xe8e4e0, 0x2a2a30, 0xd1495b, 0x3a6fa5, 0xe0a34a];
   let name = '', perk = 'fighter';
   G.creating = true;
   document.getElementById('title').classList.add('hidden');
@@ -93,7 +94,7 @@ export function openCreator(onDone) {
   G.camera.position.set(0.6, y + 1.5, 4.4); G.camera.lookAt(-2.1, y + 1.05, 0);
   const rebuild = () => {
     if (preview) G.scene.remove(preview);
-    preview = makeHuman({ ...look, scarf: 0xf2e6c9, pack: 0x6b5a3a, shoes: 0xe8e4e0 });
+    preview = makeHuman({ ...look, scarf: 0xf2e6c9, pack: 0x6b5a3a });
     preview.position.set(base.x - 0.4, y, base.z); preview.rotation.y = 0.35;
     giveWeapon(preview, perk === 'hunter' ? 'crossbow' : perk === 'fighter' ? 'machete' : 'bat');
     G.scene.add(preview);
@@ -102,17 +103,22 @@ export function openCreator(onDone) {
   const render = () => {
     showModal(`<div class="panel creator"><h2>Your survivor</h2>
       <label>Name<input id="cc-name" maxlength="20" placeholder="LaMelo" value="${esc(name)}"></label>
+      <label>Body</label><div class="tabs">${[['m', 'Broad'], ['f', 'Slim']].map(([v, t]) => `<button class="small ${v === look.build ? 'on' : ''}" data-o="build" data-v="${v}">${t}</button>`).join('')}</div>
       <label>Skin</label><div class="sws">${sw(SKINS, 'skin', look.skin)}</div>
       <label>Hair</label><div class="tabs">${HAIR_STYLES.map(h => `<button class="small ${h === look.hairStyle ? 'on' : ''}" data-hs="${h}">${h}</button>`).join('')}</div>
       <div class="sws">${sw(HAIR_COLORS, 'hair', look.hair)}</div>
-      <label>Jacket</label><div class="sws">${sw(CLOTHES, 'shirt', look.shirt)}</div>
+      <label>Outfit</label><div class="tabs">${OUTFITS.map(v => `<button class="small ${v === look.outfit ? 'on' : ''}" data-o="outfit" data-v="${v}">${v}</button>`).join('')}</div>
+      <div class="sws">${sw(CLOTHES, 'shirt', look.shirt)}</div>
+      <label>Headwear</label><div class="tabs">${HEADWEAR.map(v => `<button class="small ${v === look.headwear ? 'on' : ''}" data-o="headwear" data-v="${v}">${v}</button>`).join('')}</div>
       <label>Trousers</label><div class="sws">${sw(PANTS, 'pants', look.pants)}</div>
+      <label>Shoes</label><div class="sws">${sw(SHOES, 'shoes', look.shoes)}</div>
       <label>Background</label><div class="choices">${Object.entries(PERKS).map(([id, p]) => `<button data-perk="${id}" class="${id === perk ? 'on' : ''}"><span><b>${p.name}</b><small>${p.desc}</small></span></button>`).join('')}</div>
       <button class="primary" id="cc-go">Start surviving</button> <button id="cc-back">Back</button></div>`);
     G.paused = false;   // keep the preview animating
     const m = document.getElementById('modal'); m.classList.add('creator-wrap');
     document.getElementById('cc-name').oninput = e => { name = e.target.value; };
     m.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { look[b.dataset.k] = +b.dataset.v; rebuild(); render(); });
+    m.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { look[b.dataset.o] = b.dataset.v; rebuild(); render(); });
     m.querySelectorAll('[data-hs]').forEach(b => b.onclick = () => { look.hairStyle = b.dataset.hs; rebuild(); render(); });
     m.querySelectorAll('[data-perk]').forEach(b => b.onclick = () => { perk = b.dataset.perk; rebuild(); render(); });
     document.getElementById('cc-back').onclick = () => { m.classList.remove('creator-wrap'); closeModal(); G.creating = false; if (preview) G.scene.remove(preview); document.getElementById('title').classList.remove('hidden'); };

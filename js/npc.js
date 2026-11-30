@@ -1,7 +1,7 @@
 import * as THREE from '../lib/three.module.min.js';
 import { G } from './state.js';
 import { heightAt, collide } from './world.js';
-import { makeHuman, animateHuman, giveWeapon } from './characters.js';
+import { makeHuman, animateHuman, giveWeapon, setMood } from './characters.js';
 import { zombies, hitZombie } from './zombies.js';
 import { burst } from './effects.js';
 import { settleY } from './interiors.js';
@@ -22,8 +22,13 @@ function tracer(a, b) {
 
 // opts: { name, faction, role: 'guard'|'leader'|'wanderer'|'member', weapon, shirt, x, z, hp, data }
 export function spawnNPC(opts) {
-  const look = { skin: opts.skin ?? SKINS[Math.floor(Math.random() * SKINS.length)], shirt: opts.shirt ?? 0x777766, pants: 0x2a2c30, hat: opts.hat };
+  const rp = a => a[Math.floor(Math.random() * a.length)], r = opts.role;
+  const roleOutfit = r === 'leader' ? 'coat' : (r === 'guard' || r === 'sentry') ? rp(['vest', 'vest', 'jacket']) : r === 'raider' ? rp(['hoodie', 'jacket', 'vest']) : rp(['jacket', 'hoodie', 'tee', 'vest', 'coat']);
+  const roleHead = (r === 'guard' || r === 'sentry') && Math.random() < 0.45 ? 'helmet' : r === 'raider' && Math.random() < 0.5 ? rp(['beanie', 'cap']) : 'none';
+  const look = { skin: opts.skin ?? SKINS[Math.floor(Math.random() * SKINS.length)], shirt: opts.shirt ?? 0x777766, pants: opts.pants ?? rp([0x2a2c30, 0x2f3e55, 0x4a4035, 0x3a4a3a]), hat: opts.hat,
+    outfit: opts.outfit ?? roleOutfit, headwear: opts.headwear ?? (opts.hat ? 'none' : roleHead), build: opts.build ?? (Math.random() < 0.4 ? 'f' : 'm'), shoes: opts.shoes ?? rp([0x2a2a30, 0x3a3030, 0x5a4a3a, 0xe8e4e0]) };
   if (opts.hairStyle) look.hairStyle = opts.hairStyle;
+  if (opts.hair !== undefined) look.hair = opts.hair;
   const mesh = makeHuman(look);
   mesh.position.set(opts.x, heightAt(opts.x, opts.z), opts.z);
   G.scene.add(mesh);
@@ -133,6 +138,7 @@ export const npcSystem = {
         if (enemy) { n.rot = Math.atan2(enemy.t.pos.x - n.pos.x, enemy.t.pos.z - n.pos.z); if (n.cd <= 0) attack(n, enemy.t, enemy.d, enemy.isP); }
         else { n.wanderT -= dt; if (n.wanderT < 0) { n.wanderT = 2 + Math.random() * 3; n.lookA = (Math.random() - 0.5) * 2.4; } n.rot += Math.atan2(Math.sin((n.lookA || 0) - n.rot), Math.cos((n.lookA || 0) - n.rot)) * Math.min(1, dt * 2); }
         n.pos.set(n.perch.x, n.perch.y, n.perch.z); n.mesh.rotation.y = n.rot;
+        if (dP < 90) setMood(n.mesh, isHostile(n) ? 'angry' : n.hp < n.maxHp * 0.35 ? 'scared' : null);
         if (dP < 90) animateHuman(n.mesh, dt, 0, { aim: !!enemy, weapon: n.weapon, stagger: n.stagger > 0 ? n.stagger : 0 });
         continue;
       }
@@ -163,6 +169,7 @@ export const npcSystem = {
       collide(n.pos, 0.4);
       settleY(n.pos, dt);
       n.mesh.rotation.y = n.rot;
+      if (dP < 90) setMood(n.mesh, isHostile(n) ? 'angry' : (n.hp < n.maxHp * 0.35 || n.fleeing) ? 'scared' : null);
       if (dP < 90) animateHuman(n.mesh, dt, n.speed, { attack: isRanged(n) ? 0 : n.attackT, aim: isRanged(n) && (n.attackT > 0 || n.cd > 0), stagger: n.stagger > 0 ? n.stagger : 0, weapon: n.weapon });
       if (n.role === 'member') { const m = n.data; m.x = n.pos.x; m.z = n.pos.z; m.hp = n.hp; }
     }

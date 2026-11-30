@@ -13,6 +13,7 @@
 */
 import * as THREE from '../lib/three.module.min.js';
 import { G } from './state.js';
+import { setTalk } from './characters.js';
 import { pressed } from './input.js';
 import { LOCATIONS } from './locations.js';
 import { addInteractable, removeInteractable } from './interact.js';
@@ -99,7 +100,7 @@ function makePerson(o = {}) {
     id: 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1e5).toString(36),
     name: o.name || pick(pool.length ? pool : NAMES[sex]), sex,
     courage: o.courage || pick(Object.keys(COURAGE)), heart: o.heart || pick(Object.keys(HEART)), skill, likes, dislikes,
-    look: { hairStyle: sex === 'f' ? pick(['long', 'ponytail', 'short']) : pick(['spiky', 'short', 'buzz']), shirt: pick([0x6b6b5a, 0x7a5a3a, 0x3a5a7a, 0x8a7a5a, 0x5a3a4a, 0x3a6a5a]) },
+    look: { build: sex, outfit: pick(['jacket', 'hoodie', 'tee', 'vest', 'coat']), headwear: Math.random() < 0.3 ? pick(['cap', 'beanie']) : 'none', hairStyle: sex === 'f' ? pick(['long', 'ponytail', 'bun', 'curly', 'short']) : pick(['spiky', 'short', 'buzz', 'curly']), shirt: pick([0x6b6b5a, 0x7a5a3a, 0x3a5a7a, 0x8a7a5a, 0x5a3a4a, 0x3a6a5a]) },
     weapon: o.weapon !== undefined ? o.weapon : pick(['bat', 'bat', null, 'pistol']),
     story: pick(BACKSTORY[skill]), plight: pick(PLIGHT), bond: o.bond ?? 0, met: !!o.met, known: {},
     hx: o.x, hz: o.z, out: 0, stash: {}, q: 0, qId: null, chatDay: 0, chats: 0, giftDay: 0, gifts: 0, afraid: 0,
@@ -141,6 +142,7 @@ export function say(p, key, n = live.get(p.id) || npcOf(p)) {
   return text;
 }
 function bubble(n, text) {
+  setTalk(n.mesh, Math.min(4, 0.6 + text.length * 0.05));
   for (const b of bubbles.filter(b => b.n === n)) { b.el.remove(); bubbles.splice(bubbles.indexOf(b), 1); }
   const el = document.createElement('div'); el.className = 'bubble'; el.textContent = text; layer.appendChild(el);
   bubbles.push({ n, el, t: 2.2 + text.length * 0.045 });
@@ -187,9 +189,16 @@ export function applyPersonality(n, p) {
   n.pid = p.id; n.nerve = COURAGE[p.courage].nerve; n.dmgMul = COURAGE[p.courage].dmg * (p.bond >= 60 ? 1.15 : 1);
   if (p.bond >= 60) { n.maxHp = Math.round(n.maxHp * 1.3); n.hp = Math.min(n.hp * 1.3, n.maxHp); }
 }
+// people saved before v0.39 get an outfit once, and keep it
+export function fillLook(p) {
+  const L = p.look || (p.look = {});
+  if (!L.outfit) { L.outfit = pick(['jacket', 'hoodie', 'tee', 'vest', 'coat']); L.build = p.sex || 'm'; L.headwear = Math.random() < 0.3 ? pick(['cap', 'beanie']) : 'none'; }
+  return L;
+}
 function spawnPerson(p) {
   if (p.dead || p.member || npcOf(p)) return;
-  const n = spawnNPC({ name: p.name, role: 'wanderer', shirt: p.look.shirt, hairStyle: p.look.hairStyle, x: p.hx + (Math.random() - 0.5) * 2, z: p.hz + (Math.random() - 0.5) * 2, weapon: p.weapon });
+  fillLook(p);
+  const n = spawnNPC({ name: p.name, role: 'wanderer', ...p.look, x: p.hx + (Math.random() - 0.5) * 2, z: p.hz + (Math.random() - 0.5) * 2, weapon: p.weapon });
   applyPersonality(n, p);
   n.home = { x: p.hx, z: p.hz };
   n.talk = addInteractable({ getPos: () => n.pos, r: 2.4, enabled: () => n.alive && n.role === 'wanderer',

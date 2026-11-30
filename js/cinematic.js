@@ -21,6 +21,7 @@ function start(mode, n) {
 }
 export function end() {
   if (!act) return;
+  if (act?.n?.mesh?.userData.anim) act.n.mesh.userData.anim.speaking = false;
   act = null; document.body.classList.remove('cine'); setGhost(G.player.mesh, false);
   G.camera.clearViewOffset(); G.camera.updateProjectionMatrix();
   G.voice?.stop();
@@ -52,6 +53,7 @@ export const cinematic = {
       G.player.mesh.rotation.y = Math.atan2(dx, dz);
       act.n.rot = Math.atan2(-dx, -dz); act.n.mesh.rotation.y = act.n.rot;
       const parts = act.n.mesh.userData.parts;
+      if (act.n.mesh.userData.anim) act.n.mesh.userData.anim.speaking = !!G.voice?.speaking();
       if (parts) parts.head.rotation.x = G.voice?.speaking() ? Math.sin(t * 13) * 0.05 + Math.sin(t * 3.1) * 0.04 : parts.head.rotation.x * 0.9;
     } else {
       const a = G.player.camYaw + Math.PI * 0.25 + t * 0.06;

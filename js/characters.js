@@ -2,119 +2,234 @@ import * as THREE from '../lib/three.module.min.js';
 import { toon, paint, merge } from './style.js';
 
 /*
-  ANIME CHARACTERS
-  Each body part (torso, head, arms, legs) is ONE mesh with vertex colours, so a character
-  is only ~7 draw calls — important for iPhone with dozens of zombies on screen.
-  Looks: big head, big anime eyes with a shine, styled hair, tapered jacket, shoes.
-  Zombies: grey-green skin, glowing red eyes, open mouth, torn clothes and blood stains.
+  CHARACTERS (v0.39: rounded, normal proportions)
+  Original stylised survivors: realistic-ish proportions (head ≈ 1/6.5 of height), smooth rounded
+  limbs (capsules), shaped torso, hands with fingers and a thumb, chunky sneakers.
+  Outfits: jacket, hoodie, tactical vest, tee, long coat — plus backpacks, caps, beanies, helmets
+  and a range of hairstyles. Faces have separate eyes / brows / mouth so they can blink, talk,
+  frown and wince. Zombies: torn clothes, a missing sleeve, blood, glowing eyes and an open jaw.
+  Each body part is still ONE merged mesh with vertex colours, so a character stays cheap.
 */
 
 const BODY_MAT = toon(0xffffff, { vertexColors: true });
 const EYE_GLOW = new THREE.MeshBasicMaterial({ color: 0xff2a2a, fog: false });
 const P = (geo, hex) => paint(geo, hex);
-const cyl = (rt, rb, h, seg = 8) => new THREE.CylinderGeometry(rt, rb, h, seg);
-const sph = (r, w = 12, h = 10) => new THREE.SphereGeometry(r, w, h);
+const cyl = (rt, rb, h, seg = 10) => new THREE.CylinderGeometry(rt, rb, h, seg);
+// LOW: zombies and crowds use fewer segments (they're seen in hordes, from a distance)
+let LOW = false;
+const lo = (n, min) => LOW ? Math.max(min, Math.round(n * 0.6)) : n;
+const sph = (r, w = 10, h = 8) => new THREE.SphereGeometry(r, lo(w, 6), lo(h, 4));
+const cap = (r, len, seg = 3, rad = 10) => new THREE.CapsuleGeometry(r, len, LOW ? 2 : Math.min(seg, 3), lo(rad, 6));
+const box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
 
-export const HAIR_STYLES = ['spiky', 'short', 'long', 'ponytail', 'buzz'];
+export const HIP = 0.9;                       // hip height (the body pivot)
+export const HAIR_STYLES = ['short', 'spiky', 'curly', 'long', 'ponytail', 'bun', 'buzz'];
 export const HAIR_COLORS = [0x1c1a22, 0x3b2a20, 0x6b4226, 0xd9b26a, 0xb8442f, 0x2d3f73, 0xe8e4e0, 0x4a7a5a];
+export const OUTFITS = ['jacket', 'hoodie', 'vest', 'tee', 'coat'];
+export const HEADWEAR = ['none', 'cap', 'beanie', 'helmet'];
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const darker = (hex, k) => new THREE.Color(hex).multiplyScalar(k).getHex();
+const lighter = (hex, k) => new THREE.Color(hex).lerp(new THREE.Color(0xffffff), k).getHex();
+const rnd = (a, b) => a + Math.random() * (b - a);
 
-/* ---------- Parts ---------- */
-function hairGeo(style, color, zombie) {
+// a smooth body shell from a side profile [[radius, y], …], flattened front-to-back
+function shell(profile, flat = 0.66, seg = 14) {
+  const g = new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), lo(seg, 8));
+  g.scale(1, 1, flat); return g;
+}
+
+/* ---------- Head ---------- */
+const HC = 0.2, HR = 0.13;                   // head centre height above the neck pivot, skull radius
+function headGeo(o) {
+  const z = o.zombie, parts = [];
+  const neck = cyl(0.052, 0.06, 0.13, 10); neck.translate(0, 0.05, -0.005); parts.push(P(neck, o.skin));
+  const skull = sph(HR, 16, 12); skull.scale(0.94, 1.08, 1.0); skull.translate(0, HC, 0); parts.push(P(skull, o.skin));
+  const jaw = sph(0.1, 14, 10); jaw.scale(0.95, 0.85, 0.95); jaw.translate(0, HC - 0.065, 0.022); parts.push(P(jaw, o.skin));
+  const nose = sph(0.022, 8, 6); nose.scale(0.8, 1, 1); nose.translate(0, HC - 0.02, HR - 0.005); parts.push(P(nose, darker(o.skin, 0.93)));
+  for (const x of [-1, 1]) { const e = sph(0.03, 8, 6); e.scale(0.5, 1, 0.8); e.translate(x * HR * 0.93, HC - 0.005, -0.01); parts.push(P(e, darker(o.skin, 0.95))); }
+  if (z) {   // zombie face: sunken sockets, open torn jaw, a wound
+    for (const x of [-0.045, 0.045]) { const s = sph(0.032, 8, 6); s.scale(1, 0.8, 0.4); s.translate(x, HC + 0.012, HR - 0.012); parts.push(P(s, 0x1e1418)); }
+    const m = sph(0.04, 10, 8); m.scale(1.2, 0.85, 0.45); m.translate(0, HC - 0.075, HR - 0.03); parts.push(P(m, 0x2a080c));
+    for (const x of [-0.022, 0, 0.022]) { const t = box(0.012, 0.016, 0.01); t.translate(x, HC - 0.052, HR - 0.012); parts.push(P(t, 0xd8cfb0)); }
+    const w = sph(0.035, 7, 5); w.scale(1, 1.4, 0.35); w.translate(-0.075, HC + 0.03, 0.1); parts.push(P(w, 0x6a1010));
+  }
+  return parts;
+}
+// live face pieces: eyes (blink), each brow (frown / raise), mouth (talk / wince)
+function eyesGeo() {
   const parts = [];
-  const capG = new THREE.SphereGeometry(0.295, 14, 10, 0, Math.PI * 2, 0, Math.PI * (style === 'buzz' ? 0.42 : 0.56));
-  capG.scale(1, 1.05, 1); capG.translate(0, 0.3, -0.015);
-  parts.push(P(capG, color));
-  if (style === 'spiky') {
-    for (let i = 0; i < 11; i++) {
-      const a = (i / 11) * Math.PI * 2, tilt = 0.9;
-      const c = new THREE.ConeGeometry(0.09, 0.32, 5);
-      c.rotateX(-tilt).rotateY(a + (zombie ? Math.random() : 0));
-      c.translate(Math.sin(a) * 0.17, 0.5 + Math.cos(a) * 0.02, Math.cos(a) * 0.17 - 0.03);
-      parts.push(P(c, color));
-    }
-    for (let i = -1; i <= 1; i++) { const f = new THREE.ConeGeometry(0.07, 0.24, 4); f.rotateX(Math.PI * 0.85); f.translate(i * 0.11, 0.42, 0.25); parts.push(P(f, color)); }
-  } else if (style === 'short') {
-    for (let i = -2; i <= 2; i++) { const f = new THREE.ConeGeometry(0.065, 0.2, 4); f.rotateX(Math.PI * 0.8); f.translate(i * 0.085, 0.43, 0.25); parts.push(P(f, color)); }
+  for (const x of [-0.044, 0.044]) {
+    const w = sph(0.024, 12, 9); w.scale(1.0, 1.1, 0.32); w.translate(x, 0, 0); parts.push(P(w, 0xffffff));
+    const ir = sph(0.0175, 10, 8); ir.scale(1, 1.12, 0.3); ir.translate(x + (x > 0 ? -0.002 : 0.002), -0.002, 0.005); parts.push(P(ir, 0x2b1e16));
+    const sh = sph(0.0055, 6, 5); sh.translate(x + 0.006, 0.008, 0.011); parts.push(P(sh, 0xffffff));
+  }
+  return merge(parts);
+}
+function browGeo(color) { const b = cap(0.008, 0.032, 2, 6); b.rotateZ(Math.PI / 2); return merge([P(b, color)]); }
+function mouthGeo() { const m = sph(0.024, 12, 8); m.scale(1, 0.5, 0.35); const lip = sph(0.022, 10, 6); lip.scale(1.05, 0.22, 0.4); lip.translate(0, 0.009, 0.003); return merge([P(m, 0x5a2228), P(lip, 0x8a4a48)]); }
+
+/* ---------- Hair & headwear ---------- */
+// covered: under a cap or beanie: only what shows below it (back, long hair, ponytail)
+function hairGeo(style, color, zombie, covered = false) {
+  const parts = [], r = HR + 0.012;
+  const capTop = (len = 0.5) => { const c = new THREE.SphereGeometry(r, lo(14, 10), lo(10, 6), 0, Math.PI * 2, 0, Math.PI * len); c.scale(0.97, 1.1, 1.03); c.translate(0, HC + 0.004, -0.006); return c; };
+  const back = (to = 0.8) => { const c = new THREE.SphereGeometry(r, lo(12, 8), lo(8, 5), Math.PI, Math.PI, Math.PI * 0.4, Math.PI * (to - 0.4)); c.scale(0.97, 1.1, 1.05); c.translate(0, HC, -0.006); return c; };
+  const sides = () => { for (const x of [-1, 1]) { const s = sph(0.04, 8, 6); s.scale(0.5, 1.2, 1.1); s.translate(x * (HR - 0.005), HC + 0.035, -0.02); parts.push(P(s, color)); } };
+  if (style === 'buzz') { const c = new THREE.SphereGeometry(HR + 0.004, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.45); c.scale(0.95, 1.09, 1.01); c.translate(0, HC + 0.003, -0.003); parts.push(P(c, color)); parts.push(P(back(0.7), color)); return parts; }
+  if (covered) { parts.push(P(back(style === 'long' ? 0.85 : 0.75), color)); sides(); }
+  else { parts.push(P(capTop(), color), P(back(style === 'long' ? 0.85 : 0.75), color)); sides(); }
+  if (covered && style !== 'long' && style !== 'ponytail') { /* hidden under the hat */ }
+  else if (style === 'short') {
+    const f = sph(0.07, 12, 8); f.scale(1.5, 0.5, 0.9); f.rotateX(0.35); f.translate(0.02, HC + 0.105, 0.075); parts.push(P(f, color));
+  } else if (style === 'spiky') {   // swept-up quiff
+    for (let i = 0; i < 6; i++) { const c = new THREE.ConeGeometry(0.04, 0.12, 6); c.rotateX(-0.7 - i * 0.12); c.rotateZ((i % 2 ? 1 : -1) * 0.2 * (i % 3)); c.translate(((i % 3) - 1) * 0.04, HC + 0.12 + (i < 3 ? 0.02 : 0), 0.05 - Math.floor(i / 3) * 0.07); parts.push(P(c, color)); }
+  } else if (style === 'curly') {
+    let seed = 7; const sr = () => (seed = (seed * 16807) % 2147483647) / 2147483647;   // same curls every time
+    for (let i = 0, n = 0; n < 26 && i < 200; i++) { const a = sr() * Math.PI * 2, b = sr() * Math.PI * 0.5, rr = 0.034 + sr() * 0.012;
+      if (Math.sin(a) > 0.25 && b > Math.PI * 0.27) continue;    // keep the face clear
+      n++; const s = sph(rr, 6, 4);
+      s.translate(Math.cos(a) * Math.sin(b) * (r + 0.01), HC + 0.02 + Math.cos(b) * (r + 0.02), Math.sin(a) * Math.sin(b) * (r + 0.01) - 0.012); parts.push(P(s, color)); }
   } else if (style === 'long') {
-    const back = new THREE.BoxGeometry(0.52, 0.62, 0.16); back.translate(0, 0.12, -0.2); parts.push(P(back, color));
-    for (const x of [-0.27, 0.27]) { const s = new THREE.BoxGeometry(0.08, 0.5, 0.22); s.translate(x, 0.18, -0.02); parts.push(P(s, color)); }
-    for (let i = -2; i <= 2; i++) { const f = new THREE.ConeGeometry(0.065, 0.22, 4); f.rotateX(Math.PI * 0.8); f.translate(i * 0.085, 0.43, 0.25); parts.push(P(f, color)); }
+    const hang = cap(0.06, 0.16, 3, 10); hang.scale(1.7, 1, 0.7); hang.translate(0, HC - 0.11, -0.095); parts.push(P(hang, color));
+    for (const x of [-1, 1]) { const l = cap(0.03, 0.14, 3, 8); l.translate(x * 0.112, HC - 0.06, 0.03); parts.push(P(l, color)); }
+    if (!covered) { const f = sph(0.065, 12, 8); f.scale(1.6, 0.45, 0.9); f.rotateX(0.5); f.translate(-0.03, HC + 0.1, 0.08); parts.push(P(f, color)); }
   } else if (style === 'ponytail') {
-    const t = new THREE.ConeGeometry(0.11, 0.5, 7); t.rotateX(Math.PI * 0.82); t.translate(0, 0.33, -0.36); parts.push(P(t, color));
-    const tie = sph(0.07, 8, 6); tie.translate(0, 0.45, -0.29); parts.push(P(tie, 0xc9372c));
-    for (let i = -1; i <= 1; i++) { const f = new THREE.ConeGeometry(0.07, 0.2, 4); f.rotateX(Math.PI * 0.8); f.translate(i * 0.1, 0.43, 0.25); parts.push(P(f, color)); }
+    const t = cap(0.035, 0.17, 3, 8); t.rotateX(0.35); t.translate(0, HC - 0.02, -0.17); parts.push(P(t, color));
+    const tie = new THREE.TorusGeometry(0.03, 0.01, 5, 10); tie.translate(0, HC + 0.07, -0.14); parts.push(P(tie, 0xc9372c));
+    if (!covered) { const f = sph(0.065, 12, 8); f.scale(1.6, 0.45, 0.9); f.rotateX(0.45); f.translate(0.02, HC + 0.105, 0.075); parts.push(P(f, color)); }
+  } else if (style === 'bun') {
+    const b = sph(0.055, 10, 8); b.translate(0, HC + 0.13, -0.08); parts.push(P(b, color));
   }
+  if (zombie) for (let i = 0; i < 4; i++) { const c = new THREE.ConeGeometry(0.02, 0.07, 4); c.rotateX(rnd(-1, 1)); c.rotateZ(rnd(-1.4, 1.4)); c.translate(rnd(-0.1, 0.1), HC + rnd(0.05, 0.13), rnd(-0.1, 0.04)); parts.push(P(c, color)); }
   return parts;
 }
-
-function faceGeo(skin, zombie) {
+function headwearGeo(kind, color, band) {
   const parts = [];
-  const head = sph(0.27, 16, 12); head.scale(1, 1.06, 0.96); head.translate(0, 0.28, 0); parts.push(P(head, skin));
-  // ears
-  for (const x of [-0.27, 0.27]) { const e = sph(0.055, 6, 5); e.scale(0.6, 1, 1); e.translate(x, 0.26, 0); parts.push(P(e, skin)); }
-  // eyes: big dark ovals with a white shine (zombies get theirs from the glowing mesh)
-  if (!zombie) for (const x of [-0.1, 0.1]) {
-    const w = sph(0.07, 10, 8); w.scale(0.75, 1, 0.35); w.translate(x, 0.27, 0.235); parts.push(P(w, 0xffffff));
-    const iris = sph(0.058, 10, 8); iris.scale(0.7, 1, 0.3); iris.translate(x, 0.262, 0.252); parts.push(P(iris, 0x2a1f3d));
-    const shine = sph(0.018, 6, 5); shine.translate(x + 0.02, 0.29, 0.27); parts.push(P(shine, 0xffffff));
-    const brow = new THREE.BoxGeometry(0.09, 0.018, 0.02); brow.rotateZ(x > 0 ? -0.15 : 0.15); brow.translate(x, 0.355, 0.245); parts.push(P(brow, 0x2a1f1a));
+  if (kind === 'cap') {
+    const c = new THREE.SphereGeometry(HR + 0.02, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.48); c.scale(0.98, 0.95, 1.04); c.translate(0, HC + 0.015, -0.005); parts.push(P(c, color));
+    const brim = cyl(0.085, 0.085, 0.012, 14); brim.scale(1, 1, 0.75); brim.rotateX(0.18); brim.translate(0, HC + 0.075, 0.125); parts.push(P(brim, darker(color, 0.8)));
+    const b = sph(0.012, 6, 5); b.translate(0, HC + 0.15, 0); parts.push(P(b, darker(color, 0.8)));
+  } else if (kind === 'beanie') {
+    const c = new THREE.SphereGeometry(HR + 0.024, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.52); c.scale(0.98, 1.18, 1.04); c.translate(0, HC + 0.005, -0.008); parts.push(P(c, color));
+    const fold = cyl(HR + 0.03, HR + 0.03, 0.045, 18); fold.scale(0.98, 1, 1.04); fold.translate(0, HC + 0.015, -0.008); parts.push(P(fold, darker(color, 0.85)));
+    const pom = sph(0.028, 8, 6); pom.translate(0, HC + 0.17, -0.01); parts.push(P(pom, lighter(color, 0.5)));
+  } else if (kind === 'helmet') {
+    const c = new THREE.SphereGeometry(HR + 0.032, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.55); c.scale(1, 0.98, 1.06); c.translate(0, HC + 0.005, -0.01); parts.push(P(c, color));
+    const rim = new THREE.TorusGeometry(HR + 0.03, 0.012, 6, 20); rim.rotateX(Math.PI / 2); rim.scale(1, 1.06, 1); rim.translate(0, HC - 0.012, -0.01); parts.push(P(rim, darker(color, 0.75)));
+    for (const x of [-1, 1]) { const s = box(0.012, 0.09, 0.012); s.translate(x * 0.12, HC - 0.07, 0.02); parts.push(P(s, 0x2a2622)); }
   }
-  // mouth
-  const m = new THREE.BoxGeometry(zombie ? 0.12 : 0.07, zombie ? 0.06 : 0.014, 0.02); m.translate(0, 0.13, 0.248); parts.push(P(m, zombie ? 0x3a0c10 : 0x7a3a3a));
-  if (zombie) { const b = new THREE.BoxGeometry(0.06, 0.05, 0.02); b.translate(-0.12, 0.2, 0.235); parts.push(P(b, 0x6a1010)); }
-  // neck
-  const neck = cyl(0.08, 0.09, 0.12, 8); neck.translate(0, 0.0, 0); parts.push(P(neck, skin));
+  if (band) {   // faction bandana: a headband with a knot at the back
+    const t = new THREE.TorusGeometry(HR + 0.012, 0.016, 6, 20); t.rotateX(Math.PI / 2); t.scale(0.97, 1, 1.04); t.translate(0, HC + 0.06, -0.006); parts.push(P(t, band));
+    for (const x of [-1, 1]) { const k = box(0.03, 0.07, 0.012); k.rotateZ(x * 0.5); k.translate(x * 0.02, HC + 0.03, -HR - 0.02); parts.push(P(k, band)); }
+  }
   return parts;
 }
 
+/* ---------- Torso & outfits ---------- */
 function torsoGeo(o) {
-  const parts = [];
-  const chest = cyl(0.27, 0.22, 0.62, 10); chest.scale(1, 1, 0.68); chest.translate(0, 0.33, 0); parts.push(P(chest, o.shirt));
-  // open jacket stripe / zip
-  const zip = new THREE.BoxGeometry(0.06, 0.6, 0.02); zip.translate(0, 0.33, 0.165); parts.push(P(zip, darker(o.shirt, o.zombie ? 0.6 : 0.55)));
-  // collar
-  const col = new THREE.TorusGeometry(0.15, 0.045, 6, 12); col.rotateX(Math.PI / 2); col.translate(0, 0.63, 0); parts.push(P(col, o.scarf || darker(o.shirt, 0.75)));
-  if (o.scarf) { const tail = new THREE.BoxGeometry(0.09, 0.3, 0.03); tail.rotateZ(0.2); tail.translate(0.08, 0.48, 0.17); parts.push(P(tail, o.scarf)); }
-  // belt + hips
-  const hips = cyl(0.22, 0.2, 0.18, 10); hips.scale(1, 1, 0.75); hips.translate(0, 0.0, 0); parts.push(P(hips, o.pants));
-  const belt = cyl(0.225, 0.225, 0.045, 10); belt.scale(1, 1, 0.76); belt.translate(0, 0.07, 0); parts.push(P(belt, 0x2a2420));
-  if (o.zombie) for (let i = 0; i < 3; i++) {            // blood stains
-    const b = sph(0.07 + Math.random() * 0.05, 6, 5); b.scale(1, 1.3, 0.3);
-    const a = (Math.random() - 0.5) * 2.2; b.translate(Math.sin(a) * 0.2, 0.15 + Math.random() * 0.4, Math.cos(a) * 0.15); parts.push(P(b, 0x6a0f12));
+  const parts = [], f = o.build === 'f', z = o.zombie;
+  const top = o.shirt, inner = o.inner ?? (o.outfit === 'jacket' || o.outfit === 'coat' ? lighter(top, 0.55) : top);
+  // body shape: hips → waist → chest → shoulders → neck
+  const chestR = f ? 0.175 : 0.2, waistR = f ? 0.135 : 0.16, hipR = f ? 0.175 : 0.165;
+  const upper = shell([[0.0, 0.1], [hipR * 0.96, 0.1], [waistR, 0.24], [chestR, 0.38], [chestR * 1.03, 0.45], [chestR * 1.0, 0.51], [chestR * 0.8, 0.565], [0.1, 0.6], [0.058, 0.63], [0.0, 0.635]], f ? 0.68 : 0.64);
+  parts.push(P(upper, inner));
+  if (f) for (const x of [-1, 1]) { const b = sph(0.06, 10, 8); b.scale(1, 0.75, 0.6); b.translate(x * 0.058, 0.415, 0.07); parts.push(P(b, inner)); }
+  const hips = shell([[0.0, -0.07], [hipR * 0.8, -0.07], [hipR, 0.0], [hipR * 0.98, 0.13], [0, 0.13]], 0.7);
+  parts.push(P(hips, o.pants));
+  const belt = cyl(hipR * 1.01, hipR * 1.01, 0.04, 16); belt.scale(1, 1, 0.71); belt.translate(0, 0.115, 0); parts.push(P(belt, 0x2a2420));
+  const buckle = box(0.04, 0.03, 0.01); buckle.translate(0, 0.115, hipR * 0.71); parts.push(P(buckle, 0xb8a060));
+  const front = (chestR * (f ? 0.68 : 0.64));      // front surface depth at chest
+  if (o.outfit === 'jacket' || o.outfit === 'coat') {  // open jacket over a tee: two front panels + collar
+    for (const x of [-1, 1]) {
+      const pan = shell([[0.0, 0.12], [waistR * 1.04, 0.12], [chestR * 1.05, 0.4], [chestR * 1.04, 0.5], [0.14, 0.58], [0.0, 0.6]], 0.7, 14);
+      // keep only the half on this side, opened at the front
+      const pos = pan.attributes.position; for (let i = 0; i < pos.count; i++) { const px = pos.getX(i), pz = pos.getZ(i); if (px * x < 0.03) pos.setX(i, x * Math.max(Math.abs(px), 0.03 + Math.max(0, pz) * 0.25)); }
+      pan.computeVertexNormals(); parts.push(P(pan, top));
+      const lap = box(0.05, 0.16, 0.012); lap.rotateZ(x * 0.35); lap.translate(x * 0.06, 0.52, front + 0.012); parts.push(P(lap, darker(top, 0.8)));
+      const pk = box(0.07, 0.05, 0.01); pk.translate(x * 0.1, 0.2, front * 0.85 + 0.01); parts.push(P(pk, darker(top, 0.82)));
+    }
+    const col = new THREE.TorusGeometry(0.085, 0.03, 6, 14, Math.PI * 1.3); col.rotateX(Math.PI / 2); col.rotateZ(Math.PI * 0.85); col.translate(0, 0.6, -0.005); parts.push(P(col, darker(top, 0.85)));
+    if (o.outfit === 'coat') { const sk = shell([[hipR * 1.12, 0.14], [hipR * 1.18, 0.0], [hipR * 1.3, -0.28], [hipR * 1.28, -0.3]], 0.74, 14); sk.computeVertexNormals();
+      const pos = sk.attributes.position; for (let i = 0; i < pos.count; i++) if (pos.getZ(i) > 0.03 && Math.abs(pos.getX(i)) < 0.07) pos.setZ(i, 0.03); parts.push(P(sk, top)); }
+  } else if (o.outfit === 'hoodie') {
+    const hood = new THREE.TorusGeometry(0.095, 0.04, 8, 16); hood.rotateX(Math.PI / 2 - 0.35); hood.scale(1.1, 1, 1); hood.translate(0, 0.6, -0.04); parts.push(P(hood, darker(top, 0.9)));
+    const hb = sph(0.09, 10, 8); hb.scale(1.2, 0.7, 0.6); hb.translate(0, 0.56, -0.115); parts.push(P(hb, darker(top, 0.88)));
+    const pocket = box(0.2, 0.1, 0.015); pocket.translate(0, 0.21, front * 0.82); parts.push(P(pocket, darker(top, 0.88)));
+    for (const x of [-0.03, 0.03]) { const s = cyl(0.005, 0.005, 0.12, 4); s.translate(x, 0.5, front + 0.005); parts.push(P(s, 0xeeeeee)); }
+    const band = cyl(hipR * 1.03, hipR * 1.02, 0.04, 16); band.scale(1, 1, 0.68); band.translate(0, 0.14, 0); parts.push(P(band, darker(top, 0.85)));
+  } else if (o.outfit === 'vest') {   // tactical vest over a tee
+    const v = shell([[0.0, 0.2], [waistR * 1.12, 0.2], [chestR * 1.1, 0.4], [chestR * 1.08, 0.53], [0.0, 0.535]], 0.72, 14); parts.push(P(v, o.vest ?? 0x4a5238));
+    for (const x of [-0.07, 0, 0.07]) { const p = box(0.055, 0.07, 0.035); p.translate(x, 0.29, front * 1.1 + 0.02); parts.push(P(p, darker(o.vest ?? 0x4a5238, 0.85))); }
+    for (const x of [-1, 1]) { const st = box(0.045, 0.06, 0.2); st.translate(x * 0.13, 0.565, 0); parts.push(P(st, o.vest ?? 0x4a5238)); }
+    const col = new THREE.TorusGeometry(0.075, 0.018, 5, 12); col.rotateX(Math.PI / 2); col.translate(0, 0.615, 0); parts.push(P(col, darker(inner, 0.85)));
+  } else {      // tee
+    const col = new THREE.TorusGeometry(0.075, 0.016, 5, 12); col.rotateX(Math.PI / 2); col.translate(0, 0.615, 0); parts.push(P(col, darker(top, 0.8)));
+    const hem = cyl(waistR * 1.06, hipR * 1.04, 0.05, 16); hem.scale(1, 1, 0.68); hem.translate(0, 0.16, 0); parts.push(P(hem, top));
   }
-  if (o.pack) { const bag = new THREE.BoxGeometry(0.34, 0.4, 0.16); bag.translate(0, 0.36, -0.2); parts.push(P(bag, o.pack)); }
+  if (o.scarf && !z) { const s = new THREE.TorusGeometry(0.09, 0.035, 6, 14); s.rotateX(Math.PI / 2); s.translate(0, 0.6, 0.005); parts.push(P(s, o.scarf));
+ }
+  if (o.pack && !z) {   // backpack with straps and a rolled mat
+    const bag = box(0.27, 0.32, 0.13); bag.translate(0, 0.37, -chestR * 0.64 - 0.075); parts.push(P(bag, o.pack));
+    const lid = cap(0.065, 0.2, 3, 8); lid.rotateZ(Math.PI / 2); lid.scale(1, 0.7, 1); lid.translate(0, 0.53, -chestR * 0.64 - 0.075); parts.push(P(lid, darker(o.pack, 0.85)));
+    const pk = box(0.18, 0.11, 0.04); pk.translate(0, 0.28, -chestR * 0.64 - 0.155); parts.push(P(pk, darker(o.pack, 0.85)));
+    const mat = cyl(0.045, 0.045, 0.3, 10); mat.rotateZ(Math.PI / 2); mat.translate(0, 0.19, -chestR * 0.64 - 0.09); parts.push(P(mat, 0x4f7a8a));
+    for (const x of [-1, 1]) { const s = box(0.035, 0.42, 0.012); s.rotateX(-0.08); s.translate(x * 0.085, 0.4, front + 0.008); parts.push(P(s, darker(o.pack, 0.7))); }
+  }
+  if (z) {   // torn hem, blood, a rip showing skin
+    for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2 + rnd(0, 0.4); const t = new THREE.ConeGeometry(0.03, rnd(0.05, 0.1), 4); t.rotateX(Math.PI); t.translate(Math.sin(a) * waistR * 1.05, 0.11, Math.cos(a) * waistR * 0.7); parts.push(P(t, inner)); }
+    const rip = sph(0.06, 8, 6); rip.scale(1, 1.3, 0.3); rip.translate(0.07, 0.33, front - 0.005); parts.push(P(rip, o.skin));
+    for (let i = 0; i < 4; i++) { const b = sph(rnd(0.04, 0.07), 7, 5); b.scale(1, 1.4, 0.3); const a = rnd(-1.2, 1.2); b.translate(Math.sin(a) * chestR * 0.9, rnd(0.18, 0.5), Math.cos(a) * front * 0.98); parts.push(P(b, 0x5e0d10)); }
+  }
   return parts;
 }
 
-// Arms and legs are two pieces each (upper + lower) so elbows and knees can bend.
+/* ---------- Limbs ---------- */
+// arms: shoulder → elbow (upper), elbow → hand (fore). Sleeve length depends on the outfit.
 function upperArmGeo(o) {
-  const parts = [];
-  const sh = sph(0.1, 8, 6); parts.push(P(sh, o.shirt));
-  const upper = cyl(0.085, 0.074, 0.31, 7); upper.translate(0, -0.155, 0); parts.push(P(upper, o.shirt));
-  const elbow = sph(0.074, 7, 5); elbow.translate(0, -0.31, 0); parts.push(P(elbow, o.shirt));
+  const parts = [], short = (o.outfit === 'tee' || o.outfit === 'vest'), sl = o.zombie && o.ripL ? o.skin : o.shirt;
+  const delt = sph(0.066, 12, 9); delt.scale(1, 0.95, 0.95); delt.translate(0, -0.01, 0); parts.push(P(delt, short && o.outfit === 'vest' ? o.shirt : sl));
+  if (short) {
+    const s = cyl(0.064, 0.06, 0.13, 12); s.translate(0, -0.06, 0); parts.push(P(s, sl));
+    const a = cap(0.048, 0.2, 3, 10); a.translate(0, -0.17, 0); parts.push(P(a, o.skin));
+  } else { const a = cap(0.056, 0.2, 3, 12); a.translate(0, -0.15, 0); parts.push(P(a, sl)); }
   return parts;
 }
-function forearmGeo(o, torn) {
-  const parts = [];
-  const fore = cyl(torn ? 0.06 : 0.072, torn ? 0.055 : 0.066, 0.27, 7); fore.translate(0, -0.135, 0); parts.push(P(fore, torn ? o.skin : o.shirt));
-  if (!torn) { const cuff = cyl(0.075, 0.075, 0.05, 7); cuff.translate(0, -0.26, 0); parts.push(P(cuff, darker(o.shirt, 0.7))); }
-  const hand = sph(0.075, 8, 6); hand.scale(1, 1.15, 1); hand.translate(0, -0.33, 0); parts.push(P(hand, o.skin));
+function forearmGeo(o, bare) {
+  const parts = [], skin = o.skin, short = bare || o.outfit === 'tee' || o.outfit === 'vest';
+  if (short) { const f = cap(0.047, 0.19, 3, 10); f.translate(0, -0.12, 0); parts.push(P(f, skin)); }
+  else {
+    const f = cap(0.05, 0.17, 3, 12); f.translate(0, -0.11, 0); parts.push(P(f, o.shirt));
+    const cuff = cyl(0.047, 0.045, 0.035, 12); cuff.translate(0, -0.225, 0); parts.push(P(cuff, darker(o.shirt, 0.75)));
+    const wr = cyl(0.036, 0.034, 0.03, 10); wr.translate(0, -0.25, 0); parts.push(P(wr, skin));
+  }
+  // hand: palm, four fingers curled slightly, thumb
+  const palm = sph(0.042, 10, 8); palm.scale(0.9, 1.05, 0.62); palm.translate(0, -0.29, 0.004); parts.push(P(palm, skin));
+  if (LOW) { const m = sph(0.032, 6, 5); m.scale(1.25, 1.1, 0.55); m.translate(0, -0.335, 0.01); parts.push(P(m, skin)); } else
+  for (let i = 0; i < 4; i++) { const fg = cap(0.0105, 0.04, 2, 6); fg.rotateX(0.35); fg.translate(-0.022 + i * 0.0147, -0.338 + Math.abs(i - 1.5) * 0.004, 0.012); parts.push(P(fg, skin)); }
+  const th = cap(0.012, 0.035, 2, 6); th.rotateZ(0.6); th.rotateX(0.5); th.translate(0.034, -0.3, 0.02); parts.push(P(th, skin));
+  if (o.zombie) { const b = sph(0.03, 6, 5); b.scale(1, 1.5, 0.5); b.translate(0, -0.15, 0.04); parts.push(P(b, 0x5e0d10)); }
   return parts;
 }
 function thighGeo(o) {
   const parts = [];
-  const hip = sph(0.105, 8, 6); parts.push(P(hip, o.pants));
-  const t = cyl(0.105, 0.088, 0.36, 7); t.translate(0, -0.18, 0); parts.push(P(t, o.pants));
-  const knee = sph(0.088, 7, 5); knee.translate(0, -0.36, 0); parts.push(P(knee, o.pants));
+  const hip = sph(0.088, 12, 9); parts.push(P(hip, o.pants));
+  const t = new THREE.LatheGeometry([[0.001, -0.42], [0.066, -0.42], [0.072, -0.36], [0.088, -0.12], [0.088, 0], [0.001, 0.0]].map(([r, y]) => new THREE.Vector2(r, y)), lo(12, 8));
+  parts.push(P(t, o.pants));
+  const kn = sph(0.068, 10, 8); kn.translate(0, -0.42, 0.004); parts.push(P(kn, o.pants));
+  if (o.outfit === 'vest') for (const x of [1]) { const p = box(0.02, 0.1, 0.09); p.translate(x * 0.085, -0.2, 0.0); parts.push(P(p, darker(o.pants, 0.85))); }
+  if (o.zombie) { const t2 = new THREE.ConeGeometry(0.02, 0.06, 4); t2.rotateX(Math.PI); t2.translate(0.05, -0.12, 0.06); parts.push(P(t2, darker(o.pants, 0.7))); }
   return parts;
 }
 function shinGeo(o) {
   const parts = [];
-  const sn = cyl(0.088, 0.075, 0.32, 7); sn.translate(0, -0.16, 0); parts.push(P(sn, o.pants));
-  const shoe = new THREE.BoxGeometry(0.16, 0.11, 0.28); shoe.translate(0, -0.35, 0.04); parts.push(P(shoe, o.shoes));
-  const sole = new THREE.BoxGeometry(0.17, 0.03, 0.29); sole.translate(0, -0.41, 0.04); parts.push(P(sole, o.zombie ? 0x3a3530 : 0xeeeeee));
+  const s = new THREE.LatheGeometry([[0.001, -0.36], [0.048, -0.36], [0.056, -0.3], [0.07, -0.12], [0.066, 0], [0.001, 0]].map(([r, y]) => new THREE.Vector2(r, y)), lo(12, 8));
+  parts.push(P(s, o.pants));
+  const cuff = cyl(0.058, 0.06, 0.04, 12); cuff.translate(0, -0.345, 0); parts.push(P(cuff, darker(o.pants, 0.85)));
+  // chunky sneaker: rounded upper, toe cap, white sole, laces
+  const up = sph(0.07, 12, 9); up.scale(0.95, 0.7, 1.75); up.translate(0, -0.415, 0.045); parts.push(P(up, o.shoes));
+  const toe = sph(0.055, 10, 8); toe.scale(1.1, 0.75, 1); toe.translate(0, -0.43, 0.12); parts.push(P(toe, darker(o.shoes, 0.88)));
+  const sole = cap(0.062, 0.13, 3, 10); sole.rotateX(Math.PI / 2); sole.scale(1.0, 1, 0.42); sole.translate(0, -0.462, 0.05); parts.push(P(sole, o.zombie ? 0x3a3530 : 0xf0eeea));
+  if (!LOW) for (let i = 0; i < 3; i++) { const l = box(0.06, 0.008, 0.012); l.translate(0, -0.37 - i * 0.006, 0.07 + i * 0.025); parts.push(P(l, o.zombie ? 0x6a6050 : 0xf0f0f0)); }
   return parts;
 }
 
@@ -122,41 +237,52 @@ function shinGeo(o) {
 const geoCache = new Map();
 function cached(key, fn) { if (key && geoCache.has(key)) return geoCache.get(key); const g = fn(); if (key) geoCache.set(key, g); return g; }
 
-// opts: skin, shirt, pants, hat (bandana colour), hair, hairStyle, zombie, scarf, pack, shoes, cacheKey
+// opts: skin, shirt, pants, shoes, hair, hairStyle, outfit, headwear, hatColor, hat (faction bandana colour),
+//       build ('m'|'f'), zombie, scarf, pack, inner, vest, cacheKey
 export function makeHuman(opts = {}) {
   const o = {
     skin: 0xc68e62, shirt: 0x37506b, pants: 0x2d2a33, shoes: 0x3a3030,
-    hair: pick(HAIR_COLORS), hairStyle: pick(HAIR_STYLES), ...opts
+    hair: pick(HAIR_COLORS), outfit: pick(OUTFITS), headwear: 'none', build: 'm', ...opts
   };
-  if (o.zombie) { o.shoes = 0x2a2622; }
+  if (!o.hairStyle) o.hairStyle = pick(o.build === 'f' ? ['long', 'ponytail', 'bun', 'curly', 'short'] : ['short', 'spiky', 'curly', 'buzz']);
+  if (!OUTFITS.includes(o.outfit)) o.outfit = 'jacket';
+  if (o.zombie) { o.shoes = 0x2a2622; o.ripL = true; o.pack = null; }
+  LOW = !!(o.zombie || o.low);
   const key = o.cacheKey;      // zombies of the same look share geometry
   const g = new THREE.Group();
-  const body = new THREE.Group(); body.position.y = 0.8; g.add(body);
-  const mesh = (geo) => { const m = new THREE.Mesh(geo, BODY_MAT); m.castShadow = true; return m; };
+  const body = new THREE.Group(); body.position.y = HIP; g.add(body);
+  const mesh = (geo, mat = BODY_MAT) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; return m; };
+  const f = o.build === 'f', sw = f ? 0.19 : 0.21;
 
   const torso = mesh(cached(key && key + 't', () => merge(torsoGeo(o)))); body.add(torso);
-  const head = new THREE.Group(); head.position.y = 0.66; torso.add(head);
-  const headParts = [...faceGeo(o.skin, o.zombie), ...hairGeo(o.hairStyle, o.hair, o.zombie)];
-  if (o.hat) { const band = new THREE.TorusGeometry(0.285, 0.04, 6, 16); band.rotateX(Math.PI / 2); band.translate(0, 0.38, -0.01); headParts.push(P(band, o.hat));
-    const knot = new THREE.BoxGeometry(0.1, 0.16, 0.04); knot.translate(0, 0.32, -0.29); headParts.push(P(knot, o.hat)); }
+  const head = new THREE.Group(); head.position.y = 0.6; head.scale.setScalar(1.1); torso.add(head);
+  const hw = o.headwear && o.headwear !== 'none' ? o.headwear : null;
+  const headParts = [...headGeo(o), ...hairGeo(hw === 'helmet' ? 'buzz' : o.hairStyle, o.hair, o.zombie, hw === 'cap' || hw === 'beanie'), ...headwearGeo(hw, o.hatColor ?? (hw === 'helmet' ? 0x4a5238 : darker(o.shirt, 0.8)), o.hat)];
   head.add(mesh(cached(key && key + 'h', () => merge(headParts))));
-  if (o.zombie) {   // glowing eyes — bright at night, the anime-horror look
-    const eyes = new THREE.Mesh(cached('zeyes', () => { const a = sph(0.045, 8, 6); a.scale(1, 0.7, 0.4); a.translate(-0.1, 0.27, 0.245); const b = a.clone(); b.translate(0.2, 0, 0); return merge([a, b]); }), EYE_GLOW);
-    head.add(eyes);
+  const face = {};
+  if (o.zombie) {   // glowing eyes in the sunken sockets
+    head.add(new THREE.Mesh(cached('zeyes2', () => { const a = sph(0.017, 8, 6); a.scale(1, 0.8, 0.5); a.translate(-0.045, HC + 0.012, HR - 0.004); const b = a.clone(); b.translate(0.09, 0, 0); return merge([a, b]); }), EYE_GLOW));
+  } else {
+    face.eyes = mesh(cached('eyes', eyesGeo)); face.eyes.position.set(0, HC + 0.004, HR - 0.008); face.eyes.castShadow = false; head.add(face.eyes);
+    const browCol = darker(o.hair, 0.8);
+    for (const s of [-1, 1]) { const b = mesh(cached('brow' + browCol, () => browGeo(browCol))); b.position.set(s * 0.046, HC + 0.042, HR - 0.004); b.castShadow = false; head.add(b); face[s < 0 ? 'browL' : 'browR'] = b; }
+    face.mouth = mesh(cached('mouth', mouthGeo)); face.mouth.position.set(0, HC - 0.068, HR - 0.012); face.mouth.castShadow = false; head.add(face.mouth);
   }
   const ua = cached(key && key + 'ua', () => merge(upperArmGeo(o)));
-  const armL = mesh(ua); armL.position.set(-0.34, 0.56, 0); torso.add(armL);
-  const armR = mesh(ua); armR.position.set(0.34, 0.56, 0); torso.add(armR);
-  const foreL = mesh(cached(key && key + 'faL', () => merge(forearmGeo(o, o.zombie)))); foreL.position.y = -0.31; armL.add(foreL);
-  const foreR = mesh(cached(key && key + 'faR', () => merge(forearmGeo(o, false)))); foreR.position.y = -0.31; armR.add(foreR);
+  const uaR = o.zombie ? cached(key && key + 'uaR', () => merge(upperArmGeo({ ...o, ripL: false }))) : ua;
+  const armL = mesh(ua); armL.position.set(-sw, 0.505, 0); torso.add(armL);
+  const armR = mesh(uaR); armR.position.set(sw, 0.505, 0); torso.add(armR);
+  const foreL = mesh(cached(key && key + 'faL', () => merge(forearmGeo(o, o.zombie)))); foreL.position.y = -0.3; armL.add(foreL);
+  const foreR = mesh(cached(key && key + 'faR', () => merge(forearmGeo(o, false)))); foreR.position.y = -0.3; armR.add(foreR);
   const th = cached(key && key + 'th', () => merge(thighGeo(o))), sh = cached(key && key + 'sh', () => merge(shinGeo(o)));
-  const legL = mesh(th); legL.position.set(-0.12, 0.0, 0); body.add(legL);
-  const legR = mesh(th); legR.position.set(0.12, 0.0, 0); body.add(legR);
-  const shinL = mesh(sh); shinL.position.y = -0.36; legL.add(shinL);
-  const shinR = mesh(sh); shinR.position.y = -0.36; legR.add(shinR);
+  const legL = mesh(th); legL.position.set(-0.095, 0.0, 0); body.add(legL);
+  const legR = mesh(th); legR.position.set(0.095, 0.0, 0); body.add(legR);
+  const shinL = mesh(sh); shinL.position.y = -0.42; legL.add(shinL);
+  const shinR = mesh(sh); shinR.position.y = -0.42; legR.add(shinR);
 
-  g.userData.parts = { body, torso, head, armL, armR, legL, legR, foreL, foreR, shinL, shinR };
-  g.userData.anim = { turn: 0, lastRot: null, hurt: 0, breath: Math.random() * 6, look: 0, lookT: 0, wpn: null };
+  LOW = false;
+  g.userData.parts = { body, torso, head, armL, armR, legL, legR, foreL, foreR, shinL, shinR, face };
+  g.userData.anim = { turn: 0, lastRot: null, hurt: 0, breath: Math.random() * 6, look: 0, lookT: 0, wpn: null, blink: rnd(1, 4), talk: 0 };
   g.userData.phase = Math.random() * 10;
   return g;
 }
@@ -183,7 +309,7 @@ export function giveWeapon(h, kind) {
   const w = new THREE.Mesh(wCache[kind] || (wCache[kind] = WEAPON_GEO[kind]()), WMAT);
   w.castShadow = true;
   // held in the fist, pointing forward from the hand
-  w.position.set(0, -0.35, 0.04); w.rotation.x = Math.PI / 2;
+  w.position.set(0, -0.31, 0.03); w.rotation.x = Math.PI / 2;
   foreR.add(w); foreR.userData.weapon = w;
 }
 
@@ -199,6 +325,34 @@ export function giveWeapon(h, kind) {
   • Zombies: an uneven shamble — one stiff dragging leg, lolling head, arms reaching, lurching torso.
 */
 const lerp = (a, b, t) => a + (b - a) * t;
+/* ---------- Faces ----------
+  Blinks every few seconds; mouth flaps while talking (A.talk > 0 or a cinematic line);
+  brows: angry when attacking or hostile, worried when hurt / scared, raised when surprised. */
+export function setTalk(h, secs) { const A = h?.userData?.anim; if (A) A.talk = Math.max(A.talk || 0, secs); }
+export function setMood(h, mood) { const A = h?.userData?.anim; if (A) A.mood = mood; }
+function animateFace(h, dt, o, A) {
+  const F = h.userData.parts.face;
+  A.blink -= dt; let lid = 1;
+  if (A.blink < 0) { lid = Math.abs(A.blink + 0.07) / 0.07; if (A.blink < -0.14) { A.blink = rnd(2, 5.5); lid = 1; } }
+  const hurt = Math.min(1, (o.hurt || 0) * 4 + (o.stagger > 0 ? 0.7 : 0));
+  const angry = (o.attack > 0 || A.mood === 'angry') ? 1 : 0, scared = A.mood === 'scared' ? 1 : 0, happy = A.mood === 'happy' ? 1 : 0;
+  A.ang = lerp(A.ang || 0, angry, Math.min(1, dt * 8)); A.scr = lerp(A.scr || 0, Math.max(scared, hurt), Math.min(1, dt * 10));
+  F.eyes.scale.y = Math.max(0.08, lid) * (1 - 0.45 * hurt) * (1 - 0.15 * A.ang) * (1 + 0.15 * scared);
+  // brows: inner ends down = angry, inner ends up = worried
+  const tilt = A.ang * 0.45 - A.scr * 0.4;
+  F.browL.rotation.z = -tilt; F.browR.rotation.z = tilt;
+  const by = 0.042 - A.ang * 0.008 + A.scr * 0.008 + happy * 0.004;
+  F.browL.position.y = F.browR.position.y = HC + by;
+  // mouth
+  A.talk = Math.max(0, (A.talk || 0) - dt);
+  let open = 0.0, wide = 1;
+  if (A.talk > 0 || A.speaking) { A.tp = (A.tp || 0) + dt * 14; open = 0.35 + 0.65 * Math.abs(Math.sin(A.tp) * Math.sin(A.tp * 0.37 + 1)); }
+  if (hurt > 0.2) { open = Math.max(open, 0.9 * hurt); wide = 1.2; }
+  if (A.ang > 0.5 && o.attack > 0) { open = Math.max(open, 0.5); wide = 1.25; }
+  if (happy) wide = 1.15;
+  F.mouth.scale.set(wide, 0.35 + open * 1.6, 1);
+}
+
 const ease = t => t * t * (3 - 2 * t);
 const TWO_HANDED = { rifle: 1, shotgun: 1, crossbow: 1 };
 const HEAVY = { bat: 1, axe: 1 };
@@ -217,8 +371,9 @@ export function animateHuman(h, dt, speed, o = {}) {
   const ph = h.userData.phase, s = Math.sin(ph), c = Math.cos(ph);
   A.breath += dt * (1.6 + run * 2.5);
 
+  if (!zombie && p.face && p.face.eyes) animateFace(h, dt, o, A);
   // reset the pose we drive every frame
-  p.body.position.set(0, 0.8, 0); p.body.rotation.set(0, 0, 0);
+  p.body.position.set(0, HIP, 0); p.body.rotation.set(0, 0, 0);
   p.torso.rotation.set(0, 0, 0); p.torso.scale.set(1, 1, 1); p.head.rotation.set(0, 0, 0);
   for (const k of ['armL', 'armR', 'legL', 'legR', 'foreL', 'foreR', 'shinL', 'shinR']) p[k].rotation.set(0, 0, 0);
 
@@ -226,7 +381,7 @@ export function animateHuman(h, dt, speed, o = {}) {
     const drag = Math.sin(ph * 0.5) * 0.5 + 0.5;
     p.legL.rotation.x = s * 0.55 * move; p.shinL.rotation.x = Math.max(0, -c) * 0.7 * move;
     p.legR.rotation.x = -s * 0.35 * move; p.shinR.rotation.x = 0.1;                       // the stiff leg
-    p.body.position.y = 0.8 + Math.abs(c) * 0.06 * move - drag * 0.03;
+    p.body.position.y = HIP + Math.abs(c) * 0.06 * move - drag * 0.03;
     p.body.rotation.z = Math.sin(ph * 0.5) * 0.09; p.body.position.x = Math.sin(ph * 0.5) * 0.04;
     p.torso.rotation.x = 0.22 + Math.sin(ph * 0.5) * 0.05; p.torso.rotation.y = s * 0.12;
     p.head.rotation.z = 0.3 + Math.sin(ph * 0.37) * 0.15; p.head.rotation.x = 0.12 + Math.sin(ph * 0.23) * 0.1;
@@ -245,7 +400,7 @@ export function animateHuman(h, dt, speed, o = {}) {
   p.shinL.rotation.x = Math.max(0, -c) * kneeAmt + Math.max(0, s) * 0.12 * move;      // knee bends while the leg swings forward
   p.shinR.rotation.x = Math.max(0, c) * kneeAmt + Math.max(0, -s) * 0.12 * move;
   // pelvis: bob twice per step, sway toward the standing leg, rotate with the stride
-  p.body.position.y = 0.8 - 0.035 * move + Math.abs(c) * lerp(0.04, 0.09, run) * move;
+  p.body.position.y = HIP - 0.035 * move + Math.abs(c) * lerp(0.04, 0.09, run) * move;
   p.body.position.x = s * 0.025 * move * (1 - run);
   p.body.rotation.y = s * 0.12 * move;
   // torso: counter-rotate shoulders, lean forward with speed, lean into turns
@@ -272,7 +427,7 @@ export function animateHuman(h, dt, speed, o = {}) {
   // ---------- swimming: body forward, breaststroke arms, frog kick
   if (swim) {
     const st = Math.sin(ph * 0.7);
-    p.torso.rotation.x = 0.9; p.body.position.y = 0.5;
+    p.torso.rotation.x = 0.9; p.body.position.y = HIP - 0.3;
     p.armL.rotation.x = -2.4 + st * 0.6; p.armR.rotation.x = -2.4 + st * 0.6; p.armL.rotation.z = 0.4 + st * 0.5; p.armR.rotation.z = -0.4 - st * 0.5;
     p.foreL.rotation.x = -0.6 - st * 0.4; p.foreR.rotation.x = -0.6 - st * 0.4;
     p.legL.rotation.x = 0.9 + st * 0.3; p.legR.rotation.x = 0.9 - st * 0.3; p.shinL.rotation.x = 0.6 + Math.max(0, st); p.shinR.rotation.x = 0.6 + Math.max(0, -st);
@@ -327,7 +482,7 @@ export function animateHuman(h, dt, speed, o = {}) {
   // ---------- dodge roll: tuck tight and flip
   if (roll > 0) {
     const tuck = Math.sin(roll * Math.PI);
-    p.body.rotation.x = roll * Math.PI * 2; p.body.position.y = 0.8 - tuck * 0.35;
+    p.body.rotation.x = roll * Math.PI * 2; p.body.position.y = HIP - tuck * 0.35;
     p.legL.rotation.x = p.legR.rotation.x = -1.4 * tuck; p.shinL.rotation.x = p.shinR.rotation.x = 2.0 * tuck;
     p.armL.rotation.x = p.armR.rotation.x = -1.2 * tuck; p.foreL.rotation.x = p.foreR.rotation.x = -1.6 * tuck;
     p.torso.rotation.x = 0.6 * tuck; p.head.rotation.x = 0.5 * tuck;

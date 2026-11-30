@@ -9,7 +9,7 @@ import { toast, showChoice, showModal, showHub, closeModal, esc } from './ui.js'
 import { toon } from './style.js';
 import { fortifyCamp } from './defenses.js';
 import { addFlag } from './props.js';
-import { attachMember, person } from './survivors.js';
+import { attachMember, person, fillLook } from './survivors.js';
 import { LEADER_LINES } from './lines.js';
 
 export const FACTIONS = {
@@ -118,7 +118,8 @@ export function spawnMember(data) {
   const mine = G.save.factions.player;
   const p = data.pid && person(data.pid);
   const fc = new THREE.Color(mine.color).getHex();   // they keep their own clothes and wear your colours as a bandana
-  const n = spawnNPC({ name: data.name, role: 'member', faction: null, shirt: p?.look?.shirt ?? fc, hat: fc, hairStyle: p?.look?.hairStyle, x: data.x, z: data.z, weapon: data.weapon, data, hp: 100 });
+  const L = p ? fillLook(p) : {};
+  const n = spawnNPC({ name: data.name, role: 'member', faction: null, shirt: L.shirt ?? fc, hat: fc, hairStyle: L.hairStyle, outfit: L.outfit, build: L.build, headwear: 'none', x: data.x, z: data.z, weapon: data.weapon, data, hp: 100 });
   n.hp = data.hp; n.mode = data.mode;
   if (data.mode === 'guard') n.home = { x: data.hx ?? data.x, z: data.hz ?? data.z };
   attachMember(n);     // personality, bond and a way to talk to them

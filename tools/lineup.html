@@ -1,0 +1,32 @@
+<!doctype html><html><body style="margin:0;background:#9cc7e8"><script type="module">
+import * as THREE from '../lib/three.module.min.js';
+import { makeHuman, animateHuman, giveWeapon, setTalk, setMood } from '../js/characters.js';
+import { Outline } from '../js/style.js';
+const W = innerWidth, H = innerHeight;
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(W, H); r.shadowMap.enabled = true; document.body.appendChild(r.domElement);
+const s = new THREE.Scene(); s.background = new THREE.Color(0x9cc7e8);
+const cam = new THREE.PerspectiveCamera(30, W / H, 0.1, 100);
+s.add(new THREE.HemisphereLight(0xdfefff, 0x6a7a50, 1.6));
+const sun = new THREE.DirectionalLight(0xfff1dc, 2.2); sun.position.set(3, 6, 5); sun.castShadow = true; s.add(sun);
+const gr = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshToonMaterial({ color: 0x6aa84f })); gr.rotation.x = -Math.PI / 2; gr.receiveShadow = true; s.add(gr);
+const q = new URLSearchParams(location.search);
+const looks = [
+  { outfit: 'jacket', shirt: 0xc0503a, pants: 0x2f3e55, skin: 0x8d5a3b, hair: 0x1c1a22, hairStyle: 'curly', scarf: 0xf2e6c9, pack: 0x6b5a3a, shoes: 0xe8e4e0 },
+  { outfit: 'hoodie', shirt: 0x3a6fa5, pants: 0x2a2622, skin: 0xf1d0b5, hair: 0xd9b26a, hairStyle: 'ponytail', build: 'f', headwear: 'cap', hatColor: 0xd1495b, shoes: 0x2a2a30 },
+  { outfit: 'vest', shirt: 0x6b6b5a, pants: 0x4a5a3a, skin: 0xc68e62, hair: 0x3b2a20, hairStyle: 'short', headwear: 'helmet', shoes: 0x3a3030 },
+  { outfit: 'tee', shirt: 0xe0a34a, pants: 0x5a4a3a, skin: 0xa66f48, hair: 0xb8442f, hairStyle: 'long', build: 'f', headwear: 'beanie', hatColor: 0x2d3f73, shoes: 0xd1495b },
+  { outfit: 'coat', shirt: 0x5a3a4a, pants: 0x2a2c30, skin: 0xe0b48f, hair: 0x6b4226, hairStyle: 'spiky', headwear: 'cap', hatColor: 0x2d3f73, shoes: 0x2a2622 },
+  { outfit: 'jacket', shirt: 0x3aa66b, pants: 0x2f3e55, skin: 0x5c3a24, hair: 0x1c1a22, hairStyle: 'bun', build: 'f', headwear: 'beanie', hatColor: 0xd1495b, hat: null },
+  { zombie: true, outfit: 'tee', shirt: 0x6a7a6a, pants: 0x3a3530, skin: 0x8fa38a, hair: 0x2a2622, hairStyle: 'short' },
+  { zombie: true, outfit: 'jacket', shirt: 0x7a5a3a, pants: 0x2f3a4a, skin: 0x9aa890, hair: 0x5a4a3a, hairStyle: 'long' },
+];
+const sel = q.get('only') ? q.get('only').split(',').map(Number) : looks.map((_, i) => i);
+const hs = sel.map((i, k) => { const h = makeHuman(looks[i]); h.position.x = (k - (sel.length - 1) / 2) * 0.85; h.rotation.y = +(q.get('rot') || 0.25); s.add(h); return h; });
+if (q.get('wpn')) hs.forEach(h => giveWeapon(h, q.get('wpn')));
+window.hs = hs; window.setTalk = setTalk; window.setMood = setMood;
+const d = +(q.get('d') || 7.5), y = +(q.get('y') || 1.1);
+cam.position.set(0, y + 0.25, d); cam.lookAt(0, y, 0);
+const ol = new Outline(r);
+window.step = (n, opts = {}) => { for (let i = 0; i < n; i++) hs.forEach(h => animateHuman(h, 1 / 30, opts.speed || 0, opts)); ol.render(s, cam); };
+step(1); window.ready = true;
+</script></body></html>

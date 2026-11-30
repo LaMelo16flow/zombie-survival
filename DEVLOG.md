@@ -7,6 +7,39 @@ Every round follows the same loop: **playtest → pick the biggest problems → 
 
 ---
 
+## v0.39 — New characters: normal proportions, faces, outfits
+
+**Why:** Melo: "the characters are not yet normal characters like Fortnite." The old models were anime-chibi: a huge head (about a third of the body), stick limbs and box shoes. The goal is original, stylised characters with normal proportions, without copying any Fortnite character.
+
+**Changes**
+- **New body, built from scratch:** realistic-ish proportions (the head is about 1/6.5 of the height), a shaped torso (chest, waist, hips), smooth rounded arms and legs, shoulders, knees, hands with four fingers and a thumb, and chunky sneakers with white soles and laces.
+- **Two body types:** Broad and Slim.
+- **Outfits:** jacket (open, over a tee), hoodie (hood, pocket, drawstrings), tactical vest (pouches, short sleeves), tee, long coat. Plus backpack, scarf, cap, beanie, helmet, and the faction bandana.
+- **More hairstyles:** short, swept-up (spiky), curly, long, ponytail, bun, buzz. Long hair and ponytails still show under caps and beanies.
+- **Faces that move:** eyes blink, the mouth moves when someone talks (speech bubbles and voiced cutscene lines), brows frown when attacking or hostile, and brows lift with a wince when hurt or scared.
+- **Zombies:** torn shirt hems, one bare ripped arm, blood stains, a rip showing skin, sunken glowing eyes, an open jaw with teeth, and messy hair. Armoured zombies now wear a helmet and a vest.
+- **Who wears what:** guards mostly wear vests (some with helmets), leaders wear long coats, raiders wear hoodies and jackets with beanies or caps. Survivors get their own outfit, body type and sometimes a hat. People from older saves are given an outfit once and keep it.
+- **Character creator:** new Body, Outfit, Headwear and Shoes choices.
+
+**Performance:** the first version had about 4× the triangles of the old models (9,100 vs 2,400 per zombie), too heavy for phone hordes. Zombies now use a lighter version (fewer segments, mitten hands, no laces): about 3,800–4,400 triangles, around 1.6× the old count. Draw calls per character are unchanged (11 for zombies). Survivors are about 10,000 triangles, but there are far fewer of them on screen.
+
+**Bugs found while building**
+- Curly hair covered one eye (random curls landed on the face). Curls now use a fixed pattern that keeps the face clear.
+- Hair poked through caps and beanies; under a hat only the back, long hair and ponytails are drawn now.
+
+**Tested** (headless Chrome, scripted; new lineup page tools/lineup.html for close-ups)
+- Lineup of six survivors and two zombies: standing, walking with a bat, close-ups of faces, hats and hair from the front and back.
+- In game: player, three NPCs (hoodie, guard with vest, helmet and rifle, leader in a coat) and two zombies next to each other; talking mouth on the player. No console errors.
+- Character creator: Slim + hoodie + cap + ponytail is saved in the player's look and loads into the game.
+- v0.38 movement re-checked with the new body (jump arc unchanged at 1.27 m).
+
+**Known issues / next**
+- Shoulders can look a little puffy in jackets.
+- Animation is still the old procedural set: smoother run, sprint, jump and landing come in v0.40.
+- Not yet checked on a real phone for frame rate in a big horde.
+
+---
+
 ## v0.38 — Fortnite-style movement & collision, softer look
 
 **Why:** Melo asked for characters and collision "like in Fortnite". Movement felt stiff: you stopped dead at every rock and car, you couldn't jump, you could get stuck in corners, and the shading was harsh. This round fixes how moving feels; new character models (v0.39) and smoother animation (v0.40) come next.
