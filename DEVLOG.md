@@ -7,6 +7,45 @@ Every round follows the same loop: **playtest → pick the biggest problems → 
 
 ---
 
+## Dev log video — the story on v0.41 (Dec 1)
+
+Melo asked for a video of the dev log, play-testing through the story. It's an 8-minute playthrough of all four chapters on v0.41. The game's narrator voice (ElevenLabs, about 4,600 characters) explains what each version added, and on-screen notes name the version behind each feature.
+
+**What it shows, in order:**
+- **Opening:** the title card, then the character creator.
+- **Chapter 1:**
+  - waking up to the radio
+  - jumping, vaulting and climbing a car
+  - a cinematic talk with Cleo
+  - a rainy night walk
+  - St. Mary's Hospital and its horde fight
+  - a drive that stops at a lake
+  - the Fort Kessler armory
+- **Chapter 2:**
+  - Kane's offer
+  - a base with a four-person crew
+  - Kofi and Malik's quarrel
+  - a blood-moon horde night
+- **Chapter 3:** Brother Elias at the radio tower, Helix Lab and Strain Zero, the cure.
+- **Chapter 4:**
+  - the Colonel and Patient Zero boss fights
+  - the Last Signal
+  - the A New Dawn ending
+
+**How it was made:** 22 scenes were scripted in headless Chrome (24 fps, 1280x720). Decision screens are held shots with a slow push-in. The music is generated: soft pads, plus a pulse that builds during fights. The video is not stored in the repo because of its size.
+
+**Noticed while filming**
+- Special members (like the doctor) wear the faction shirt instead of their own clothes. That's by design, but it looked odd in a crew shot, so the video uses recruited survivors.
+- A few takes had to be redone:
+  - the hospital horde died in 12 seconds, so waves were added for the shot
+  - the drive needed a clear route (the first take crashed through a forest)
+  - the horde-night camera was blocked by a parked car
+- Possible gameplay follow-ups for v0.43:
+  - the hospital horde is small for a "the horde is coming" moment
+  - NPC cars spawn in forests
+
+---
+
 ## v0.41 — Smoother animation
 
 **Why:** second of the four areas Melo picked (after characters). Poses switched instantly between idle, walking, running, jumping, landing, aiming and attacking, which looked robotic.
