@@ -76,6 +76,7 @@ Full development notes for each version: [DEVLOG.md](DEVLOG.md)
 - **v0.37** — your crew keep their own clothes with your colours as a bandana; blood moon on horde nights; name tags over people you've met; fixes: a crash when the story wipes out a faction, and dialogue choices that could fire twice
 - **v0.38** — Fortnite-style movement: jump (Space / JUMP), vault low obstacles, climb onto cars and crates, stand on things, smoother collision that no longer gets stuck in corners; softer toon shading and thinner outlines; roll moved to Ctrl
 - **v0.39** — brand-new original characters with normal proportions: rounded bodies, hands with fingers, sneakers; faces that blink, talk and frown; outfits (jacket, hoodie, vest, tee, coat), caps, beanies, helmets, more hairstyles; zombies in torn clothes; new creator options (body, outfit, headwear, shoes)
+- **v0.40** — characters pass 2: one smooth sculpted head, new eyes with coloured irises and lash lines, nose, lips and ears; deeper chest, real shoulders, fuller legs; baked soft shading and clothing details; relaxed natural standing pose instead of a mannequin stance
 
 ## Saving to GitHub
 1. Create a fine-grained token: github.com → Settings → Developer settings → Personal access tokens → Fine-grained tokens → *Generate new token*.

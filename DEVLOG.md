@@ -7,6 +7,46 @@ Every round follows the same loop: **playtest → pick the biggest problems → 
 
 ---
 
+## v0.40 — Characters pass 2: smooth faces, better bodies, natural stance
+
+**Why:** Melo tried v0.39 and said the characters still look off, on all four counts: stiff/robotic, body shape, faces & heads, and too simple/toy-like. He chose to fix the characters first, then animation (v0.41), the world & graphics (v0.42), and gameplay & combat (v0.43).
+
+**Changes**
+- **Faces & heads**
+  - The head is now one smooth sculpted shape (skull, cheeks, a narrowing jaw and a forward chin) instead of overlapping balls. The overlaps caused patchy light and dark blotches on the face.
+  - New eyes: almond-shaped whites, a coloured iris (brown, blue, green or dark), a pupil, a highlight and a dark upper lash line, which also forms the closed lid when blinking.
+  - Thicker, shaped brows; a nose with a bridge and nostrils; lips and a hint of teeth; ears with an inner fold. The head is 4% bigger.
+- **Body shape**
+  - Deeper chest (less flat), a trapezius slope from neck to shoulders so the arms join the body instead of floating, and fuller hips.
+  - Fuller thighs and calves, a biceps shape and elbows.
+- **Detail (less toy-like)**
+  - Soft baked shading in the vertex colours: undersides and folds are darker.
+  - Jacket zips, belt loops, back pockets, sleeve folds, knee creases, sneaker tongues and side stripes.
+- **Not stiff any more**
+  - Standing characters rest their weight on one leg, with the other knee soft, a slight hip and shoulder tilt, elbows bent, palms toward the thighs and a small head tilt.
+  - Arms hang clear of the hips in walk and run poses.
+  - Zombies reach forward with both arms instead of crossing them.
+
+**Bugs found while building**
+- **Arm direction:** the arms' sideways rotation pointed inward. This was hidden with the old narrow torso, but with the new body the arms pressed into the hips and the hands met in front. Fixed for idle, walk, run and zombies.
+- **Faceted shading:** the first version of the baked shading recomputed normals on split geometry and made every part look faceted. Fixed by using the original smooth normals.
+- **Chest shapes:** they showed through the clothes as bumps, so I removed them.
+- **Hats:** caps sat too low and the brows poked through; hair on the sides poked through caps and beanies.
+- **Pants seams:** they floated off the leg below the knee as thin hanging lines, so I removed them.
+
+**Performance:** survivors about 13,000–14,000 triangles (few on screen at once). Zombies about 4,400–5,000, still around 1.8× the original v0.38 models, with the same draw calls.
+
+**Tested** (headless Chrome)
+- Lineup close-ups of faces, the standing stance, a sprint with a bat and the zombie shamble.
+- In game: player, NPCs (hoodie, guard, leader) and zombies, plus a front close-up with the talking mouth.
+- Character creator: choices are saved and loaded. No console errors.
+
+**Known issues / next**
+- Hoodie shoulders still look a bit round.
+- v0.41 is animation: smoother transitions between idle, walk, run and sprint; jump and landing; attacks; turning.
+
+---
+
 ## v0.39 — New characters: normal proportions, faces, outfits
 
 **Why:** Melo: "the characters are not yet normal characters like Fortnite." The old models were anime-chibi: a huge head (about a third of the body), stick limbs and box shoes. The goal is original, stylised characters with normal proportions, without copying any Fortnite character.
