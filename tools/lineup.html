@@ -23,10 +23,11 @@ const looks = [
 const sel = q.get('only') ? q.get('only').split(',').map(Number) : looks.map((_, i) => i);
 const hs = sel.map((i, k) => { const h = makeHuman(looks[i]); h.position.x = (k - (sel.length - 1) / 2) * 0.85; h.rotation.y = +(q.get('rot') || 0.25); s.add(h); return h; });
 if (q.get('wpn')) hs.forEach(h => giveWeapon(h, q.get('wpn')));
-window.hs = hs; window.setTalk = setTalk; window.setMood = setMood;
+window.hs = hs; window.anim = animateHuman; window.giveW = giveWeapon; window.setTalk = setTalk; window.setMood = setMood;
 const d = +(q.get('d') || 7.5), y = +(q.get('y') || 1.1);
 cam.position.set(0, y + 0.25, d); cam.lookAt(0, y, 0);
 const ol = new Outline(r);
+window.render = () => ol.render(s, cam);
 window.step = (n, opts = {}) => { for (let i = 0; i < n; i++) hs.forEach(h => animateHuman(h, 1 / 30, opts.speed || 0, opts)); ol.render(s, cam); };
 step(1); window.ready = true;
 </script></body></html>

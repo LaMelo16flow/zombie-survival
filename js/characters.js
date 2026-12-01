@@ -401,7 +401,38 @@ const ease = t => t * t * (3 - 2 * t);
 const TWO_HANDED = { rifle: 1, shotgun: 1, crossbow: 1 };
 const HEAVY = { bat: 1, axe: 1 };
 
+/* ---------- Pose blending (v0.41) ----------
+  poseHuman() works out the target pose for this frame; animateHuman() then eases every joint
+  toward it, so switching between idle / walk / run / jump / land / attack / aim never snaps.
+  Fast moments (strike, roll) blend faster; the roll's full flip is never blended (it would spin back). */
+const BLEND_PARTS = ['body', 'torso', 'head', 'armL', 'armR', 'foreL', 'foreR', 'legL', 'legR', 'shinL', 'shinR'];
 export function animateHuman(h, dt, speed, o = {}) {
+  poseHuman(h, dt, speed, o);
+  const p = h.userData.parts, A = h.userData.anim;
+  const n = BLEND_PARTS.length * 3 + 3;
+  if (!A.pose || A.pose.length !== n || A.snap) { A.pose = new Float32Array(n); A.snap = false; let i = 0;
+    for (const k of BLEND_PARTS) { const r = p[k].rotation; A.pose[i++] = r.x; A.pose[i++] = r.y; A.pose[i++] = r.z; }
+    A.pose[i++] = p.body.position.x; A.pose[i++] = p.body.position.y; A.pose[i++] = p.body.position.z; return; }
+  const fast = (o.attack > 0 || o.stagger > 0 || (o.hurt || 0) > 0.05) ? 26 : o.zombie ? 12 : 15;
+  const k = 1 - Math.exp(-dt * fast);
+  const rolling = (o.roll || 0) > 0;
+  let i = 0;
+  for (const name of BLEND_PARTS) {
+    const r = p[name].rotation;
+    for (const ax of ['x', 'y', 'z']) {
+      const prev = A.pose[i];
+      let v = r[ax];
+      if (!(rolling && name === 'body' && ax === 'x')) v = prev + (v - prev) * k;
+      r[ax] = v; A.pose[i++] = v;
+    }
+  }
+  const bp = p.body.position, ky = 1 - Math.exp(-dt * (fast + 6));
+  bp.x = A.pose[i] + (bp.x - A.pose[i]) * k; A.pose[i++] = bp.x;
+  bp.y = A.pose[i] + (bp.y - A.pose[i]) * ky; A.pose[i++] = bp.y;
+  bp.z = A.pose[i] + (bp.z - A.pose[i]) * k; A.pose[i++] = bp.z;
+  if (rolling) A.pose[BLEND_PARTS.indexOf('body') * 3] = 0;   // after a roll, blend back from upright
+}
+function poseHuman(h, dt, speed, o = {}) {
   const { zombie = false, attack = 0, aim = false, roll = 0, block = false, stagger = 0, swim = false, sprint = false, hurt = 0, combo = 0 } = o;
   const p = h.userData.parts, A = h.userData.anim || (h.userData.anim = { turn: 0, lastRot: null, hurt: 0, breath: 0, look: 0, lookT: 0 });
   const wpn = o.weapon ?? A.wpn;
@@ -451,6 +482,14 @@ export function animateHuman(h, dt, speed, o = {}) {
   p.torso.rotation.y = -s * lerp(0.14, 0.22, run) * move;
   p.torso.rotation.x = lerp(0.03, 0.26, run) * move;
   p.body.rotation.z = Math.max(-0.22, Math.min(0.22, -A.turn * 0.05 * (0.3 + speed)));
+  // speeding up leans forward, stopping leans back; the head looks into turns first
+  const acc = dt > 0 ? (speed - (A.spd ?? speed)) / dt : 0; A.spd = speed;
+  A.acc = lerp(A.acc || 0, Math.max(-6, Math.min(6, acc)), Math.min(1, dt * 6));
+  p.torso.rotation.x += Math.max(-0.12, Math.min(0.14, A.acc * 0.035));
+  p.head.rotation.y += Math.max(-0.35, Math.min(0.35, A.turn * 0.09));
+  p.head.rotation.x -= p.torso.rotation.x * 0.5;                       // keep eyes on the horizon when leaning
+  // a little extra bounce in the shoulders and a real elbow pump when sprinting
+  p.torso.rotation.z += s * 0.04 * move * (1 - run * 0.5);
   // arms: swing opposite the legs, elbows bend more when running
   const aSwing = lerp(0.45, 0.95, run) * move;
   p.armL.rotation.x = -s * aSwing; p.armR.rotation.x = s * aSwing;
@@ -492,11 +531,11 @@ export function animateHuman(h, dt, speed, o = {}) {
   if (aim) {
     p.torso.rotation.y += 0.15; p.head.rotation.y = -0.15; p.torso.rotation.x *= 0.5;
     if (TWO_HANDED[wpn]) {   // stock to shoulder, support hand under the barrel
-      p.armR.rotation.x = -1.3; p.armR.rotation.z = 0.2; p.foreR.rotation.x = -0.28; p.foreR.rotation.y = 0.15;
-      p.armL.rotation.x = -1.2; p.armL.rotation.z = -0.6; p.foreL.rotation.x = -0.55;
+      p.armR.rotation.x = -1.3; p.armR.rotation.z = -(0.2); p.foreR.rotation.x = -0.28; p.foreR.rotation.y = 0.15;
+      p.armL.rotation.x = -1.2; p.armL.rotation.z = -(-0.6); p.foreL.rotation.x = -0.55;
     } else {                 // pistol: one straight arm, the other hand cups it
       p.armR.rotation.x = -1.5; p.foreR.rotation.x = -0.08;
-      p.armL.rotation.x = -1.3; p.armL.rotation.z = -0.5; p.foreL.rotation.x = -0.5;
+      p.armL.rotation.x = -1.3; p.armL.rotation.z = -(-0.5); p.foreL.rotation.x = -0.5;
     }
   }
   // ---------- melee: wind-up → strike → follow-through, different per weapon
@@ -515,15 +554,15 @@ export function animateHuman(h, dt, speed, o = {}) {
       p.armL.rotation.x = lerp(-0.8, -1.4, strike) * back; p.foreL.rotation.x = -0.8;
       p.torso.rotation.x += 0.15 * strike * back; p.body.position.z = 0.15 * strike * back;
     } else if (wpn === 'katana' || wpn === 'machete') {                 // diagonal slash from over the shoulder
-      p.armR.rotation.x = lerp(-2.6, -0.4, strike) * (wind > 0 ? 1 : back) - wind * 0.3; p.armR.rotation.z = lerp(-0.9, 0.6, strike);
+      p.armR.rotation.x = lerp(-2.6, -0.4, strike) * (wind > 0 ? 1 : back) - wind * 0.3; p.armR.rotation.z = -(lerp(-0.9, 0.6, strike));
       p.foreR.rotation.x = -0.5 * (1 - strike);
       p.torso.rotation.y += lerp(-0.6, 0.55, strike) * back; p.armL.rotation.x = -0.6 * back;
     } else {                                                             // bat / axe: big two-handed swing
       const heavy = HEAVY[wpn] ? 1 : 0.8;
       p.torso.rotation.y += (wind * -0.85 + strike * 0.9) * back * heavy;
-      p.armR.rotation.x = (-2.3 * wind + lerp(-2.3, -0.9, strike) * (1 - wind)) * back; p.armR.rotation.z = -0.4 * wind + 0.5 * strike;
+      p.armR.rotation.x = (-2.3 * wind + lerp(-2.3, -0.9, strike) * (1 - wind)) * back; p.armR.rotation.z = -0.4 * wind + 0.3 * strike;
       p.foreR.rotation.x = -1.1 * wind - 0.2;
-      p.armL.rotation.x = p.armR.rotation.x * 0.9; p.armL.rotation.z = 0.6; p.foreL.rotation.x = -1.2;
+      p.armL.rotation.x = p.armR.rotation.x * 0.9; p.armL.rotation.z = 0.45 - 0.3 * strike; p.foreL.rotation.x = -1.2;
       p.legL.rotation.x += 0.25 * strike * back; p.legR.rotation.x -= 0.15 * strike * back;
       p.body.rotation.y += 0.2 * strike * back;
     }
@@ -531,7 +570,7 @@ export function animateHuman(h, dt, speed, o = {}) {
   }
   // ---------- guard
   if (block) {
-    p.armL.rotation.x = -1.35; p.armR.rotation.x = -1.35; p.armL.rotation.z = -0.35; p.armR.rotation.z = 0.35;
+    p.armL.rotation.x = -1.35; p.armR.rotation.x = -1.35; p.armL.rotation.z = -(-0.35); p.armR.rotation.z = -(0.35);
     p.foreL.rotation.x = -1.4; p.foreR.rotation.x = -1.4; p.torso.rotation.x = 0.18; p.head.rotation.x = 0.15;
     p.shinL.rotation.x += 0.35; p.shinR.rotation.x += 0.35; p.legL.rotation.x -= 0.2; p.legR.rotation.x -= 0.15; p.body.position.y -= 0.06;
   }
@@ -548,25 +587,26 @@ export function animateHuman(h, dt, speed, o = {}) {
   if (fl > 0) { p.torso.rotation.x -= 0.35 * fl; p.head.rotation.x -= 0.4 * fl; p.armL.rotation.x -= 0.3 * fl; p.armR.rotation.x -= 0.3 * fl; p.body.position.z = -0.06 * fl; }
   // ---------- jumping, falling, climbing, landing (blended so it never snaps)
   const air = o.air || 0, climb = o.climb || 0, land = o.land || 0;
-  A.air = lerp(A.air || 0, air, Math.min(1, dt * 10));
+  A.air = lerp(A.air || 0, air, Math.min(1, dt * 12));
   if (Math.abs(A.air) > 0.02 && !climb) {
-    const up = Math.max(0, A.air), down = Math.max(0, -A.air);
+    const up = Math.max(0, Math.min(1, A.air)), down = Math.min(1, Math.max(0, -A.air)), apex = air !== 0 ? Math.max(0, 1 - Math.abs(air) * 1.6) : 0;
+    p.legR.rotation.x -= 0.5 * apex; p.shinR.rotation.x += 0.9 * apex; p.legL.rotation.x -= 0.3 * apex; p.shinL.rotation.x += 0.4 * apex;
     p.legL.rotation.x = lerp(p.legL.rotation.x, -0.9 * up - 0.25 * down, Math.abs(A.air)); p.shinL.rotation.x = lerp(p.shinL.rotation.x, 1.3 * up + 0.4 * down, Math.abs(A.air));
     p.legR.rotation.x = lerp(p.legR.rotation.x, -0.2 * up + 0.3 * down, Math.abs(A.air)); p.shinR.rotation.x = lerp(p.shinR.rotation.x, 0.6 * up + 0.2 * down, Math.abs(A.air));
-    p.armL.rotation.z = lerp(p.armL.rotation.z, 0.5 + 0.5 * down, Math.abs(A.air)); p.armR.rotation.z = lerp(p.armR.rotation.z, -0.5 - 0.5 * down, Math.abs(A.air));
-    p.armL.rotation.x = lerp(p.armL.rotation.x, -0.5 * up - 1.2 * down, Math.abs(A.air)); if (!attack && !aim) p.armR.rotation.x = lerp(p.armR.rotation.x, -0.5 * up - 1.2 * down, Math.abs(A.air));
-    p.torso.rotation.x = lerp(p.torso.rotation.x, 0.15 * up - 0.1 * down, Math.abs(A.air));
+    p.armL.rotation.z = lerp(p.armL.rotation.z, -0.35 - 0.55 * down, Math.min(1, Math.abs(A.air))); p.armR.rotation.z = lerp(p.armR.rotation.z, 0.35 + 0.55 * down, Math.min(1, Math.abs(A.air)));
+    p.armL.rotation.x = lerp(p.armL.rotation.x, -0.9 * up - 0.7 * down, Math.min(1, Math.abs(A.air))); if (!attack && !aim) p.armR.rotation.x = lerp(p.armR.rotation.x, 0.3 * up - 0.7 * down, Math.min(1, Math.abs(A.air)));
+    p.torso.rotation.x = lerp(p.torso.rotation.x, 0.12 * up + 0.1 * apex - 0.08 * down, Math.min(1, Math.abs(A.air))); p.head.rotation.x += 0.15 * down;
   }
   if (climb > 0) {   // reach up, pull, swing a leg over
     const reach = Math.sin(Math.min(1, climb * 1.6) * Math.PI / 2), pull = Math.sin(climb * Math.PI);
     p.armL.rotation.x = p.armR.rotation.x = -2.8 * (1 - climb) - 0.6 * pull; p.foreL.rotation.x = p.foreR.rotation.x = -0.4 * pull;
-    p.armL.rotation.z = 0.25; p.armR.rotation.z = -0.25;
+    p.armL.rotation.z = -0.25; p.armR.rotation.z = 0.25;
     p.legL.rotation.x = -1.3 * pull; p.shinL.rotation.x = 1.6 * pull; p.legR.rotation.x = 0.4 * reach * (1 - climb); p.shinR.rotation.x = 0.8 * pull;
     p.torso.rotation.x = 0.45 * pull; p.head.rotation.x = -0.2 * (1 - climb);
   }
   if (land > 0) {    // knees give on landing
     const k = Math.min(1, land / 0.18);
     p.body.position.y -= 0.18 * k; p.legL.rotation.x -= 0.55 * k; p.legR.rotation.x -= 0.55 * k; p.shinL.rotation.x += 1.0 * k; p.shinR.rotation.x += 1.0 * k;
-    p.torso.rotation.x += 0.25 * k; p.armL.rotation.z += 0.3 * k; p.armR.rotation.z -= 0.3 * k;
+    p.torso.rotation.x += 0.3 * k; p.head.rotation.x -= 0.2 * k; p.armL.rotation.z -= 0.35 * k; p.armR.rotation.z += 0.35 * k; p.armL.rotation.x -= 0.3 * k; p.armR.rotation.x -= 0.3 * k;
   }
 }

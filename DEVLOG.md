@@ -7,6 +7,36 @@ Every round follows the same loop: **playtest → pick the biggest problems → 
 
 ---
 
+## v0.41 — Smoother animation
+
+**Why:** second of the four areas Melo picked (after characters). Poses switched instantly between idle, walking, running, jumping, landing, aiming and attacking, which looked robotic.
+
+**Changes**
+- **Pose blending:** each frame works out a target pose, then every joint eases toward it. Switching between idle, walk, run, sprint, jump, land, aim, block and attack no longer snaps.
+  - Strikes and hit reactions blend faster so combat stays snappy. Zombies blend a little slower, which suits their shamble.
+  - The dodge roll's flip isn't blended (it would spin backwards); after the roll the body eases back upright.
+- **Speeding up and stopping:** characters lean forward as they speed up and lean back as they stop. The head stays level when the body leans, and it turns into a turn before the body does.
+- **Running:** a little shoulder bounce with each step.
+- **Jumping follows the arc:** the game now passes the real vertical speed, not just up or down. You stretch on take-off, tuck the legs at the top, and reach out with the arms while falling.
+- **Landing:** deeper knee bend, the head dips and the arms swing out for balance.
+
+**Bugs found**
+- **Arm direction (follow-up from v0.40):** the sideways arm rotation was also backwards in many action poses. On a pose sheet of 13 poses:
+  - the pistol support hand stuck out sideways instead of cupping the gun
+  - the rifle floated in front of the body
+  - jump, fall and land arms went inward instead of out
+  - the climb pose had the same problem
+  Each pose was fixed and checked one by one. The bat wind-up keeps both hands on the bat.
+
+**Tested** (headless Chrome)
+- Pose sheet: idle, jump up, apex, fall, land, block, aim rifle, aim pistol, bat wind-up and hit, katana, punch, climb.
+- In-game motion capture: idle → walk → sprint → stop → jump → swing, 56 frames (smooth, no pops).
+- v0.39/v0.40 in-game scene: no console errors.
+
+**Next:** Melo asked for a video of the dev log, play-testing through the story, with the narrator's voice. After that: v0.42 world & graphics, then v0.43 gameplay & combat.
+
+---
+
 ## v0.40 — Characters pass 2: smooth faces, better bodies, natural stance
 
 **Why:** Melo tried v0.39 and said the characters still look off, on all four counts: stiff/robotic, body shape, faces & heads, and too simple/toy-like. He chose to fix the characters first, then animation (v0.41), the world & graphics (v0.42), and gameplay & combat (v0.43).

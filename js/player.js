@@ -134,7 +134,7 @@ export function updatePlayer(dt) {
   P.hurtT = Math.max(0, (P.hurtT || 0) - dt);
   animateHuman(P.mesh, dt, P.speed, { attack: P.attackT, aim: P.aiming, roll: P.rollT > 0 ? 1 - P.rollT / 0.42 : 0, block: P.blocking,
     swim: swimming, hurt: P.hurtT, combo: P.combo ? P.combo.n : 1,
-    air: P.air ? (P.vy > 0 ? 1 : -1) : 0, climb: P.mantle ? Math.min(1, P.mantle.t) : 0, land: P.landT });
+    air: P.air ? Math.max(-1.5, Math.min(1, P.vy / 7)) || 0.01 : 0, climb: P.mantle ? Math.min(1, P.mantle.t) : 0, land: P.landT });
 
   followCamera(dt, P.pos.x, P.pos.y + (G.view?.height || 1.7), P.pos.z, P.camDist, G.view?.shoulder || 0);
   syncSave();
