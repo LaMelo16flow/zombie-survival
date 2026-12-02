@@ -3,11 +3,11 @@
 An open-world zombie survival game that runs in the browser (PC and iPhone), built with Three.js.
 Every decision changes where the story goes. Create your own faction, recruit survivors, explore.
 
-**Play:** enable GitHub Pages for this repo (Settings → Pages → Deploy from branch `main`, folder `/`), then open https://lamelo16flow.github.io/zombie-survival/
+**Play:** Dead Ground is moving to itch.io (page coming soon). To build the upload: `python3 tools/build-itch.py` → `dist/deadground-<version>-itch.zip`, uploaded as an HTML game played in the browser.
 
-**Install on iPhone:** open the game in Safari → Share → **Add to Home Screen**. It runs full screen and works offline after the first load. (On Android/desktop Chrome, use the **Install the app** button on the title screen.)
+**Install on iPhone:** open the game in Safari → Share → **Add to Home Screen**. It runs full screen and works offline after the first load (where the host allows it). (On Android/desktop Chrome, use the **Install the app** button on the title screen.)
 
-**Developers:** after adding or renaming game files, run `python3 tools-make-sw.py` so the offline cache includes them (the cache name follows the version in `js/state.js`).
+**Developers:** after adding or renaming game files, run `python3 tools-make-sw.py` so the offline cache includes them (the cache name follows the version in `js/state.js`). Before every push, run the automated playtest: `node tools/playtest.mjs` (instructions at the top of the file).
 
 ## Controls
 | | PC | iPhone |
@@ -83,6 +83,7 @@ Full development notes for each version: [DEVLOG.md](DEVLOG.md)
 - **v0.42** — world & graphics: dense swaying grass around you, sculpted trees, mossy rocks; time-of-day colour grade, sharper shadows, softer flashlight; houses with windows, pitched roofs and chimneys, detailed wrecked cars, street lamps, power lines and picket fences; dust puffs, blood pools, scorch marks, campfires, rain splashes
 - **v0.44** — new menus: one frame for every menu with your level and XP, weapon cards with stat bars and tiers, recipe cards that show what's missing; menu keys open, switch and close tabs, Escape closes pause; bigger hospital horde
 - **v0.43** — combat: light combos with finishers, heavy attacks (HEAVY button / H), weapon move sets, specials (light-light-heavy), shove, plunge, roll counter, slow-motion finishers; zombies telegraph attacks, grab you (mash to escape), runners dodge, brutes charge, armoured zombies block with shields
+- **v0.45** — difficulty levels (Easy / Normal / Hard: damage, zombie health and numbers, hunger and thirst, loot, horde nights; pick it in the creator, change it in Settings), story choices fit a sideways phone with a "More choices" tag when needed, controls help fixed (Space jump, Ctrl roll, H heavy, Tab hub), itch.io build script, automated playtest
 
 ## Saving to GitHub
 1. Create a fine-grained token: github.com → Settings → Developer settings → Personal access tokens → Fine-grained tokens → *Generate new token*.

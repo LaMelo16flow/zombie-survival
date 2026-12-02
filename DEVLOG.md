@@ -7,6 +7,59 @@ Every round follows the same loop: **playtest → pick the biggest problems → 
 
 ---
 
+## v0.45 — Difficulty levels, phone story choices, fixes, itch.io build
+
+**Why:** v0.45 was already planned as "phone experience and difficulty levels". Melo picked a difficulty that changes everything (combat, survival, loot and horde nights), chose itch.io to host the game instead of GitHub Pages, and asked for two videos with every version from now on: a short trailer and a longer dev log. The studio audit (Dec 2) also found an out-of-date controls help.
+
+**Changes**
+- **Difficulty: Easy / Normal / Hard** (new `js/difficulty.js`). You pick it in the character creator, and you can change it any time in Settings. It's saved with the game, and old saves load as Normal. Normal is exactly the game as it was before.
+
+  | | Easy | Normal | Hard |
+  |---|---|---|---|
+  | Damage you take | ×0.6 | ×1 | ×1.35 |
+  | Zombie and boss health | ×0.8 | ×1 | ×1.25 |
+  | Zombies on the map | ×0.7 | ×1 | ×1.3 |
+  | Hunger and thirst drain | ×0.7 | ×1 | ×1.3 |
+  | Health regen when fed | ×1.5 | ×1 | ×0.6 |
+  | Loot (counts, gun/armour/machete chances, ammo) | ×1.4 | ×1 | ×0.7 |
+  | Horde-night size (and the cap of 40) | ×0.6 | ×1 | ×1.4 |
+  | Tough zombies (brutes, screamers, exploders, armoured) join hordes | 4 days later | as before | 3 days sooner |
+
+  Loot counts are rounded at random, so 1 × 1.4 gives 2 items 40% of the time. When you're away on a horde night, your defences are checked against the scaled horde.
+- **Story choices on a sideways phone.** At phone height the choice sheet is tighter (smaller title, text and buttons), so the three Day 1 choices now fit at 844×390. When a choice is still below the edge, the sheet's bottom fades and a **More choices ▾** tag sits on its edge until you scroll to the last choice.
+- **Controls help fixed.** The title screen, the README table and the backpack tip still said Space = roll and H = hub. The keys are Space = jump, Ctrl = roll, H = heavy attack and Tab = hub. `js/input.js` also mapped H twice (hub and heavy). Only the second counted, and that's how the help got out of date. The extra entry is gone.
+- **Creator fix:** the selected background card showed its description in orange on an orange card, so it couldn't be read. It's now dark text. Spotted while filming.
+- **itch.io build:** `python3 tools/build-itch.py` regenerates the offline cache list and writes `dist/deadground-0.45-itch.zip` (302 files, 5.6 MB, only the files the game needs). It stops if the zip would pass itch.io's 1,000-file limit for HTML5 games. `dist/` isn't committed.
+- **Automated playtest:** `tools/playtest.mjs` (Playwright + Chrome) plays a new game on a 1366×768 PC screen and an 844×390 iPhone screen. It checks:
+  - the creator saves the difficulty
+  - every story choice can be reached, and a long dialog on the phone shows "More choices", which goes away once scrolled
+  - all ten menu keys open their menu and Escape closes them
+  - H no longer opens the hub
+  - difficulty can be changed in Settings, and the multipliers go in the right order
+  - the game saves, with no console errors
+
+  It exits with an error if anything fails. Run it before every push.
+
+**Tested**
+- `tools/playtest.mjs`: all 31 checks pass (20 on the PC screen, 11 on the phone).
+- Same scripted fight on Easy and on Hard (frame-stepped capture for the video): on Easy the survivor never dropped below 95 health. On Hard, 8 walkers and a brute (against 4 walkers on Easy) took health down to 22 before a level-up refilled it.
+- Screenshots checked: the creator's difficulty row, the Settings row, the Day 1 sheet on the phone (all three choices visible, no tag), and a 6-choice dialog on the phone (tag on the edge, not covering a choice).
+
+**Videos** (not stored in the repo because of their size)
+- **Trailer**, vertical 1080×1920, 32 s, for Reels and Shorts.
+- **Dev log**, 1920×1080, 1 min 47 s.
+- Narrator: "Alan Ace – Deep Cinematic Narrator" from the ElevenLabs library, eleven_v4, about 2,100 characters (two takes of each script, the first take used). This is the narrator for every version video from now on.
+- Footage was filmed in headless Chrome with a frame-stepped clock: the game runs one exact 1/30 s step per frame, so it's smooth even without a GPU. The capture script is in the studio workspace, not the repo.
+
+**Not changed / open**
+- Real-iPhone frame rate is still unmeasured: the test machine has no GPU. Melo: play 5 minutes with Settings → Show FPS on, and send a screenshot.
+- The itch.io page itself: Melo creates it and uploads the zip (Kind of project: HTML; tick "This file will be played in the browser"; viewport 1280×720; fullscreen button; mobile friendly, landscape).
+- GitHub saves still work from itch.io, but owner and repo don't fill in by themselves there; type them in once in GitHub storage.
+
+**Next — v0.46:** offline polish, chosen by Melo after playing v0.45.
+
+---
+
 ## v0.44 — New menus and menu key fixes
 
 **Why:** Melo asked for a play-test and bug fixes, and said the menus weren't good enough. He told me to look at top games and come up with something better.

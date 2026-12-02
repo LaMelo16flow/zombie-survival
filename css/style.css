@@ -422,3 +422,4 @@ body.cine #modal.dialog .panel { width: min(470px, 46vw); max-height: 78vh; back
 .panel.more-below { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 34px), rgba(0,0,0,.45)); mask-image: linear-gradient(to bottom, #000 calc(100% - 34px), rgba(0,0,0,.45)); }
 .morehint { position: fixed; z-index: 60; transform: translateX(-50%); padding: 4px 12px; border-radius: 999px; background: var(--flare); color: #1d0f05; font: 600 12px var(--ui); pointer-events: none; animation: morebob 1.2s ease-in-out infinite; }
 @keyframes morebob { 50% { transform: translate(-50%, 3px); } }
+.panel .choices button.on small { color: rgba(29, 15, 5, .78); }   /* v0.45: readable description on a selected card */
