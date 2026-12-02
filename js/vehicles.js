@@ -241,7 +241,6 @@ export const vehicleSystem = {
     };
     G.vehicleList = () => vehicles;
     addPumpStation();
-    G.extraInventory = () => `<div class="row"><span>Fuel cans</span><b>${G.save.inv.fuel || 0}</b></div>`;
     G.on('npcDied', () => {});
   },
   update(dt) {

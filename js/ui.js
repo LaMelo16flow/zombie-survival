@@ -257,7 +257,7 @@ export function openInventory() {
     return `<div class="kit-tile${n ? '' : ' empty'}"><span class="kit-ic">${icon(it.icon)}</span><em>${n}</em><b>${it.name}</b>${it.use ? `<button data-use="${k}" ${n ? '' : 'disabled'}>${it.use.label}</button>` : ''}</div>`; };
   const groups = GROUPS.map(([title, keys]) => { const have = keys.filter(k => inv[k] > 0 || ['food', 'water'].includes(k)); return have.length ? `<h3>${title}</h3><div class="kit-grid">${have.map(tile).join('')}</div>` : ''; }).join('');
   showHub('bag', `<div class="kit-bag"><aside class="kit-load"><h2>Loadout</h2>${loadout}</aside>
-    <div class="kit-sup"><div class="kit-vits">${vitals}</div>${groups || '<p class="kit-dim">Your bag is empty. Search crates in towns.</p>'}${G.extraInventory ? G.extraInventory() : ''}
+    <div class="kit-sup"><div class="kit-vits">${vitals}</div>${groups || '<p class="kit-dim">Your bag is empty. Search crates in towns.</p>'}
     <div class="kit-actions"><button id="inv-craft">${icon('hammer')} Crafting</button></div></div></div>`);
   document.querySelectorAll('[data-use]').forEach(b => b.onclick = () => {
     const k = b.dataset.use; if (!inv[k]) return;

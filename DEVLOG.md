@@ -52,6 +52,14 @@ Every round follows the same loop: **playtest → pick the biggest problems → 
 - Joystick test with real touch events: a touch away from the stick moves the stick there, a 3-pixel wobble gives zero movement, pushing up gives full forward, and letting go stops you and sends the stick home.
 - Screenshots: all four death screens, Settings locked on Nightmare, the phone HUD, and the menus at phone size. No console errors.
 
+**Also fixed**
+- The backpack showed a stray unstyled line, "Fuel cans0", under the supplies. It was left over from the old menu. Fuel already shows as a tile under Materials when you have some, so the extra line is gone. Spotted while filming.
+
+**Videos** (not stored in the repo because of their size)
+- **Trailer**, vertical 1080×1920, 24 s: the four difficulty levels, one beat each.
+- **Dev log**, 1920×1080, 1 min 53 s: covers v0.44 (menus) and v0.46.
+- Narrator: Alan Ace from the ElevenLabs library, eleven_v4, one take each (about 2,000 credits).
+
 **Still open**
 - Real-iPhone frame rate: the test machine has no graphics card, so I can count what's drawn but not time it. Melo: turn on Settings → Show FPS, play 5 minutes on Auto, and send a screenshot.
 - Cars in forests (from v0.44): still not reproduced.
