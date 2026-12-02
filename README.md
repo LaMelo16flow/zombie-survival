@@ -78,6 +78,7 @@ Full development notes for each version: [DEVLOG.md](DEVLOG.md)
 - **v0.39** — brand-new original characters with normal proportions: rounded bodies, hands with fingers, sneakers; faces that blink, talk and frown; outfits (jacket, hoodie, vest, tee, coat), caps, beanies, helmets, more hairstyles; zombies in torn clothes; new creator options (body, outfit, headwear, shoes)
 - **v0.40** — characters pass 2: one smooth sculpted head, new eyes with coloured irises and lash lines, nose, lips and ears; deeper chest, real shoulders, fuller legs; baked soft shading and clothing details; relaxed natural standing pose instead of a mannequin stance
 - **v0.41** — smoother animation: every pose blends into the next, lean when speeding up or stopping, head leads turns, jump stretches, tucks and reaches through the arc, softer landings; fixed arm directions in aiming, jumping and climbing poses
+- **v0.42** — world & graphics: dense swaying grass around you, sculpted trees, mossy rocks; time-of-day colour grade, sharper shadows, softer flashlight; houses with windows, pitched roofs and chimneys, detailed wrecked cars, street lamps, power lines and picket fences; dust puffs, blood pools, scorch marks, campfires, rain splashes
 
 ## Saving to GitHub
 1. Create a fine-grained token: github.com → Settings → Developer settings → Personal access tokens → Fine-grained tokens → *Generate new token*.

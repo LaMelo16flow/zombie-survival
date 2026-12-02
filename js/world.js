@@ -186,7 +186,7 @@ export function topAt(x, z, maxY, r = 0.15) {
 export const withTop = (c, top) => { if (c) c.top = top; return c; };
 
 /* ---------- Building the 3D world (anime style) ---------- */
-const GRASS = [new THREE.Color(0x6cb24e), new THREE.Color(0x86c35a), new THREE.Color(0x58a047)];
+const GRASS = [new THREE.Color(0x6cb24e), new THREE.Color(0x86c35a), new THREE.Color(0x58a047)], DRY = new THREE.Color(0xb6b65e), SOIL = new THREE.Color(0x8f7a52);
 export function buildTerrain(scene) {
   const SEG = 320;
   const geo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, SEG, SEG);
@@ -207,7 +207,11 @@ export function buildTerrain(scene) {
     else if (h > 38) col.set(0x7f9a5a);                                  // high meadow
     else if (bm.swamp > 0.5 && h >= WATER - 0.3) col.set(n > 0.5 ? 0x5d7a3e : 0x4c6634);                 // boggy ground
     else if (h < WATER + 0.9) col.set(h < WATER - 0.3 ? 0x6f8f8a : 0xe8d7a0); // lake bed / sand
-    else col.copy(GRASS[n < 0.42 ? 2 : n < 0.6 ? 0 : 1]);
+    else { col.copy(GRASS[n < 0.42 ? 2 : n < 0.6 ? 0 : 1]);
+      const fine = fbm(x / 7, z / 7, 31, 2), dryP = fbm(x / 60, z / 60, 57, 2);
+      col.multiplyScalar(0.92 + fine * 0.16);
+      if (dryP > 0.64) col.lerp(DRY, Math.min(1, (dryP - 0.64) * 4) * 0.55);            // sun-dried patches
+      if (fine > 0.74 && n < 0.5) col.lerp(SOIL, 0.35); }                                 // worn soil
     for (const f of flats) { const d = Math.hypot(x - f.x, z - f.z); if (d < f.r) { const path = fbm(x / 9, z / 9, 7, 2);
       if (bm.snow > 0.45) col.set(path > 0.55 ? 0xc9d2da : 0xe8eff5); else if (bm.city > 0.6) col.set(path > 0.5 ? 0x8a8e95 : 0x7d8188); else col.set(d < f.r * 0.8 && path > 0.55 ? 0xd8c08e : path > 0.4 ? 0x9cc760 : 0x86b955); } }
     colors.set([col.r, col.g, col.b], i * 3);
@@ -275,29 +279,128 @@ export function nearestSpot(kind, x, z, r) {
   return best;
 }
 
+/* ---------- v0.42 nature helpers ----------
+  Trees are built from soft lumpy blobs (an indexed sphere pushed in and out by noise, so the surface
+  stays smooth) with a vertex-colour gradient: dark and cool underneath, bright on top. Instance colours
+  tint each tree, the gradient gives it volume. */
+function shade(geo, lo = 0.55, hi = 1.08, yMin = null, yMax = null, jitter = 0.06, seed = 1) {
+  const pos = geo.attributes.position; geo.computeBoundingBox();
+  const y0 = yMin ?? geo.boundingBox.min.y, y1 = yMax ?? geo.boundingBox.max.y, col = new Float32Array(pos.count * 3);
+  const rr = rng(seed);
+  for (let i = 0; i < pos.count; i++) {
+    const t = clamp((pos.getY(i) - y0) / Math.max(0.001, y1 - y0), 0, 1);
+    const k = lo + (hi - lo) * Math.pow(t, 0.8) + (rr() - 0.5) * jitter;
+    col[i * 3] = k * 0.97; col[i * 3 + 1] = k; col[i * 3 + 2] = k * (0.92 + 0.12 * (1 - t));   // shadows lean blue
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); return geo;
+}
+const LITE = typeof window !== 'undefined' && 'ontouchstart' in window;   // phones get lighter trees
+function lumpy(r, x, y, z, seed, wseg = 10, hseg = 7, amt = 0.18, squash = 0.86) {
+  if (LITE) { wseg = Math.max(6, wseg - 2); hseg = Math.max(4, hseg - 1); }
+  const g = new THREE.SphereGeometry(r, wseg, hseg), pos = g.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i);
+    const n = Math.sin(vx * 3.1 / r + seed) * Math.cos(vz * 2.7 / r + seed * 1.7) + Math.sin(vy * 3.7 / r + seed * 0.6) * 0.6;
+    const k = 1 + n * amt;
+    pos.setXYZ(i, vx * k, vy * k * squash - (vy < 0 ? r * 0.12 : 0), vz * k);
+  }
+  g.computeVertexNormals(); g.translate(x, y, z); return g;
+}
+function jaggedCone(r, h, y, seg, seed) {   // a pine tier with a ragged, drooping rim
+  const g = new THREE.ConeGeometry(r, h, seg, 1), pos = g.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const vy = pos.getY(i); if (vy > -h / 2 + 0.01) continue;
+    const a = Math.atan2(pos.getZ(i), pos.getX(i)), k = 1 + 0.16 * Math.sin(a * seg + seed);
+    pos.setXYZ(i, pos.getX(i) * k, vy - 0.25 * Math.abs(Math.sin(a * seg * 0.5 + seed)), pos.getZ(i) * k);
+  }
+  g.computeVertexNormals(); g.translate(0, y, 0); return g;
+}
+// a tuft: four tapered blades leaning out, dark at the root, bright at the tip
+function bladeGeo(h, w, lean, rot) {
+  const g = new THREE.PlaneGeometry(w, h, 1, 2), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const t = (p.getY(i) + h / 2) / h; p.setXYZ(i, p.getX(i) * (1 - t * 0.92), t * h, t * t * lean); }
+  g.computeVertexNormals(); g.rotateY(rot); return shade(g, 0.5, 1.18, 0, h, 0, 1);
+}
+const TUFT = merge([bladeGeo(0.5, 0.11, 0.16, 0), bladeGeo(0.4, 0.1, 0.2, 1.6), bladeGeo(0.56, 0.1, 0.14, 3.2), bladeGeo(0.36, 0.1, 0.22, 4.7)]);
+
+/* Dense grass around the player: a grid of 6 m cells that follows you. Each cell's tufts are worked out
+   once and cached; only the new row is computed when you cross a cell edge. Tufts fade out toward the
+   edge of the patch (in the shader) so there is no hard border. */
+const GCELL = 6;
+export const nearGrass = {
+  init(scene, avoid) {
+    const mobile = 'ontouchstart' in window;
+    this.R = mobile ? 3 : 5; this.per = mobile ? 45 : 70; this.avoid = avoid; this.cache = new Map(); this.cx = 1e9; this.cz = 1e9;
+    const n = (this.R * 2 + 1) ** 2 * this.per;
+    const mat = toon(0xffffff, { unique: true, vertexColors: true, side: THREE.DoubleSide });
+    this.u = { uCenter: { value: new THREE.Vector2() }, uR: { value: this.R * GCELL } };
+    windMaterial(mat, 0.05, 0.35);
+    const wind0 = mat.onBeforeCompile, U = this.u;
+    mat.onBeforeCompile = sh => { wind0(sh); sh.uniforms.uCenter = U.uCenter; sh.uniforms.uR = U.uR;
+      sh.vertexShader = 'uniform vec2 uCenter; uniform float uR;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        { vec2 ip = vec2(instanceMatrix[3][0], instanceMatrix[3][2]); float d = length(ip - uCenter) / uR; transformed *= 1.0 - smoothstep(0.62, 0.98, d); }`); };
+    mat.customProgramCacheKey = () => 'neargrass';
+    this.mesh = new THREE.InstancedMesh(TUFT, mat, n); this.mesh.count = 0; this.mesh.frustumCulled = false; this.mesh.receiveShadow = true;
+    scene.add(this.mesh);
+  },
+  cell(cx, cz) {
+    const k = cx + ',' + cz; let c = this.cache.get(k); if (c) return c;
+    const r = rng(((cx * 73856093) ^ (cz * 19349663)) >>> 0), m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+    const mats = [], cols = [], col = new THREE.Color();
+    for (let i = 0; i < this.per; i++) {
+      const x = (cx + r()) * GCELL, z = (cz + r()) * GCELL, h = heightAt(x, z), b = biome(x, z);
+      if (h < WATER + 0.8 || h > 42 || b.city > 0.4 || b.snow > 0.4 || this.avoid(x, z)) continue;
+      if (fbm(x / 14, z / 14, 61, 2) < 0.36) continue;                    // bare patches between clumps
+      const sc = 0.55 + r() * 0.6; q.setFromAxisAngle(up, r() * 6.28);
+      m.compose(p.set(x, h - 0.04, z), q, s.set(sc, sc * (0.8 + r() * 0.5), sc)); mats.push(...m.elements);
+      col.setHSL(0.24 + r() * 0.07, 0.55 + r() * 0.15, 0.36 + r() * 0.12); cols.push(col.r, col.g, col.b);
+    }
+    c = { m: new Float32Array(mats), c: new Float32Array(cols) };
+    if (this.cache.size > 600) this.cache.clear();
+    this.cache.set(k, c); return c;
+  },
+  update(px, pz) {
+    if (!this.mesh) return;
+    this.u.uCenter.value.set(px, pz);
+    const cx = Math.floor(px / GCELL), cz = Math.floor(pz / GCELL);
+    if (cx === this.cx && cz === this.cz) return;
+    this.cx = cx; this.cz = cz;
+    const IM = this.mesh.instanceMatrix.array; let n = 0;
+    if (!this.mesh.instanceColor) this.mesh.setColorAt(0, new THREE.Color());
+    const IC = this.mesh.instanceColor.array;
+    for (let i = -this.R; i <= this.R; i++) for (let j = -this.R; j <= this.R; j++) {
+      const c = this.cell(cx + i, cz + j), k = c.m.length / 16;
+      IM.set(c.m, n * 16); IC.set(c.c, n * 3); n += k;
+    }
+    this.mesh.count = n; this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor.needsUpdate = true;
+  }
+};
 export function buildForest(scene, avoid = () => false) {
+  nearGrass.init(scene, avoid);
   const r = rng(SEED + 7);
   const dry = (x, z) => heightAt(x, z) > WATER + 0.8;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
   const up = new THREE.Vector3(0, 1, 0);
 
   // Two tree shapes: tall pines and round "anime" broadleaf trees
-  const trunkGeo = new THREE.CylinderGeometry(0.22, 0.38, 3.2, 7); trunkGeo.translate(0, 1.6, 0);
-  const pineGeo = merge([
-    new THREE.ConeGeometry(2.3, 3.6, 8).translate(0, 3.6, 0),
-    new THREE.ConeGeometry(1.8, 3.0, 8).translate(0, 5.3, 0),
-    new THREE.ConeGeometry(1.2, 2.4, 8).translate(0, 6.8, 0)
+  // trunk with a flared root and two branches reaching into the crown (bark darker at the base)
+  const trunkGeo = merge([
+    shade(new THREE.CylinderGeometry(0.2, 0.34, 3.4, 8).translate(0, 1.7, 0), 0.62, 1.0, 0, 3.4, 0.04, 3),
+    shade(new THREE.CylinderGeometry(0.34, 0.55, 0.5, 8).translate(0, 0.2, 0), 0.55, 0.7, 0, 0.5, 0.02, 4),
+    shade(new THREE.CylinderGeometry(0.08, 0.14, 1.9, 6).rotateZ(-0.75).translate(0.62, 3.2, 0.1), 0.8, 1.0, 2.4, 4, 0.03, 5),
+    shade(new THREE.CylinderGeometry(0.07, 0.12, 1.6, 6).rotateZ(0.8).rotateY(2.2).translate(-0.4, 3.4, -0.45), 0.8, 1.0, 2.6, 4.2, 0.03, 6)
   ]);
-  const roundGeo = merge([
-    new THREE.IcosahedronGeometry(2.2, 0).translate(0, 4.6, 0),
-    new THREE.IcosahedronGeometry(1.6, 0).translate(1.5, 4.0, 0.4),
-    new THREE.IcosahedronGeometry(1.5, 0).translate(-1.3, 4.2, -0.6),
-    new THREE.IcosahedronGeometry(1.4, 0).translate(0.2, 5.9, 0.3)
-  ]);
+  const pineGeo = shade(merge([
+    jaggedCone(2.4, 3.2, 3.2, 10, 1), jaggedCone(1.95, 2.8, 4.7, 9, 2), jaggedCone(1.45, 2.4, 6.0, 8, 3), jaggedCone(0.9, 1.9, 7.2, 7, 4)
+  ]), 0.5, 1.12, 1.4, 8.2, 0.07, 7);
+  const roundGeo = shade(merge([
+    lumpy(2.2, 0, 4.7, 0, 1.3, 9, 6), lumpy(1.65, 1.55, 4.1, 0.5, 2.1, 7, 5), lumpy(1.6, -1.35, 4.3, -0.55, 3.7, 7, 5),
+    lumpy(1.5, 0.25, 6.0, 0.3, 4.4, 7, 5), lumpy(1.35, -0.3, 4.0, 1.45, 5.9, 7, 5)
+  ]), 0.52, 1.1, 2.6, 7.4, 0.08, 9);
   const N = 2600;
-  const trunks = new THREE.InstancedMesh(trunkGeo, toon(0x7a5236), N * 2);
-  const pines = new THREE.InstancedMesh(pineGeo, windMaterial(toon(0xffffff, { unique: true }), 2.5, 0.028), N);
-  const rounds = new THREE.InstancedMesh(roundGeo, windMaterial(toon(0xffffff, { unique: true }), 2.5, 0.04), N);
+  const trunks = new THREE.InstancedMesh(trunkGeo, toon(0x7a5236, { vertexColors: true }), N * 2);
+  const pines = new THREE.InstancedMesh(pineGeo, windMaterial(toon(0xffffff, { unique: true, vertexColors: true }), 2.5, 0.028), N);
+  const rounds = new THREE.InstancedMesh(roundGeo, windMaterial(toon(0xffffff, { unique: true, vertexColors: true }), 2.5, 0.04), N);
   let nt = 0, np = 0, nr = 0;
   for (let tries = 0; (np + nr) < N * 1.7 && tries < N * 10; tries++) {
     const x = (r() - 0.5) * (WORLD_SIZE - 40), z = (r() - 0.5) * (WORLD_SIZE - 40);
@@ -320,7 +423,12 @@ export function buildForest(scene, avoid = () => false) {
   for (const t of [trunks, pines, rounds]) { t.castShadow = true; splitInstanced(scene, t, 330); }
 
   // Rocks
-  const rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), toon(0xa7a196), 750);
+  const rockGeo = new THREE.DodecahedronGeometry(1, 1); { const ps = rockGeo.attributes.position, rc = new Float32Array(ps.count * 3); const rr = rng(77);
+    for (let i = 0; i < ps.count; i += 3) { const k = 0.9 + rr() * 0.22; for (let j = 0; j < 3; j++) ps.setXYZ(i + j, ps.getX(i + j) * k, ps.getY(i + j) * k, ps.getZ(i + j) * k); }
+    rockGeo.computeVertexNormals(); const nr = rockGeo.attributes.normal;
+    for (let i = 0; i < ps.count; i++) { const up = nr.getY(i), moss = up > 0.55 ? 1 : 0, sh = 0.75 + 0.3 * (ps.getY(i) + 1) / 2;
+      rc.set(moss ? [0.62 * sh, 0.78 * sh, 0.45 * sh] : [sh, sh * 0.98, sh * 0.94], i * 3); } rockGeo.setAttribute('color', new THREE.BufferAttribute(rc, 3)); }
+  const rocks = new THREE.InstancedMesh(rockGeo, toon(0xb3ada2, { vertexColors: true }), 750);
   let k = 0;
   for (let i = 0; i < 750; i++) {
     const x = (r() - 0.5) * (WORLD_SIZE - 40), z = (r() - 0.5) * (WORLD_SIZE - 40);
@@ -335,8 +443,8 @@ export function buildForest(scene, avoid = () => false) {
   splitInstanced(scene, rocks, 260);
 
   // Grass tufts and flowers
-  const blade = merge([0, 1, 2].map(i => new THREE.ConeGeometry(0.09, 0.7, 3, 1, true).translate(Math.cos(i * 2.1) * 0.15, 0.35, Math.sin(i * 2.1) * 0.15).rotateY(i)));
-  const G = ('ontouchstart' in window) ? 12000 : 26000, grass = new THREE.InstancedMesh(blade, windMaterial(toon(0xffffff, { unique: true }), 0.05, 0.35), G);
+  const blade = TUFT;
+  const G = ('ontouchstart' in window) ? 12000 : 26000, grass = new THREE.InstancedMesh(blade, windMaterial(toon(0xffffff, { unique: true, vertexColors: true, side: THREE.DoubleSide }), 0.05, 0.35), G);
   const flowers = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.14, 0).translate(0, 0.55, 0), toon(0xffffff), 3000);
   const PETALS = [0xff8fb1, 0xffffff, 0xffe066, 0xb39cff, 0xff6b6b];
   let g = 0, f = 0;
@@ -355,8 +463,8 @@ export function buildForest(scene, avoid = () => false) {
   G_grass.push(...splitInstanced(scene, grass, 90), ...splitInstanced(scene, flowers, 90));
 
   // Berry / herb bushes
-  const bushGeo = merge([new THREE.IcosahedronGeometry(0.8, 0).translate(0, 0.6, 0), new THREE.IcosahedronGeometry(0.6, 0).translate(0.6, 0.45, 0.2), new THREE.IcosahedronGeometry(0.55, 0).translate(-0.5, 0.45, -0.2)]);
-  const NB = 1000, bushes = new THREE.InstancedMesh(bushGeo, toon(0xffffff), NB);
+  const bushGeo = shade(merge([lumpy(0.8, 0, 0.62, 0, 1.1, 9, 6), lumpy(0.62, 0.6, 0.46, 0.22, 2.3, 8, 6), lumpy(0.56, -0.52, 0.45, -0.2, 3.1, 8, 6)]), 0.55, 1.08, 0, 1.4, 0.07, 12);
+  const NB = 1000, bushes = new THREE.InstancedMesh(bushGeo, toon(0xffffff, { vertexColors: true }), NB);
   const dots = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.1, 0), toon(0xffffff), NB * 4);
   let nb = 0, nd = 0;
   for (let i = 0; i < NB * 4 && nb < NB; i++) {

@@ -77,14 +77,62 @@ function building(scene, x, z, w, d, h, color, roofColor = 0xc0574a) {
   wall(-(door / 2 + side / 2), d / 2, side, T); wall(door / 2 + side / 2, d / 2, side, T); // front with door
   const lintel = new THREE.Mesh(new THREE.BoxGeometry(door, h - 2.4, T), M(color)); lintel.position.set(0, 2.4 + (h - 2.4) / 2, d / 2); g.add(lintel);
   const floor = new THREE.Mesh(new THREE.BoxGeometry(w, 0.1, d), M(0x5b5048)); floor.position.y = 0.05; floor.receiveShadow = true; g.add(floor);
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, 0.3, d + 0.6), M(roofColor)); roof.position.y = h + 0.15; roof.castShadow = true; roof.userData.keep = true; g.add(roof);
+  // ---- v0.42 detail: trims, windows, door frame, step; pitched roofs on homes, parapets on big blocks
+  const trimCol = shadeHex(color, 1.12, 0xf4f1ea), baseCol = shadeHex(color, 0.62), rnd = rng(Math.round(x * 31 + z * 17));
+  const box = (bw, bh, bd, bx, by, bz, col, ry = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), M(col)); m.position.set(bx, by, bz); m.rotation.y = ry; m.castShadow = true; g.add(m); return m; };
+  // plinth (skipping the door) and corner posts
+  box(w + 0.12, 0.42, T + 0.12, 0, 0.21, -d / 2, baseCol); box(T + 0.12, 0.42, d + 0.12, -w / 2, 0.21, 0, baseCol); box(T + 0.12, 0.42, d + 0.12, w / 2, 0.21, 0, baseCol);
+  for (const sx of [-1, 1]) box(side + 0.06, 0.42, T + 0.12, sx * (door / 2 + side / 2), 0.21, d / 2, baseCol);
+  for (const cx of [-1, 1]) for (const cz of [-1, 1]) box(0.32, h, 0.32, cx * w / 2, h / 2, cz * d / 2, trimCol);
+  // door frame + step
+  for (const sx of [-1, 1]) box(0.16, 2.45, T + 0.14, sx * (door / 2 + 0.08), 1.22, d / 2, trimCol);
+  box(door + 0.32, 0.18, T + 0.14, 0, 2.48, d / 2, trimCol); box(door + 0.6, 0.18, 0.8, 0, 0.09, d / 2 + 0.45, 0x9a958c);
+  // windows: frame, glass with a glint, sill; some boarded up
+  const win = (wx, wy, wz, ry) => {
+    const W2 = new THREE.Group(); W2.position.set(wx, wy, wz); W2.rotation.y = ry; g.add(W2);
+    const add = (bw, bh, bd, px, py, pz, col, rz = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), M(col)); m.position.set(px, py, pz); m.rotation.z = rz; W2.add(m); };
+    add(1.3, 1.3, 0.1, 0, 0, 0, trimCol); add(1.1, 1.1, 0.12, 0, 0, 0.01, 0x2f4256); add(0.08, 1.1, 0.14, 0, 0, 0.02, trimCol); add(1.1, 0.08, 0.14, 0, 0, 0.02, trimCol);
+    add(0.3, 0.5, 0.13, -0.3, 0.2, 0.02, 0x7d9bb5); add(1.5, 0.1, 0.28, 0, -0.68, 0.1, trimCol);
+    if (rnd() < 0.3) { add(1.45, 0.2, 0.06, 0, 0.18, 0.1, 0x8a6a44, 0.35); add(1.45, 0.2, 0.06, 0, -0.2, 0.1, 0x7a5a38, -0.3); }
+    else if (rnd() < 0.35) { add(0.42, 1.3, 0.06, -0.88, 0, 0.04, shadeHex(roofColor, 0.9)); add(0.42, 1.3, 0.06, 0.88, 0, 0.04, shadeHex(roofColor, 0.9)); }   // shutters
+  };
+  const rows = []; for (let wy = 1.65; wy < h - 0.9; wy += 2.9) rows.push(wy);
+  for (const wy of rows) {
+    for (let wx = -w / 2 + 2; wx <= w / 2 - 2 + 0.01; wx += Math.max(2.6, (w - 4) / Math.max(1, Math.round((w - 4) / 3.2)))) { win(wx, wy, -d / 2 - T / 2 - 0.04, Math.PI); if (Math.abs(wx) > door / 2 + 1.1) win(wx, wy, d / 2 + T / 2 + 0.04, 0); }
+    for (let wz = -d / 2 + 2; wz <= d / 2 - 2 + 0.01; wz += Math.max(2.8, (d - 4) / Math.max(1, Math.round((d - 4) / 3.4)))) { win(-w / 2 - T / 2 - 0.04, wy, wz, -Math.PI / 2); win(w / 2 + T / 2 + 0.04, wy, wz, Math.PI / 2); }
+  }
+  const home = h <= 4.2 && Math.max(w, d) <= 14;
+  let roof, roofTop = h + 0.6;
+  if (home) {   // gable roof along x, with gable ends, overhang and a chimney
+    roof = new THREE.Group(); roof.userData.keep = true; roof.position.y = h; g.add(roof);
+    const a = 0.52, half = d / 2 + 0.55, rh = Math.tan(a) * (d / 2), len = half / Math.cos(a);
+    for (const sz of [-1, 1]) { const pl = new THREE.Mesh(new THREE.BoxGeometry(w + 0.9, 0.22, len), M(roofColor)); pl.position.set(0, rh / 2 + 0.05, sz * half / 2); pl.rotation.x = sz * a; pl.castShadow = true; roof.add(pl);
+      const eave = new THREE.Mesh(new THREE.BoxGeometry(w + 0.95, 0.12, 0.18), M(shadeHex(roofColor, 0.7))); eave.position.set(0, -0.2, sz * (half - 0.05)); roof.add(eave); }
+    const ridge = new THREE.Mesh(new THREE.BoxGeometry(w + 1.0, 0.2, 0.3), M(shadeHex(roofColor, 0.75))); ridge.position.y = rh + 0.17; roof.add(ridge);
+    const tri = new THREE.Shape(); tri.moveTo(-d / 2, 0); tri.lineTo(d / 2, 0); tri.lineTo(0, rh); tri.lineTo(-d / 2, 0);
+    for (const sx of [-1, 1]) { const ge = new THREE.Mesh(new THREE.ExtrudeGeometry(tri, { depth: T, bevelEnabled: false }), M(color)); ge.rotation.y = Math.PI / 2; ge.position.set(sx * w / 2 - T / 2, 0, 0); ge.castShadow = true; roof.add(ge);
+      const vent = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.5, 0.7), M(trimCol)); vent.position.set(sx * (w / 2 + 0.08), rh * 0.45, 0); roof.add(vent); }
+    if (rnd() < 0.8) { const ch = new THREE.Mesh(new THREE.BoxGeometry(0.7, rh + 1.1, 0.7), M(0x8a5a48)); ch.position.set(w * 0.25, (rh + 1.1) / 2 + 0.2, -d * 0.18); ch.castShadow = true; roof.add(ch);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.14, 0.85), M(0x5a4a40)); cap.position.set(w * 0.25, rh + 1.35, -d * 0.18); roof.add(cap); }
+    roofTop = h + rh + 0.5;
+  } else {      // flat roof with a parapet, vents and an AC box
+    roof = new THREE.Group(); roof.userData.keep = true; roof.position.y = h; g.add(roof);
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(w + 0.4, 0.3, d + 0.4), M(roofColor)); slab.position.y = 0.15; slab.castShadow = true; roof.add(slab);
+    for (const [pw, pd, px, pz] of [[w + 0.4, 0.25, 0, -d / 2 - 0.08], [w + 0.4, 0.25, 0, d / 2 + 0.08], [0.25, d + 0.4, -w / 2 - 0.08, 0], [0.25, d + 0.4, w / 2 + 0.08, 0]]) {
+      const pa = new THREE.Mesh(new THREE.BoxGeometry(pw, 0.55, pd), M(trimCol)); pa.position.set(px, 0.5, pz); roof.add(pa); }
+    if (w > 9) { const ac = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 1.2), M(0xa9aeb2)); ac.position.set(w * 0.22, 0.75, -d * 0.15); ac.castShadow = true; roof.add(ac);
+      const fan = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.06, 12), M(0x4a4f54)); fan.position.set(w * 0.22, 1.23, -d * 0.15); roof.add(fan);
+      for (let i = 0; i < 2; i++) { const v = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.6, 8), M(0x8a9096)); v.position.set(-w * 0.2 + i * 1.4, 0.55, d * 0.2); roof.add(v); } }
+  }
+  roof.traverse(o => { if (o.isMesh) o.castShadow = true; });
   scene.add(g);
-  addSlab(x, z, w + 0.6, d + 0.6, y + h - 0.2, y + h + 0.6);   // the camera stays out of the roof
+  addSlab(x, z, w + 0.9, d + 1.1, y + h - 0.2, y + roofTop);   // the camera stays out of the roof
   buildings.push({ x, z, hw: w / 2, hd: d / 2, roof });
   registerDoor('d' + Math.round(x) + '_' + Math.round(z), x, z + d / 2, door, 0);
   return g;
 }
 
+const shadeHex = (hex, k, toward) => { const c = new THREE.Color(hex); if (toward !== undefined) c.lerp(new THREE.Color(toward), Math.max(0, k - 1) * 4); else c.multiplyScalar(k); return c.getHex(); };
 function prop(scene, geo, color, x, z, yOff = 0, collR = 0, rotY = 0) {
   const m = new THREE.Mesh(geo, M(color)); m.position.set(x, heightAt(x, z) + yOff, z); m.rotation.y = rotY;
   m.castShadow = true; scene.add(m);
@@ -93,10 +141,25 @@ function prop(scene, geo, color, x, z, yOff = 0, collR = 0, rotY = 0) {
 }
 
 function car(scene, x, z, rot, color) {
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.8, 4.2), M(color)); body.position.y = 0.7;
-  const cab = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.7, 2.2), M(0x22282c)); cab.position.set(0, 1.45, -0.2);
-  g.add(body, cab); g.position.set(x, heightAt(x, z), z); g.rotation.y = rot;
+  const g = new THREE.Group(), rr = rng(Math.round(x * 7 + z * 13));
+  const B = (bw, bh, bd, px, py, pz, col, rx = 0, rz = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), M(col)); m.position.set(px, py, pz); m.rotation.set(rx, 0, rz); g.add(m); return m; };
+  const dark = shadeHex(color, 0.7), glass = 0x2b3b4a;
+  B(1.9, 0.5, 4.2, 0, 0.62, 0, color);                                   // body
+  B(1.84, 0.2, 1.25, 0, 0.94, 1.42, color, -0.1);                         // hood
+  B(1.84, 0.24, 0.95, 0, 0.95, -1.62, color, 0.06);                       // trunk
+  B(1.66, 0.56, 1.95, 0, 1.18, -0.25, glass);                             // cabin glass
+  B(1.6, 0.1, 1.7, 0, 1.5, -0.3, color);                                  // roof
+  for (const sx of [-1, 1]) { B(0.1, 0.56, 0.12, sx * 0.8, 1.18, 0.68, color); B(0.1, 0.56, 0.12, sx * 0.8, 1.18, -0.3, color); B(0.1, 0.56, 0.12, sx * 0.8, 1.18, -1.18, color); }
+  B(1.92, 0.16, 0.2, 0, 0.42, 2.12, 0x55595c); B(1.92, 0.16, 0.2, 0, 0.42, -2.12, 0x55595c);   // bumpers
+  for (const sx of [-1, 1]) { B(0.36, 0.16, 0.06, sx * 0.65, 0.72, 2.11, 0xf2ead2); B(0.34, 0.14, 0.06, sx * 0.68, 0.74, -2.11, 0xc0392b); }
+  const flat = Math.floor(rr() * 5);
+  for (let i = 0; i < 4; i++) { const sx = i % 2 ? 1 : -1, sz = i < 2 ? 1.35 : -1.35, low = i === flat ? 0.12 : 0;
+    const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.3, 14), M(0x1e1e22)); wh.rotation.z = Math.PI / 2; wh.position.set(sx * 0.86, 0.38 - low, sz); g.add(wh);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.32, 10), M(0x8a8f94)); hub.rotation.z = Math.PI / 2; hub.position.set(sx * 0.87, 0.38 - low, sz); g.add(hub); }
+  for (let i = 0; i < 3; i++) B(0.3 + rr() * 0.4, 0.04, 0.3 + rr() * 0.4, (rr() - 0.5) * 1.2, 1.06 + (i === 2 ? 0.46 : 0), 1.2 - rr() * 3, 0x6a3a22);   // rust
+  if (rr() < 0.4) B(0.06, 0.5, 0.9, 0.98, 0.7, 0.2, dark, 0, 0.5);       // a door hanging open
+  if (flat < 4) g.rotation.z = (flat % 2 ? 1 : -1) * 0.03;
+  g.position.set(x, heightAt(x, z), z); g.rotation.y = rot;
   g.traverse(o => o.castShadow = true); scene.add(g);
   const top = heightAt(x, z) + 1.8;   // wrecks: you can climb on the roof
   withTop(addOBox(x, z, 2.0, 4.3, rot), top);
@@ -150,6 +213,7 @@ export function buildLocations(root) {
           houseInterior(scene, L.id + dx + '_' + dz, L.x + dx, L.z + dz, w, d, 3.2, col);
         }
         for (let i = 0; i < 4; i++) car(scene, L.x - 30 + i * 18 + r() * 5, L.z - 3 + r() * 4, r() * 6, [0x7a2020, 0x204a7a, 0x777777, 0x2f5a2f][i]);
+        townDress(scene, L, r, spots);
         break;
       }
       case 'gas': {
@@ -312,6 +376,48 @@ function batchStatic(group) {
   if (geos.length < 2) return;
   for (const o of remove) o.parent.remove(o);
   const m = new THREE.Mesh(merge(geos), BATCH_MAT); m.castShadow = m.receiveShadow = true; group.add(m);
+}
+
+// Street life for towns: lamps, power lines, picket fences, mailboxes, bins, barrels, tyres.
+const BULB = new THREE.MeshBasicMaterial({ color: 0xffd98a });
+function townDress(scene, L, r, homes) {
+  const add = (geo, col, x, y, z, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, M(col)); m.position.set(x, heightAt(x, z) + y, z); m.rotation.set(0, ry, rz); m.castShadow = true; scene.add(m); return m; };
+  // street lamps and power poles along the main road (z ≈ L.z)
+  const poles = [];
+  for (let i = -3; i <= 3; i++) {
+    const x = L.x + i * 13, zl = L.z + (i % 2 ? 6.5 : -9.5);
+    add(new THREE.CylinderGeometry(0.08, 0.12, 4.4, 8), 0x3a3f44, x, 2.2, zl); withTop(addCircle(x, zl, 0.25), heightAt(x, zl) + 4.4);
+    add(new THREE.BoxGeometry(0.08, 0.08, 1.2), 0x3a3f44, x, 4.3, zl + (i % 2 ? -0.55 : 0.55));
+    add(new THREE.BoxGeometry(0.45, 0.16, 0.6), 0x2a2e32, x, 4.22, zl + (i % 2 ? -1.05 : 1.05));
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.06, 0.46), BULB); b.position.set(x, heightAt(x, zl) + 4.12, zl + (i % 2 ? -1.05 : 1.05)); scene.add(b);
+    const px = L.x + i * 13 + 6.5, pz = L.z - 12.5;
+    add(new THREE.CylinderGeometry(0.11, 0.15, 7, 7), 0x6a5038, px, 3.5, pz); add(new THREE.BoxGeometry(1.6, 0.12, 0.12), 0x5a4430, px, 6.6, pz);
+    for (const sx of [-0.65, 0, 0.65]) add(new THREE.CylinderGeometry(0.05, 0.05, 0.14, 6), 0xd8d4c8, px + sx, 6.72, pz);
+    poles.push([px, pz]);
+  }
+  for (let i = 0; i + 1 < poles.length; i++) for (const sx of [-0.65, 0, 0.65]) {   // sagging wires
+    const [ax, az] = poles[i], [bx, bz] = poles[i + 1], ya = heightAt(ax, az) + 6.72, yb = heightAt(bx, bz) + 6.72;
+    const pts = []; for (let k = 0; k <= 8; k++) { const t = k / 8; pts.push(new THREE.Vector3(ax + (bx - ax) * t + sx, ya + (yb - ya) * t - Math.sin(t * Math.PI) * 0.7, az + (bz - az) * t)); }
+    const wire = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 8, 0.025, 3), M(0x1e2226)); scene.add(wire);
+  }
+  // in front of each house: a picket fence with a gate gap, a mailbox, a bin
+  for (const [dx, dz] of homes) {
+    const hx = L.x + dx, fz = L.z + dz + 6.6, fl = 4.6;
+    for (const side of [-1, 1]) {
+      const cx = hx + side * (1.6 + fl / 2);
+      add(new THREE.BoxGeometry(fl, 0.08, 0.06), 0xf2eee4, cx, 0.45, fz); add(new THREE.BoxGeometry(fl, 0.08, 0.06), 0xf2eee4, cx, 0.8, fz);
+      for (let k = 0; k <= 11; k++) { const p = add(new THREE.BoxGeometry(0.09, 1.0, 0.05), 0xf6f2e8, cx - fl / 2 + k * fl / 11, 0.5, fz + 0.03); if (r() < 0.08) p.rotation.z = 0.5; }
+    }
+    add(new THREE.CylinderGeometry(0.05, 0.05, 1.1, 6), 0x5a4a3a, hx + 2.1, 0.55, fz + 0.6);
+    add(new THREE.BoxGeometry(0.28, 0.3, 0.5), [0x2f5f9a, 0x9a2f2f, 0x2f6a3a][Math.floor(r() * 3)], hx + 2.1, 1.2, fz + 0.6);
+    const bin = add(new THREE.CylinderGeometry(0.32, 0.28, 0.95, 10), 0x4a5a48, hx - 3.4, 0.48, fz - 1.4); if (r() < 0.4) { bin.rotation.z = Math.PI / 2; bin.position.y = heightAt(hx - 3.4, fz - 1.4) + 0.3; }
+  }
+  // barrels and tyres around the street
+  for (let i = 0; i < 10; i++) {
+    const x = L.x + (r() - 0.5) * L.r * 1.5, z = L.z + (r() - 0.5) * 6;
+    if (r() < 0.6) { add(new THREE.CylinderGeometry(0.34, 0.34, 0.95, 12), [0x8a3a22, 0x3a5a7a, 0x6a6a3a][i % 3], x, 0.48, z); withTop(addCircle(x, z, 0.38), heightAt(x, z) + 0.95); }
+    else for (let k = 0; k < 2 + Math.floor(r() * 2); k++) add(new THREE.TorusGeometry(0.36, 0.14, 6, 12), 0x222226, x, 0.14 + k * 0.26, z, 0, Math.PI / 2).rotation.x = Math.PI / 2;
+  }
 }
 
 // A solid wall of posts around a camp, with a gap at +z for the gate (the gate itself is built by the faction).

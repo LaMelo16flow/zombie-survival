@@ -1,5 +1,6 @@
 import * as THREE from '../lib/three.module.min.js';
 import { G } from './state.js';
+import { heightAt, WATER } from './world.js';
 
 // Anime hit effects: blood/dust bursts, white impact stars, camera shake.
 const MAX = 400;
@@ -26,6 +27,29 @@ export function impact(x, y, z, color = 0xffffff, size = 0.6) {
   st.mesh.position.set(x, y, z); st.mesh.material.color.set(color); st.t = 0; st.size = size; st.mesh.visible = true;
   st.mesh.rotation.z = Math.random() * 6;
 }
+/* ---- v0.42: dust puffs, ground decals (blood, scorch), rain splashes ---- */
+const PMAX = 160, puffs = [];       // {x,y,z,vx,vy,vz,life,max,size,color}
+let puffMesh, decals = [], rings, ringPool = [];
+export function puff(x, y, z, color = 0xd9ccb0, n = 5, size = 0.35, spread = 1.2) {
+  for (let i = 0; i < n; i++) {
+    if (puffs.length >= PMAX) puffs.shift();
+    const a = Math.random() * 6.283, sp = spread * (0.4 + Math.random() * 0.8);
+    puffs.push({ x: x + Math.sin(a) * 0.2, y, z: z + Math.cos(a) * 0.2, vx: Math.sin(a) * sp, vy: 0.4 + Math.random() * 0.6, vz: Math.cos(a) * sp,
+      life: 0, max: 0.55 + Math.random() * 0.45, size: size * (0.7 + Math.random() * 0.6), color });
+  }
+}
+// a flat mark on the ground that fades away after a while
+export function decal(x, z, r = 0.9, color = 0x5e0d10, ttl = 60) {
+  let d = decals.find(o => !o.mesh.visible); if (!d) { d = decals.reduce((a, b) => (a.t > b.t ? a : b)); }
+  const y = heightAt(x, z); if (y < WATER) return;
+  d.mesh.position.set(x, y + 0.04, z); d.mesh.rotation.z = Math.random() * 6; d.mesh.material.color.set(color);
+  d.mesh.scale.set(r * (0.8 + Math.random() * 0.5), r * (0.6 + Math.random() * 0.5), 1); d.r = d.mesh.scale.x; d.t = 0; d.ttl = ttl; d.mesh.visible = true;
+}
+function splatGeo() {   // an irregular splat
+  const sh = new THREE.Shape(), N = 14;
+  for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2, r = 0.7 + Math.random() * 0.35 + (i % 4 === 0 ? 0.25 : 0); i ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(r, 0); }
+  return new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2).rotateX(Math.PI / 2);
+}
 export const shake = amt => { G.shake = Math.min(0.5, (G.shake || 0) + amt); };
 
 export const effectsSystem = {
@@ -38,7 +62,20 @@ export const effectsSystem = {
       mesh.renderOrder = 10; mesh.visible = false; G.scene.add(mesh);
       stars.push({ mesh, t: 1, max: 0.18, size: 0.6 });
     }
-    G.on('zombieKilled', zb => { burst(zb.pos.x, zb.pos.y + 1, zb.pos.z, 0x7a0f14, 14, 5, 0.14); burst(zb.pos.x, zb.pos.y + 0.2, zb.pos.z, 0xb8a888, 8, 2, 0.2); });
+    // dust puffs
+    puffMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false }), PMAX);
+    puffMesh.count = 0; puffMesh.frustumCulled = false; G.scene.add(puffMesh);
+    // ground decals
+    const sg = splatGeo();
+    for (let i = 0; i < 48; i++) { const m = new THREE.Mesh(sg, new THREE.MeshLambertMaterial({ color: 0x5e0d10, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+      m.rotation.x = -Math.PI / 2; m.rotation.order = 'XYZ'; m.visible = false; m.renderOrder = 2; G.scene.add(m); decals.push({ mesh: m, t: 0, ttl: 60, r: 1 }); }
+    // rain splashes: little rings that open on the ground around you
+    rings = new THREE.InstancedMesh(new THREE.RingGeometry(0.7, 1, 12).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xdfeaff, transparent: true, opacity: 0.45, depthWrite: false }), 90);
+    rings.count = 0; rings.frustumCulled = false; G.scene.add(rings);
+    G.on('zombieKilled', zb => { burst(zb.pos.x, zb.pos.y + 1, zb.pos.z, 0x7a0f14, 14, 5, 0.14); burst(zb.pos.x, zb.pos.y + 0.2, zb.pos.z, 0xb8a888, 8, 2, 0.2);
+      decal(zb.pos.x + (Math.random() - 0.5) * 0.6, zb.pos.z + (Math.random() - 0.5) * 0.6, 0.8 + Math.random() * 0.5); puff(zb.pos.x, zb.pos.y + 0.15, zb.pos.z, 0xc9bb9c, 6, 0.4, 1.6); });
+    G.on('explosion', e => { if (!e) return; decal(e.x, e.z, 3.2, 0x2a2420, 90); puff(e.x, (e.y ?? heightAt(e.x, e.z)) + 0.5, e.z, 0x6a6460, 16, 1.1, 4); });
+    G.fx = { puff, decal };
     G.on('npcDied', n => burst(n.pos.x, n.pos.y + 1, n.pos.z, 0x9a1018, 12, 4, 0.12));
   },
   update(dt) {
@@ -59,5 +96,27 @@ export const effectsSystem = {
       st.mesh.quaternion.copy(G.camera.quaternion);
     }
     if (G.shake) { G.shake = Math.max(0, G.shake - dt * 1.5); }
+    // puffs: drift, swell, then shrink away
+    k = 0;
+    for (let i = puffs.length - 1; i >= 0; i--) {
+      const o = puffs[i]; o.life += dt; if (o.life > o.max) { puffs.splice(i, 1); continue; }
+      const f = o.life / o.max; o.vx *= 1 - dt * 3; o.vz *= 1 - dt * 3; o.vy *= 1 - dt * 1.5;
+      o.x += o.vx * dt; o.y += o.vy * dt; o.z += o.vz * dt;
+      const sc = o.size * (0.5 + f * 1.6) * (f > 0.6 ? 1 - (f - 0.6) / 0.4 : 1);
+      m.compose(p.set(o.x, o.y, o.z), q, s.set(sc, sc * 0.8, sc)); puffMesh.setMatrixAt(k, m); puffMesh.setColorAt(k, c.set(o.color)); k++;
+    }
+    puffMesh.count = k; puffMesh.instanceMatrix.needsUpdate = true; if (puffMesh.instanceColor) puffMesh.instanceColor.needsUpdate = true;
+    // decals fade by shrinking at the end of their life
+    for (const d of decals) { if (!d.mesh.visible) continue; d.t += dt; const left = d.ttl - d.t;
+      if (left < 0) d.mesh.visible = false; else if (left < 4) d.mesh.scale.x = d.mesh.scale.y = d.r * left / 4; }
+    // rain splashes
+    const rain = (G.weather?.rain || 0) * (G.save?.world && !(G.player?.indoor) ? 1 : 0);
+    if (rain > 0.15 && G.player) { const P = G.player.pos;
+      for (let i = 0; i < Math.round(rain * 6); i++) { if (ringPool.length >= 90) ringPool.shift();
+        const a = Math.random() * 6.283, r = 1 + Math.random() * 14, x = P.x + Math.sin(a) * r, z = P.z + Math.cos(a) * r; ringPool.push({ x, y: heightAt(x, z) + 0.05, z, t: 0 }); } }
+    k = 0;
+    for (let i = ringPool.length - 1; i >= 0; i--) { const o = ringPool[i]; o.t += dt; if (o.t > 0.35) { ringPool.splice(i, 1); continue; }
+      const sc = 0.05 + o.t * 0.7; m.compose(p.set(o.x, Math.max(o.y, WATER + 0.06), o.z), q.identity(), s.set(sc, 1, sc)); rings.setMatrixAt(k++, m); }
+    rings.count = k; rings.instanceMatrix.needsUpdate = true;
   }
 };

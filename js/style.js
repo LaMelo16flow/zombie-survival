@@ -38,12 +38,12 @@ export class Outline {
       uniforms: {
         tColor: { value: this.rt.texture }, tDepth: { value: this.rt.depthTexture },
         near: { value: 0.1 }, far: { value: 600 }, px: { value: new THREE.Vector2(1 / size.x, 1 / size.y) },
-        ink: { value: new THREE.Color(0x2a2440) }, night: { value: 0 }
+        ink: { value: new THREE.Color(0x2a2440) }, night: { value: 0 }, tint: { value: new THREE.Color(1, 1, 1) }, vig: { value: 0.22 }
       },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
         uniform sampler2D tColor; uniform sampler2D tDepth; uniform float near; uniform float far;
-        uniform vec2 px; uniform vec3 ink; uniform float night; varying vec2 vUv;
+        uniform vec2 px; uniform vec3 ink; uniform float night; uniform vec3 tint; uniform float vig; varying vec2 vUv;
         float lin(vec2 uv){ float d = texture2D(tDepth, uv).x; return (near * far) / (far - d * (far - near)); }
         void main(){
           vec4 c = texture2D(tColor, vUv);
@@ -59,7 +59,9 @@ export class Outline {
           float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
           vec3 col = mix(vec3(l), c.rgb, 1.2);
           col = (col - 0.5) * 1.04 + 0.52;
+          col *= tint;                                                   // time-of-day grade: golden hours warm, nights cool
           col = mix(col, ink * (0.75 + night * 0.5), edge * 0.55);
+          vec2 vq = vUv - 0.5; col *= 1.0 - vig * pow(clamp(length(vq) * 1.45, 0.0, 1.0), 2.4);   // soft vignette
           gl_FragColor = vec4(max(col, 0.0), 1.0);
           #include <colorspace_fragment>
         }`,

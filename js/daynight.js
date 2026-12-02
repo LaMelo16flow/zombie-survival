@@ -23,7 +23,7 @@ export function clockText() {
 
 export const dayNight = {
   init() {
-    flash = new THREE.SpotLight(0xfff4d6, 0, 45, 0.5, 0.5, 1.2);
+    flash = new THREE.SpotLight(0xfff1d8, 0, 34, 0.62, 0.9, 1.6);   // wide, soft-edged beam
     G.scene.add(flash, flash.target);
   },
   update(dt) {
@@ -65,11 +65,15 @@ export const dayNight = {
       G.sky.sMat.opacity = clamp(1 - light * 3, 0, 1);
       G.sky.update(G.camera, dt);
     }
-    if (G.outline) G.outline.mat.uniforms.night.value = (1 - light) * 0.4;
+    if (G.outline) { const U = G.outline.mat.uniforms; U.night.value = (1 - light) * 0.4;
+      const gold = Math.max(dawn, dusk) * (1 - Wt.overcast), nite = 1 - light;
+      U.tint.value.setRGB(1.0 + 0.07 * gold - 0.08 * nite, 1.0 - 0.01 * gold - 0.03 * nite, 1.0 - 0.12 * gold + 0.1 * nite);
+      if (bm > 0) U.tint.value.lerp(tmp.setRGB(1.12, 0.9, 0.88), bm * 0.6);
+      U.vig.value = 0.2 + nite * 0.18 + (Wt.rain || 0) * 0.08; }
     if (G.water) { G.water.time.value += dt; G.water.light.value = light; }
     // flashlight at night
     const P = G.player;
-    flash.intensity = light < 0.35 ? (0.35 - light) * 90 : 0;
+    flash.intensity = light < 0.35 ? (0.35 - light) * 45 : 0;
     flash.position.set(P.pos.x + Math.sin(P.rot) * 0.3, P.pos.y + 1.6, P.pos.z + Math.cos(P.rot) * 0.3);
     flash.target.position.set(P.pos.x + Math.sin(P.rot) * 10, P.pos.y, P.pos.z + Math.cos(P.rot) * 10);
   }

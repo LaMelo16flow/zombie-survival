@@ -138,6 +138,8 @@ function drive(dt) {
   const h = v.g.rotation.y;
   const before = { x: v.pos.x, z: v.pos.z };
   v.pos.x += Math.sin(h) * v.speed * dt; v.pos.z += Math.cos(h) * v.speed * dt;
+  if (Math.abs(v.speed) > 7) { v.dustT = (v.dustT || 0) - dt; if (v.dustT <= 0) { v.dustT = 0.07; const back = -Math.sign(v.speed) * T.len / 2, sx = (Math.random() < 0.5 ? -1 : 1) * 0.8;
+    G.fx?.puff(v.pos.x + Math.sin(h) * back + Math.cos(h) * sx, v.pos.y + 0.2, v.pos.z + Math.cos(h) * back - Math.sin(h) * sx, 0xd9ccae, 1, 0.45 + Math.min(0.5, Math.abs(v.speed) / 40), 1.2); } }
   // deep water stops the car at the shore (shallow water only slows it)
   const nose = Math.sign(v.speed || 1) * T.len / 2;
   const hNose = heightAt(v.pos.x + Math.sin(h) * nose, v.pos.z + Math.cos(h) * nose);

@@ -1,7 +1,7 @@
 import * as THREE from '../lib/three.module.min.js';
 import { G, VERSION, newSave } from './state.js';
 import { initInput, endFrame, input, trigger } from './input.js';
-import { buildTerrain, buildForest, waterUniforms, G_grass, updateCulling } from './world.js';
+import { buildTerrain, buildForest, waterUniforms, G_grass, updateCulling, nearGrass } from './world.js';
 import { settings, initSettings, trackFrame, openGameSettings } from './settings.js';
 import { tutorialSystem } from './tutorial.js';
 import { initInstall } from './install.js';
@@ -63,7 +63,8 @@ function initRenderer() {
   scene.add(G.hemi);
   const sun = new THREE.DirectionalLight(0xfff1d6, 1.6);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.mapSize.set(('ontouchstart' in window) ? 1024 : 2048, ('ontouchstart' in window) ? 1024 : 2048);
+  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
   Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 200 });
   scene.add(sun, sun.target);
   G.sun = sun;
@@ -112,6 +113,7 @@ function loop(now) {
   if (!G.running && G.creating) { G.time += dt; G.sky.update(G.camera, dt); animatePreview(dt); }
   else if (!G.running) { G.time += dt; G.sky.update(G.camera, dt); G.water.time.value += dt; G.camera.position.set(Math.sin(G.time * 0.05) * 60, 30, Math.cos(G.time * 0.05) * 60); G.camera.lookAt(0, 8, 0); }
   updateCulling(dt, G.camera.position, G.scene.fog.far, G.drawScale || 1);
+  if (G.player) nearGrass.update(G.player.pos.x, G.player.pos.z);
   trackFrame(dt);
   cinematic.update(dt);
   if (settings.outlines) G.outline.render(G.scene, G.camera); else G.renderer.render(G.scene, G.camera);

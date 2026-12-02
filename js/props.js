@@ -52,12 +52,28 @@ export function addSmoke(x, y, z, rate = 0.5) {
   smokes.push({ x, y, z, puffs, rate });
 }
 
+/* ---------- Fire (v0.42) ----------  flickering flame tongues over a ring of stones and logs */
+const fires = [];
+const FLAME = [0xff7a1a, 0xffb02e, 0xffe27a].map(c => new THREE.MeshBasicMaterial({ color: c }));
+export function addFire(x, y, z, sc = 1, ring = true) {
+  const g = new THREE.Group(); g.position.set(x, y, z); g.scale.setScalar(sc); G.scene.add(g);
+  if (ring) { for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22, 0), new THREE.MeshToonMaterial({ color: 0x8a8580 })); st.position.set(Math.cos(a) * 0.75, 0.1, Math.sin(a) * 0.75); g.add(st); }
+    for (let i = 0; i < 3; i++) { const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 1.1, 6), new THREE.MeshToonMaterial({ color: 0x4a3020 })); lg.rotation.z = Math.PI / 2 - 0.25; lg.rotation.y = i * 2.1; lg.position.y = 0.18; g.add(lg); } }
+  if (!ring) { const hb = 0.95 / sc, b = new THREE.Mesh(new THREE.CylinderGeometry(0.42 / sc, 0.4 / sc, hb, 12), new THREE.MeshToonMaterial({ color: 0x7a3a22 })); b.position.y = -hb / 2; g.add(b);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.42 / sc, 0.03 / sc, 4, 14), new THREE.MeshToonMaterial({ color: 0x4a2a1a })); rim.rotation.x = Math.PI / 2; g.add(rim); }
+  const tongues = [];
+  for (let i = 0; i < 7; i++) { const f = new THREE.Mesh(new THREE.ConeGeometry(0.22 - (i % 3) * 0.04, 0.9, 6).translate(0, 0.45, 0), FLAME[i % 3]); const a = i / 7 * 6.283;
+    f.position.set(Math.cos(a) * 0.22 * (i % 2), 0.15, Math.sin(a) * 0.22 * (i % 2)); g.add(f); tongues.push({ f, ph: Math.random() * 6, base: 0.7 + (i % 3) * 0.25 }); }
+  fires.push({ g, tongues, x, z });
+  return g;
+}
 export const propSystem = {
   init() {
     // a flag over every faction camp, smoke from their fires, smoke from the lodge chimney
     const FLAG = { haven: 0x7fb069, wolves: 0xd1495b, order: 0xe9d8a6 };
     for (const L of LOCATIONS) {
-      if (L.faction) { addFlag(L.x + 4, L.z + 4, FLAG[L.faction], 9); addSmoke(L.x - 3, heightAt(L.x - 3, L.z + 2) + 1, L.z + 2); }
+      if (L.faction) { addFlag(L.x + 4, L.z + 4, FLAG[L.faction], 9); addSmoke(L.x - 3, heightAt(L.x - 3, L.z + 2) + 1.2, L.z + 2); addFire(L.x - 3, heightAt(L.x - 3, L.z + 2), L.z + 2); }
+      if (L.type === 'raider' || L.type === 'military') { const bx = L.x + 9, bz = L.z - 7; addFire(bx, heightAt(bx, bz) + 0.95, bz, 0.7, false); addSmoke(bx, heightAt(bx, bz) + 1.6, bz, 0.4); }
       if (L.type === 'lodge') addSmoke(L.x + 5, heightAt(L.x, L.z) + 7.5, L.z - 6, 0.7);
     }
     G.addFlag = addFlag;
@@ -69,6 +85,8 @@ export const propSystem = {
     waveFlags(t);
     for (const s of spinners) s.obj.rotation[s.axis] = s.swing ? s.base + Math.sin(t * s.speed) * s.swing : s.obj.rotation[s.axis] + s.speed * dt;
     const cam = G.camera.position;
+    for (const F of fires) { const near = Math.hypot(F.x - cam.x, F.z - cam.z) < 140; F.g.visible = near; if (!near) continue;
+      for (const T of F.tongues) { const k = T.base * (0.75 + 0.35 * Math.sin(t * 9 + T.ph) * Math.sin(t * 13.7 + T.ph * 2)); T.f.scale.set(1 - k * 0.15, k, 1 - k * 0.15); T.f.rotation.z = Math.sin(t * 5 + T.ph) * 0.18; } }
     for (const sm of smokes) {
       const near = Math.hypot(sm.x - cam.x, sm.z - cam.z) < 260;
       for (const p of sm.puffs) {

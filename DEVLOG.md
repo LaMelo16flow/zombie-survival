@@ -7,6 +7,46 @@ Every round follows the same loop: **playtest → pick the biggest problems → 
 
 ---
 
+## v0.42 — World & graphics: nature, light, towns, effects
+
+**Why:** third of the four areas Melo picked. He chose all four world parts: trees, grass & nature; lighting & sky; buildings & towns; effects. He also said fighting is boring and asked for combos and fight variants, which is v0.43.
+
+**Changes**
+- **Trees, grass & nature**
+  - **Dense grass around you:** a patch of grass tufts that follows the player in 6 m cells. Each cell is worked out once and cached. The patch fades out at its edge in the shader, so there is no hard border, and there are bare patches between clumps.
+  - **Grass tufts:** four tapered blades each, dark at the root and bright at the tip, swaying in the wind.
+  - **Trees:** round trees are built from soft, lumpy, sculpted blobs instead of faceted balls. Pines have ragged, drooping tiers. All trees are shaded darker and cooler underneath, and trunks have a flared root and branches.
+  - **Rocks and bushes:** rocks are lumpy with moss on top; bushes use the same soft shapes as the trees.
+  - **Ground:** finer colour variation with sun-dried patches and worn soil.
+- **Lighting & sky**
+  - **Colour grade by time of day:** warm at dawn and dusk, cool blue at night, red-tinted on blood-moon nights. A soft vignette deepens at night and in rain.
+  - **Shadows:** sharper on desktop (2048 shadow map), with less shadow acne.
+  - **Flashlight:** a wider, soft-edged beam instead of a harsh yellow oval.
+- **Buildings & towns**
+  - **Every building:** windows with frames, glass with a glint and sills; some boarded up, some with shutters. Also door frames, a step, corner trims and a base plinth.
+  - **Roofs:** homes get pitched roofs with gable ends, an overhang, a ridge, vents and usually a chimney. Big buildings get flat roofs with a parapet, AC units and vents.
+  - **Wrecked cars:** real car shapes with a hood, trunk, glass cabin and pillars, wheels with hubcaps, bumpers, head- and tail-lights and rust patches. Sometimes they have a flat tyre or a door hanging open.
+  - **Pine Hollow streets:** street lamps, power poles with sagging wires, white picket fences with a gate gap in front of each house, mailboxes, bins (some knocked over), barrels and stacks of tyres.
+- **Effects**
+  - **Dust puffs:** when landing (bigger after a hard landing), sprinting, dodge-rolling, and from car wheels at speed.
+  - **Ground marks:** blood pools stay where zombies die and fade after a minute; explosions leave scorch marks and a cloud of smoke.
+  - **Fire:** campfires with a stone ring, logs and flickering flames at faction camps and survivor camps, and burning barrels at raider and military bases.
+  - **Rain:** little splash rings open on the ground around you.
+
+**Performance**
+- Forest scenes are now about 600,000 triangles including the shadow pass, up from 360,000.
+- Tree crowns were simplified after the first version measured 740,000.
+- Phones get lighter trees and a smaller grass patch (about 2,500 tufts instead of 8,500). The grass is one draw call and casts no shadows.
+
+**Bug found while building**
+- The new grass system tried to update on the title screen before the player existed (console error every frame). It now waits for the player.
+
+**Tested** (headless Chrome): before/after shots of a meadow, forest, town, sunset and night; the campfire at Riverside Haven; dust, blood pools and rain splashes; the v0.39 gameplay scene. No console errors.
+
+**Next — v0.43: combos and fight variants.** Melo: "the fight is boring."
+
+---
+
 ## Dev log video — the story on v0.41 (Dec 1)
 
 Melo asked for a video of the dev log, play-testing through the story. It's an 8-minute playthrough of all four chapters on v0.41. The game's narrator voice (ElevenLabs, about 4,600 characters) explains what each version added, and on-screen notes name the version behind each feature.

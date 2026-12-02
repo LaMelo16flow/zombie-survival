@@ -24,7 +24,7 @@ export function roll() {
   if (Math.hypot(vx, vz) < 0.2) { vx = -Math.sin(P.rot); vz = -Math.cos(P.rot); }
   const l = Math.hypot(vx, vz); P.rollDir = { x: vx / l, z: vz / l };
   P.rot = Math.atan2(vx, vz);
-  sfx.swing(); burst(P.pos.x, P.pos.y + 0.2, P.pos.z, 0xb9a07a, 6, 2, 0.12);
+  sfx.swing(); burst(P.pos.x, P.pos.y + 0.2, P.pos.z, 0xb9a07a, 6, 2, 0.12); G.fx?.puff(P.pos.x, P.pos.y + 0.1, P.pos.z, 0xd6c8a8, 7, 0.4, 1.8);
 }
 
 // Called by survival.damage before a hit lands. Returns the damage that gets through.

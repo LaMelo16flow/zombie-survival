@@ -21,7 +21,7 @@ import { spawnNPC, removeNPC, npcs } from './npc.js';
 import { heightAt, addCircle, addOBox, WATER, blockedAt, withTop } from './world.js';
 import { toast, showChoice, showHub, closeModal, esc } from './ui.js';
 import { toon } from './style.js';
-import { addFlag, addSmoke } from './props.js';
+import { addFlag, addSmoke, addFire } from './props.js';
 import { zombies } from './zombies.js';
 import { LINES } from './lines.js';
 import { karma, changeRep, members, maxMembers, recruitPerson, dismissMember, setMemberMode } from './factions.js';
@@ -441,7 +441,7 @@ function drawCamp(p) {
     if (s === 1) {   // fire ring, crates, smoke
       for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28; put(new THREE.DodecahedronGeometry(0.22, 0), 0x77736a, X - 1.5 + Math.sin(a) * 0.6, Z + 1.5 + Math.cos(a) * 0.6, 0.12); }
       const f = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.9, 6), new THREE.MeshBasicMaterial({ color: 0xff9a3a })); f.position.set(X - 1.5, y(X - 1.5, Z + 1.5) + 0.45, Z + 1.5); g.add(f); flames.push(f);
-      addSmoke(X - 1.5, y(X - 1.5, Z + 1.5) + 1, Z + 1.5, 0.3);
+      addSmoke(X - 1.5, y(X - 1.5, Z + 1.5) + 1.2, Z + 1.5, 0.3); addFire(X - 1.5, y(X - 1.5, Z + 1.5), Z + 1.5, 0.8);
       put(new THREE.BoxGeometry(0.9, 0.7, 0.9), 0x8a6342, X - 2.6, Z - 1.8, 0.35, 0.3); put(new THREE.BoxGeometry(0.7, 0.55, 0.7), 0x7a5332, X - 1.6, Z - 2.4, 0.28, 0.8);
       withTop(addCircle(X - 2.2, Z - 2, 0.9), y(X - 2.2, Z - 2) + 0.7);
     }
