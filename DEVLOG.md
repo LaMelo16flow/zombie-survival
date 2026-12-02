@@ -7,6 +7,58 @@ Every round follows the same loop: **playtest → pick the biggest problems → 
 
 ---
 
+## v0.43 — Combat: combos, weapon move sets, special moves, smarter zombies
+
+**Why:** Melo said "the fight is boring." He chose all four fixes: combo chains, weapon move sets, special moves, smarter zombie fights. On phones he chose a separate heavy button.
+
+**Changes**
+- **New melee system** (js/melee.js replaces the old one-button swing)
+  - **Light attacks** (HIT / F / left click) chain into combos of up to 4–5 moves; the last one is a finisher. Pressing during the second half of a move queues the next one, so combos flow without perfect timing.
+  - **Heavy attacks** (new HEAVY button on phones; H or middle click on PC) are slower, hit much harder and break shields.
+  - **Light, light, heavy = the weapon's special move.**
+  - Attacks step or lunge you toward the target. A soft lock-on turns you to the nearest enemy, and you are committed to a swing (only slight steering).
+- **Weapon move sets**
+
+  | Weapon | Combo | Heavy | Special |
+  |---|---|---|---|
+  | Fists | jab, cross, hook, uppercut | kick | spin kick |
+  | Bat | slash, backhand, slash, "Home run" overhead | Smash | Whirlwind spin |
+  | Machete | slash, backhand, thrust, Whirlwind | Cleave | Dash slash (lunges about 3 m) |
+  | Axe | 2 big swings, "Splitter" | Ground slam (area hit) | Whirlwind |
+  | Katana | 5-hit chain ending in a Crescent spin | Cleave | Iaijutsu dash slash (about 4 m) |
+  | Spear | thrust, thrust, sweep, "Impale" lunge | 360° Sweep | Charge |
+
+  Faster weapons swing faster. Moves cost a little stamina, heavies more.
+- **Special moves**
+  - **Shove:** attack while blocking; pushes enemies back and wears down shields.
+  - **Plunge:** attack in the air to dive into a ground slam.
+  - **Counter:** attack right after a dodge roll for a critical stab.
+  - **Slow-motion finisher:** a finisher, heavy, special or counter that kills a staggered enemy, or the last one near you, plays in slow motion with a zoom-in and the move's name on screen.
+- **Smarter zombies**
+  - **Telegraphed attacks:** zombies raise their arms first (about 0.3 s for runners, 0.45 s for walkers, 0.6 s for brutes). The hit only lands if you are still in reach, so you can read, dodge and punish.
+  - **Grabs:** walkers, frozen and drowned zombies can grab you (15% of hits, at most once every 7 s). Mash HIT to break free and throw them back. Fail, and you get bitten (18 damage) while the others hit 30% harder.
+  - **Runners** sometimes hop sideways out of a heavy or spin attack they see coming.
+  - **Brutes** roar, then charge in a straight line from 6–15 m. It hits hard, knocks you back and leaves a dust trail.
+  - **Armoured zombies** carry a riot shield. Light hits from the front bounce off with sparks and you recoil. Heavy hits and shoves wear the guard down until "GUARD BREAK" leaves them staggered, or you can hit them from the side or behind.
+- **Feel:** swing trails (gold for heavies and finishers), a hit counter from 3 hits up, move names on screen, a grab struggle bar, a bit of hit-stop and shake on big hits.
+- **Tutorial:** a new step explaining combos, heavy and specials.
+
+**Bugs found while building**
+- A variable named `move` was declared twice in the animator, so the whole game failed to load. Caught by the first test run.
+- After a spin attack the body would unwind backwards as the pose blended back. Turning now takes the short way round.
+
+**Tested** (headless Chrome, scripted fights)
+- Bat combo against 4 walkers (trails, counter, finisher pose).
+- Light, light, heavy into a Whirlwind.
+- Armoured zombie: a light hit was blocked (guard 70 → 59); a heavy broke the guard and staggered it for 1.4 s.
+- Grab: broken free with 6 presses.
+- A brute charge across 11 m.
+- The phone layout with the HEAVY button, and the v0.39 regression scene. No console errors.
+
+**Next:** Melo's call. The four areas he picked (characters, animation, world, combat) are all done.
+
+---
+
 ## v0.42 — World & graphics: nature, light, towns, effects
 
 **Why:** third of the four areas Melo picked. He chose all four world parts: trees, grass & nature; lighting & sky; buildings & towns; effects. He also said fighting is boring and asked for combos and fight variants, which is v0.43.

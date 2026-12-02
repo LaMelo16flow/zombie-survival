@@ -369,6 +369,46 @@ export function giveWeapon(h, kind) {
   • Zombies: an uneven shamble — one stiff dragging leg, lolling head, arms reaching, lurching torso.
 */
 const lerp = (a, b, t) => a + (b - a) * t;
+/* ---------- Melee move poses (v0.43) ----------
+  Each move runs wind-up → strike (at m.hit) → recover. w = wind-up amount, s = strike, r = how much of the
+  pose is still held while recovering. Right arm holds the weapon; two-handed moves bring the left hand on. */
+function movePose(p, M, wpn) {
+  const t = M.t, h = M.hit ?? 0.45;
+  const w = t < h ? ease(t / h) * (t < h * 0.75 ? 1 : 1 - (t - h * 0.75) / (h * 0.25)) : 0;
+  const s = t < h * 0.75 ? 0 : ease(Math.min(1, (t - h * 0.75) / (h * 0.25 + 0.12)));
+  const r = t < h + 0.15 ? 1 : Math.max(0, 1 - (t - h - 0.15) / (1 - h - 0.15));
+  const two = M.two, R = p.armR, FR = p.foreR, L = p.armL, FL = p.foreL, T = p.torso;
+  const lead = k => { if (two) { L.rotation.x = R.rotation.x * 0.92; L.rotation.z = 0.5 * k; FL.rotation.x = -1.1; } };
+  switch (M.pose) {
+    case 'jab': R.rotation.x = (-0.6 - 0.95 * s) * r - 0.25 * w; FR.rotation.x = -1.6 + 1.55 * s * r; T.rotation.y += (0.2 * w - 0.4 * s) * r; L.rotation.x = -1.1; FL.rotation.x = -1.5; break;
+    case 'cross': L.rotation.x = (-0.6 - 0.95 * s) * r - 0.25 * w; FL.rotation.x = -1.6 + 1.55 * s * r; T.rotation.y += (-0.25 * w + 0.5 * s) * r; R.rotation.x = -1.1; FR.rotation.x = -1.5; p.legR.rotation.x -= 0.2 * s * r; break;
+    case 'hook': R.rotation.x = -1.35 * r; R.rotation.z = (0.9 * w - 0.6 * s) * r; FR.rotation.x = -1.3; FR.rotation.y = -0.6 * s * r; T.rotation.y += (0.6 * w - 0.75 * s) * r; L.rotation.x = -1.1; FL.rotation.x = -1.5; break;
+    case 'uppercut': R.rotation.x = (-0.1 * w - 2.5 * s) * r; FR.rotation.x = -1.7 + 0.3 * s; T.rotation.x += (0.3 * w - 0.35 * s) * r; T.rotation.y += -0.3 * s * r; p.body.position.y -= (0.12 * w - 0.06 * s) * r;
+      p.shinL.rotation.x += 0.5 * w; p.shinR.rotation.x += 0.5 * w; p.legL.rotation.x -= 0.3 * w; L.rotation.x = -1.1; FL.rotation.x = -1.5; break;
+    case 'kick': p.legR.rotation.x = (-0.5 * w - 1.45 * s) * r; p.shinR.rotation.x = (1.6 * w + 0.1 * s) * r; T.rotation.x -= 0.3 * s * r; p.body.position.z = -0.1 * s * r;
+      R.rotation.x = 0.5 * s * r; R.rotation.z = 0.6 * s * r; L.rotation.x = -0.9 * r; L.rotation.z = -0.5 * r; p.legL.rotation.x += 0.15 * s * r; p.shinL.rotation.x += 0.25 * r; break;
+    case 'slashR': T.rotation.y += (0.95 * w - 1.0 * s) * r; R.rotation.x = -1.45 * Math.max(w, s * r) - 0.4; R.rotation.z = (0.8 * w - 0.25 * s) * r; FR.rotation.x = -0.6 * w - 0.15;
+      p.legL.rotation.x += 0.25 * s * r; p.legR.rotation.x -= 0.15 * s * r; lead(-0.4 + 0.8 * s); break;
+    case 'slashL': T.rotation.y += (-0.85 * w + 0.95 * s) * r; R.rotation.x = -1.4 * Math.max(w, s * r) - 0.35; R.rotation.z = (-0.7 * w + 0.75 * s) * r; FR.rotation.x = -1.3 * w - 0.2;
+      p.legR.rotation.x += 0.2 * s * r; lead(0.6 - 0.9 * s); break;
+    case 'overhead': R.rotation.x = (-2.9 * w + (-2.9 + 2.2 * s) * (1 - w)) * r; FR.rotation.x = -0.7 * w - 0.1; R.rotation.z = -0.15 * r; T.rotation.x += (-0.25 * w + 0.4 * s) * r;
+      p.body.position.y -= 0.1 * s * r; p.legL.rotation.x -= 0.45 * s * r; p.shinL.rotation.x += 0.4 * s * r; p.legR.rotation.x += 0.3 * s * r; lead(0.35); if (!two) { L.rotation.x = -0.5 * r; L.rotation.z = -0.4 * r; } break;
+    case 'thrust': R.rotation.x = (-0.8 * w - 1.5 * s) * r - 0.2; FR.rotation.x = (-1.7 * w - 0.05) * (1 - s) - 0.05 * s; T.rotation.y += (0.35 * w - 0.4 * s) * r; T.rotation.x += 0.15 * s * r;
+      p.body.position.z = 0.22 * s * r; p.legL.rotation.x -= 0.4 * s * r; p.shinL.rotation.x += 0.3 * s * r; p.legR.rotation.x += 0.35 * s * r; if (two) { L.rotation.x = R.rotation.x * 0.9; L.rotation.z = 0.35; FL.rotation.x = -0.6; } else { L.rotation.x = 0.3 * s * r; } break;
+    case 'spin': { const sp = t < h * 0.6 ? -0.4 * ease(t / (h * 0.6)) : -0.4 + (Math.PI * 2 + 0.4) * ease(Math.min(1, (t - h * 0.6) / (1 - h * 0.6) * 1.15));
+      p.body.rotation.y += sp; R.rotation.x = -1.5 * Math.min(1, t * 4) * r; R.rotation.z = 0.35 * r; FR.rotation.x = -0.15;
+      if (two) { L.rotation.x = -1.4 * r; L.rotation.z = 0.7 * r; FL.rotation.x = -1.0; } else { L.rotation.x = -1.3 * r; L.rotation.z = -0.6 * r; }
+      p.body.position.y -= 0.08 * r; p.shinL.rotation.x += 0.3 * r; p.shinR.rotation.x += 0.3 * r; break; }
+    case 'slam': R.rotation.x = (-3.0 * w + (-3.0 + 2.6 * s) * (1 - w)) * r; FR.rotation.x = -0.4; L.rotation.x = R.rotation.x; L.rotation.z = 0.4; FL.rotation.x = -0.6;
+      T.rotation.x += (-0.3 * w + 0.6 * s) * r; p.body.position.y -= (0.05 * w + 0.3 * s) * r; p.shinL.rotation.x += 0.9 * s * r; p.shinR.rotation.x += 0.9 * s * r; p.legL.rotation.x -= 0.6 * s * r; p.legR.rotation.x -= 0.4 * s * r; break;
+    case 'shove': R.rotation.x = (-0.7 * w - 1.45 * s) * r; L.rotation.x = R.rotation.x; FR.rotation.x = FL.rotation.x = -1.6 * (1 - s) - 0.1; R.rotation.z = -0.25; L.rotation.z = 0.25;
+      T.rotation.x += 0.2 * s * r; p.body.position.z = 0.2 * s * r; p.legL.rotation.x -= 0.5 * s * r; p.legR.rotation.x += 0.35 * s * r; break;
+    case 'iai': T.rotation.y += (-0.9 * w + 1.15 * s) * r; R.rotation.x = -1.2 * Math.max(w, s * r); R.rotation.z = (-0.9 * w + 1.3 * s) * r; FR.rotation.x = -0.9 * w;
+      T.rotation.x += 0.35 * Math.max(w, s) * r; p.body.position.y -= 0.18 * Math.max(w, s) * r; p.legL.rotation.x -= 0.8 * s * r; p.shinL.rotation.x += 0.6 * s * r; p.legR.rotation.x += 0.7 * s * r; L.rotation.x = 0.4 * s * r; L.rotation.z = -0.4 * r; break;
+    case 'grabbed': { const j = Math.sin(t * Math.PI * 2); T.rotation.x -= 0.2; T.rotation.y += j * 0.25; R.rotation.x = -1.2 + j * 0.3; L.rotation.x = -1.2 - j * 0.3; FR.rotation.x = FL.rotation.x = -1.2; p.head.rotation.x = 0.2; break; }
+  }
+}
+
 /* ---------- Faces ----------
   Blinks every few seconds; mouth flaps while talking (A.talk > 0 or a cinematic line);
   brows: angry when attacking or hostile, worried when hurt / scared, raised when surprised. */
@@ -413,7 +453,7 @@ export function animateHuman(h, dt, speed, o = {}) {
   if (!A.pose || A.pose.length !== n || A.snap) { A.pose = new Float32Array(n); A.snap = false; let i = 0;
     for (const k of BLEND_PARTS) { const r = p[k].rotation; A.pose[i++] = r.x; A.pose[i++] = r.y; A.pose[i++] = r.z; }
     A.pose[i++] = p.body.position.x; A.pose[i++] = p.body.position.y; A.pose[i++] = p.body.position.z; return; }
-  const fast = (o.attack > 0 || o.stagger > 0 || (o.hurt || 0) > 0.05) ? 26 : o.zombie ? 12 : 15;
+  const fast = (o.attack > 0 || o.move || o.stagger > 0 || (o.hurt || 0) > 0.05) ? 26 : o.zombie ? 12 : 15;
   const k = 1 - Math.exp(-dt * fast);
   const rolling = (o.roll || 0) > 0;
   let i = 0;
@@ -422,7 +462,7 @@ export function animateHuman(h, dt, speed, o = {}) {
     for (const ax of ['x', 'y', 'z']) {
       const prev = A.pose[i];
       let v = r[ax];
-      if (!(rolling && name === 'body' && ax === 'x')) v = prev + (v - prev) * k;
+      if (!(rolling && name === 'body' && ax === 'x')) { let dv = v - prev; if (ax === 'y') dv = Math.atan2(Math.sin(dv), Math.cos(dv)); v = prev + dv * k; }   // y wraps: no unwinding after a spin
       r[ax] = v; A.pose[i++] = v;
     }
   }
@@ -433,7 +473,7 @@ export function animateHuman(h, dt, speed, o = {}) {
   if (rolling) A.pose[BLEND_PARTS.indexOf('body') * 3] = 0;   // after a roll, blend back from upright
 }
 function poseHuman(h, dt, speed, o = {}) {
-  const { zombie = false, attack = 0, aim = false, roll = 0, block = false, stagger = 0, swim = false, sprint = false, hurt = 0, combo = 0 } = o;
+  const { zombie = false, attack = 0, aim = false, roll = 0, block = false, stagger = 0, swim = false, sprint = false, hurt = 0, combo = 0, move: mv = null } = o;
   const p = h.userData.parts, A = h.userData.anim || (h.userData.anim = { turn: 0, lastRot: null, hurt: 0, breath: 0, look: 0, lookT: 0 });
   const wpn = o.weapon ?? A.wpn;
   // turning rate (for leaning into turns)
@@ -568,8 +608,9 @@ function poseHuman(h, dt, speed, o = {}) {
     }
     if (combo === 0 && attack > 1) p.body.position.y -= 0.05;            // finisher: a deeper step-in
   }
+  if (mv) movePose(p, mv, wpn);
   // ---------- guard
-  if (block) {
+  if (block && !mv) {
     p.armL.rotation.x = -1.35; p.armR.rotation.x = -1.35; p.armL.rotation.z = -(-0.35); p.armR.rotation.z = -(0.35);
     p.foreL.rotation.x = -1.4; p.foreR.rotation.x = -1.4; p.torso.rotation.x = 0.18; p.head.rotation.x = 0.15;
     p.shinL.rotation.x += 0.35; p.shinR.rotation.x += 0.35; p.legL.rotation.x -= 0.2; p.legR.rotation.x -= 0.15; p.body.position.y -= 0.06;

@@ -38,6 +38,7 @@ import { registerFlats, buildLocations, locationSystem, nearLocation } from './l
 import { dayNight } from './daynight.js';
 import { survival } from './survival.js';
 import { zombieSystem } from './zombies.js';
+import { meleeSystem } from './melee.js';
 
 const canvas = document.getElementById('game');
 document.getElementById('ver').textContent = 'v' + VERSION;
@@ -88,7 +89,7 @@ function startGame(save) {
   document.getElementById('title').classList.add('hidden');
   document.getElementById('hud').classList.remove('hidden');
   createPlayer();
-  G.systems = [combatSystem, weatherSystem, dayNight, survival, zombieSystem, interactSystem, locationSystem, npcSystem, factionSystem, storySystem, storageSystem, effectsSystem, buildingSystem, vehicleSystem, craftingSystem, gatherSystem, animalSystem, bossSystem, characterSystem, missionSystem, regionSystem, defenseSystem, propSystem, survivorSystem, storiesSystem, hordeSystem, tutorialSystem, uiSystem];
+  G.systems = [combatSystem, weatherSystem, dayNight, survival, zombieSystem, meleeSystem, interactSystem, locationSystem, npcSystem, factionSystem, storySystem, storageSystem, effectsSystem, buildingSystem, vehicleSystem, craftingSystem, gatherSystem, animalSystem, bossSystem, characterSystem, missionSystem, regionSystem, defenseSystem, propSystem, survivorSystem, storiesSystem, hordeSystem, tutorialSystem, uiSystem];
   for (const s of G.systems) s.init?.();
   initHUD();
   input.enabled = true;
@@ -100,6 +101,8 @@ function loop(now) {
   requestAnimationFrame(loop);
   let dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (G.hitstop > 0) { G.hitstop -= dt; dt *= 0.06; }   // a split-second freeze on heavy hits
+  if (G.slowmo > 0) { G.slowmo -= dt; dt *= 0.3; }       // finisher slow motion (counted in real time)
+  if (G.camera && G.view && (G.fovPunch > 0 || G._fovP)) { const fp = G.fovPunch || 0; G.camera.fov = G.view.fov - fp * 9; G.camera.updateProjectionMatrix(); G._fovP = fp > 0; G.fovPunch = Math.max(0, fp - dt * 3); }   // finisher zoom-in
   if (G.running && !G.paused && !G.dead) {
     G.time += dt;
     updatePlayer(dt);

@@ -80,18 +80,20 @@ export function updatePlayer(dt) {
   const fx = -Math.sin(P.camYaw), fz = -Math.cos(P.camYaw);
   const rx = -fz, rz = fx;
   let vx = (fx * -input.mz + rx * input.mx), vz = (fz * -input.mz + rz * input.mx);
-  const mag = Math.min(1, Math.hypot(input.mx, input.mz));
+  const locked = P.grabbed || (P.attackT > 0.15 && G.meleeState?.());      // held by a zombie, or committed to a swing
+  const mag = P.grabbed ? 0 : Math.min(1, Math.hypot(input.mx, input.mz)) * (locked ? 0.25 : 1);
   let tvx = 0, tvz = 0;
   if (mag > 0.05) {
     const l = Math.hypot(vx, vz); vx /= l; vz /= l; tvx = vx * maxSpeed * mag; tvz = vz * maxSpeed * mag;
     const target = Math.atan2(vx, vz);
     let d = target - P.rot; d = Math.atan2(Math.sin(d), Math.cos(d));
-    P.rot += d * Math.min(1, dt * (P.air ? 5 : 12));
+    if (!locked) P.rot += d * Math.min(1, dt * (P.air ? 5 : 12));
   }
   const acc = P.air ? 4 : mag > 0.05 ? 14 : 18;
   P.vx = (P.vx || 0) + (tvx - (P.vx || 0)) * Math.min(1, acc * dt);
   P.vz = (P.vz || 0) + (tvz - (P.vz || 0)) * Math.min(1, acc * dt);
   if (!P.mantle) { P.pos.x += P.vx * dt; P.pos.z += P.vz * dt; }
+  if (P.knock?.t > 0) { P.knock.t -= dt; P.pos.x += P.knock.x * dt; P.pos.z += P.knock.z * dt; }   // shoves, shield bounces, brute charges
   P.moving = mag > 0.05 && !P.air;
   if (P.rollT > 0) P.moving = false;
   if (P.moving) { P.stepT = (P.stepT || 0) - dt * (sprint ? 1.7 : 1) * mag; if (P.stepT <= 0) { P.stepT = 0.42; sfx.step(inWater(P.pos.x, P.pos.z)); } }
@@ -133,7 +135,8 @@ export function updatePlayer(dt) {
 
   if (P.attackT > 0) P.attackT = Math.max(0, P.attackT - dt * 3);
   P.hurtT = Math.max(0, (P.hurtT || 0) - dt);
-  animateHuman(P.mesh, dt, P.speed, { attack: P.attackT, aim: P.aiming, roll: P.rollT > 0 ? 1 - P.rollT / 0.42 : 0, block: P.blocking,
+  const MS = G.meleeState?.();
+  animateHuman(P.mesh, dt, P.speed, { move: MS ? { pose: MS.m.pose, t: Math.min(1, MS.t / MS.dur), hit: MS.m.hit, two: MS.m.two } : P.grabbed ? { pose: 'grabbed', t: (G.time * 3) % 1 } : null, attack: MS ? 0 : P.attackT, aim: P.aiming, roll: P.rollT > 0 ? 1 - P.rollT / 0.42 : 0, block: P.blocking,
     swim: swimming, hurt: P.hurtT, combo: P.combo ? P.combo.n : 1,
     air: P.air ? Math.max(-1.5, Math.min(1, P.vy / 7)) || 0.01 : 0, climb: P.mantle ? Math.min(1, P.mantle.t) : 0, land: P.landT });
 

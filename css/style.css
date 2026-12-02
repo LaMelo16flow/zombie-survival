@@ -253,6 +253,21 @@ input[type=range] { padding: 0; accent-color: var(--flare); border: 0; backgroun
 #buttons .tb[data-a=dodge] { right: 100px; bottom: 96px; width: 58px; height: 58px; }
 #buttons .tb[data-a=block] { right: 180px; bottom: 12px; width: 58px; height: 58px; }
 #buttons .tb[data-a=jump] { right: 176px; bottom: 96px; width: 62px; height: 62px; }
+#buttons .tb[data-a=heavy] { right: 96px; bottom: 166px; width: 66px; height: 66px; background: rgba(255, 138, 61, .3); border-color: rgba(255, 170, 110, .7); }
+/* v0.43 combat UI: combo counter, move names, grab struggle bar */
+#combo { position: fixed; right: 4%; top: 38%; text-align: right; opacity: 0; transform: scale(.8); transition: opacity .2s, transform .2s; pointer-events: none; z-index: 30; color: #fff; text-shadow: 0 2px 0 #1a1420, 0 0 14px rgba(255, 140, 60, .7); }
+#combo.on { opacity: 1; transform: scale(1); }
+#combo b { display: block; font: 900 46px/1 Inter, system-ui, sans-serif; color: #ffd27a; }
+#combo span { font: 800 13px/1 Inter, system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; }
+.cmb-pop { position: fixed; left: 50%; top: 30%; transform: translateX(-50%); font: 900 24px/1 Inter, system-ui, sans-serif; color: #fff; text-shadow: 0 2px 0 #1a1420, 0 0 12px rgba(255, 190, 90, .8); pointer-events: none; z-index: 31; animation: cmbpop .9s ease-out forwards; white-space: nowrap; }
+.cmb-pop.big { font-size: 40px; color: #ffd27a; animation-duration: 1.3s; }
+@keyframes cmbpop { 0% { opacity: 0; transform: translate(-50%, 10px) scale(.7); } 15% { opacity: 1; transform: translate(-50%, 0) scale(1.08); } 70% { opacity: 1; transform: translate(-50%, -6px) scale(1); } 100% { opacity: 0; transform: translate(-50%, -18px) scale(.98); } }
+#grab { position: fixed; left: 50%; top: 58%; transform: translateX(-50%); text-align: center; color: #fff; font: 900 26px/1.1 Inter, system-ui, sans-serif; text-shadow: 0 2px 0 #300; display: none; z-index: 32; pointer-events: none; }
+#grab.on { display: block; animation: grabshake .25s infinite; }
+#grab small { display: block; font: 700 14px/1.4 Inter, system-ui, sans-serif; opacity: .9; }
+#grab i { display: block; width: 200px; height: 10px; margin: 8px auto 0; background: rgba(0,0,0,.5); border-radius: 6px; overflow: hidden; }
+#grab em { display: block; height: 100%; width: 0; background: #ffd27a; transition: width .08s; }
+@keyframes grabshake { 0%,100% { transform: translateX(-50%); } 50% { transform: translateX(calc(-50% + 3px)); } }
 #crosshair.on { background: var(--hp); box-shadow: 0 0 0 3px rgba(255,90,100,.35); }
 [data-device=phone] #tip, [data-device=tablet] #tip { bottom: auto; top: calc(max(10px, env(safe-area-inset-top)) + 52px); max-width: 52vw; font-size: 13px; }
 #clock .t { white-space: nowrap; }

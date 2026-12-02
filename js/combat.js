@@ -58,7 +58,7 @@ export const combatSystem = {
     rollCd -= dt; P.iframes = Math.max(0, (P.iframes || 0) - dt);
     if (pressed('dodge')) roll();
     if (P.rollT > 0) {
-      P.rollT -= dt;
+      P.rollT -= dt; if (P.rollT <= 0) P.rollEnd = G.time;
       const sp = 9.5 * Math.min(1, P.rollT / ROLL_T + 0.35);
       P.pos.x += P.rollDir.x * sp * dt; P.pos.z += P.rollDir.z * sp * dt;
     }

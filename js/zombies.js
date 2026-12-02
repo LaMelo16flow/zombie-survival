@@ -27,6 +27,7 @@ export { KINDS };
 
 export const zombies = [];
 const tmpV = new THREE.Vector3();
+const SHIELD_MAT = new THREE.MeshToonMaterial({ color: 0x3a4250 }), SHIELD_WIN = new THREE.MeshToonMaterial({ color: 0x9fc4dc });
 let flashLight;
 
 export function nearbyZombies(x, z, r) { return zombies.filter(zb => zb.alive && Math.hypot(zb.pos.x - x, zb.pos.z - z) < r); }
@@ -36,6 +37,10 @@ export function spawnZombie(x, z, kind, extra = {}) {
   const v = Math.floor(Math.random() * 4);   // 4 looks per kind, geometry shared between same looks
   const mesh = makeHuman({ zombie: true, skin: k.skin, shirt: k.shirts[v], pants: [0x3a3530, 0x2f3a4a, 0x4a4035, 0x302a35][v],
     hair: [0x2a2622, 0x5a4a3a, 0x8a8a7a, 0x3a2a20][v], hairStyle: ['short', 'long', 'buzz', 'spiky'][v], outfit: ['tee', 'jacket', 'hoodie', 'coat'][v], build: v === 1 ? 'f' : 'm', ...(k.look || {}), cacheKey: extra.k ? null : kind + v });
+  if (k.armored) {   // riot shield on the left arm: blocks light hits from the front
+    const sh = new THREE.Group(), body = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.95, 0.06), SHIELD_MAT), win = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.16, 0.07), SHIELD_WIN);
+    win.position.y = 0.26; sh.add(body, win); sh.position.set(0.02, -0.2, 0.12); sh.rotation.x = -Math.PI / 2 + 0.25; mesh.userData.parts.foreL.add(sh); mesh.userData.shield = sh;
+  }
   if (k.scale) mesh.scale.setScalar(k.scale);
   if (k.thin) mesh.scale.set(0.88, 1.02, 0.88);
   if (k.fat) mesh.scale.set(1.45, 1.05, 1.45);
@@ -43,7 +48,7 @@ export function spawnZombie(x, z, kind, extra = {}) {
   G.scene.add(mesh);
   const mods = G.save.world.mods;
   const zb = { mesh, pos: mesh.position, kind, k, hp: k.hp * (mods.zHp || 1), maxHp: k.hp, alive: true, state: 'wander',
-    rot: Math.random() * 6.28, wanderT: 0, atkCd: 0, atkAnim: 0, hitFlash: 0, deadT: 0, kx: 0, kz: 0 };
+    rot: Math.random() * 6.28, wanderT: 0, atkCd: 0, atkAnim: 0, hitFlash: 0, deadT: 0, kx: 0, kz: 0, guard: k.armored ? 70 : 0 };
   Object.assign(zb, extra);
   zombies.push(zb);
   return zb;
@@ -89,8 +94,20 @@ function setFlash(zb, on) {
 }
 const hitMat = new THREE.MeshBasicMaterial({ color: 0xff3020 });
 
-export function hitZombie(zb, dmg, fromX, fromZ, knock = 4) {
+export function hitZombie(zb, dmg, fromX, fromZ, knock = 4, o = {}) {
   if (!zb.alive) return;
+  // shield: light hits from the front bounce off (sparks, you recoil); heavy hits and shoves wear the guard down
+  if (zb.guard > 0 && !(zb.stagger > 0) && o.from !== undefined) {
+    let a = Math.atan2(fromX - zb.pos.x, fromZ - zb.pos.z) - zb.rot; a = Math.atan2(Math.sin(a), Math.cos(a));
+    if (Math.abs(a) < 1.2) {
+      zb.guard -= o.guardBreak ? dmg * 1.6 : dmg * 0.35;
+      const hy = zb.pos.y + 1.2; impact(zb.pos.x, hy, zb.pos.z, 0xffe680, 0.9); burst(zb.pos.x, hy, zb.pos.z, 0xffd060, 8, 5, 0.06); sfx.hit();
+      if (zb.guard <= 0) { zb.stagger = 1.4; zb.atkCd = 1.6; damageNumber(zb.pos.x, hy + 0.5, zb.pos.z, 'GUARD BREAK', true); if (zb.mesh.userData.shield) zb.mesh.userData.shield.visible = false; G.hitstop = Math.max(G.hitstop || 0, 0.09); }
+      else { damageNumber(zb.pos.x, hy + 0.5, zb.pos.z, 'BLOCKED', false); const P = G.player; if (P) P.knock = { x: Math.sin(o.from) * -4, z: Math.cos(o.from) * -4, t: 0.18 }; }
+      zb.kx = -Math.sin(a + zb.rot) * 1.5; zb.kz = -Math.cos(a + zb.rot) * 1.5;
+      return;
+    }
+  }
   if (zb.k.armored) dmg *= dmg >= 45 ? 0.85 : 0.4;          // riot gear: only heavy hits get through
   if (zb.boss) { knock *= 0.1; dmg *= zb.boss.dmgMul?.(zb) ?? 1; }
   zb.hp -= dmg; zb.hitFlash = 0.12; setFlash(zb, true); sfx.hit();
@@ -113,41 +130,9 @@ export function hitZombie(zb, dmg, fromX, fromZ, knock = 4) {
 
 /* ---------- Player combat ---------- */
 const WEAPONS = MELEE;
-let meleeCd = 0, shootCd = 0;
+let shootCd = 0;
 
-function melee() {
-  const P = G.player, w = WEAPONS[G.save.inv.melee] || WEAPONS.fists;
-  if (meleeCd > 0 || P.rollT > 0) return; meleeCd = w.cd; P.attackT = 1; sfx.swing();
-  // combo: the third swing in a row hits harder and knocks them flying
-  const chain = P.combo && G.time - P.combo.t < 1.1 ? P.combo.n + 1 : 1;
-  P.combo = { n: chain >= 3 ? 0 : chain, t: G.time };
-  const cm = chain >= 3 ? 1.5 : 1, ck = chain >= 3 ? 9 : 5;
-  if (chain >= 3) { P.attackT = 1.15; G.hitstop = Math.max(G.hitstop || 0, 0.07); }
-  // soft lock-on: turn toward the closest enemy in reach (feels good on a phone)
-  let near = null, nd = w.range + 1;
-  for (const t of [...zombies.filter(z => z.alive), ...(G.hostileTargets?.() || []), ...(G.meleeTargets?.() || [])]) { const d = Math.hypot(t.pos.x - P.pos.x, t.pos.z - P.pos.z); if (d < nd) { nd = d; near = t; } }
-  if (near) P.rot = Math.atan2(near.pos.x - P.pos.x, near.pos.z - P.pos.z);
-  for (const zb of zombies) {
-    if (!zb.alive) continue;
-    const dx = zb.pos.x - P.pos.x, dz = zb.pos.z - P.pos.z, d = Math.hypot(dx, dz);
-    if (d > w.range * (zb.k.scale || 1)) continue;
-    let a = Math.atan2(dx, dz) - P.rot; a = Math.atan2(Math.sin(a), Math.cos(a));
-    if (Math.abs(a) < w.arc / 2 + 0.3) hitZombie(zb, w.dmg * cm * (G.save.world.mods.playerDmg || 1) * (G.skillMul?.('melee') || 1), P.pos.x, P.pos.z, ck);
-  }
-  for (const n of G.hostileTargets?.() || []) {
-    const dx = n.pos.x - P.pos.x, dz = n.pos.z - P.pos.z;
-    if (Math.hypot(dx, dz) > w.range) continue;
-    let a = Math.atan2(dx, dz) - P.rot; a = Math.atan2(Math.sin(a), Math.cos(a));
-    if (Math.abs(a) < w.arc / 2 + 0.3) n.hurt(w.dmg);
-  }
-  for (const t of G.meleeTargets?.() || []) {
-    const dx = t.pos.x - P.pos.x, dz = t.pos.z - P.pos.z;
-    if (Math.hypot(dx, dz) > w.range + (t.r || 0) * 0.6) continue;
-    let a = Math.atan2(dx, dz) - P.rot; a = Math.atan2(Math.sin(a), Math.cos(a));
-    if (Math.abs(a) < w.arc / 2 + 0.4) t.onHit(w.dmg * (G.skillMul?.('melee') || 1));
-  }
-  G.emit?.('noise', { x: P.pos.x, z: P.pos.z, r: 12 });
-}
+// (melee attacks moved to melee.js in v0.43: combos, heavies, specials)
 
 function shoot() {
   const P = G.player, inv = G.save.inv;
@@ -189,18 +174,18 @@ export const zombieSystem = {
   init() {
     flashLight = new THREE.PointLight(0xffc070, 0, 12); G.scene.add(flashLight);
     G.zombieList = () => zombies;
-    addTouchButton('HIT', 'attack');
+    addTouchButton('HIT', 'attack');   // light attack (melee.js); HEAVY is added by melee.js
     addTouchButton('SHOOT', 'shoot');
     G.on?.('noise', n => { for (const zb of zombies) if (zb.alive && zb.state !== 'chase' && Math.hypot(zb.pos.x - n.x, zb.pos.z - n.z) < n.r) { zb.state = 'search'; zb.lastSeen = { x: n.x, z: n.z }; zb.searchT = 12; } });   // noise draws them to where it came from
   },
   update(dtF) {
     let dt = dtF;
     const P = G.player;
-    meleeCd -= dt; shootCd -= dt;
+    shootCd -= dt;
     if (P.aimT > 0) P.aimT -= dt;
     P.aiming = P.aimT > 0;
     if (!G.dead && !G.building && !G.driving) {
-      if (pressed('attack') || (down('attack') && meleeCd <= 0)) melee();
+      // melee attacks: see melee.js
       if (pressed('shoot') || (down('shoot') && shootCd <= 0)) shoot();
     }
     flashLight.intensity = Math.max(0, flashLight.intensity - dt * 300);
@@ -272,11 +257,41 @@ export const zombieSystem = {
         zb.lungeCd = (zb.lungeCd || 0) - dt;
         if (zb.kind === 'runner' && td < 4 && td > reach && zb.lungeCd <= 0) { zb.lungeCd = 3; zb.lungeT = 0.3; }
         if (zb.lungeT > 0) { zb.lungeT -= dt; speed = 10; }
-        zb.atkCd -= dt;
-        if (td <= reach + 0.25 && zb.atkCd <= 0 && Math.abs((target ? target.pos.y : P.pos.y) - zb.pos.y) < 1.6) {
-          zb.atkCd = 1.1; zb.atkAnim = 1;
-          if (target) target.hurt(zb.k.dmg, zb); else if (!P.elevated) P.hurt(zb.k.dmg * (mods.zDmg || 1), 'zombie', zb);
+        zb.atkCd -= dt; zb.grabCd = Math.max(0, (zb.grabCd || 0) - dt);
+        // brutes charge from mid range: a roar, then a straight run that smashes whatever it hits
+        zb.chargeCd = (zb.chargeCd ?? 4) - dt;
+        if (zb.kind === 'brute' && !zb.chargeT && !zb.roarT && zb.chargeCd <= 0 && td > 6 && td < 15) { zb.roarT = 0.65; zb.atkAnim = 1; sfx.groan(zb.pos.x, zb.pos.z, 0.6); }
+        if (zb.roarT > 0) { zb.roarT -= dt; speed = 0; if (zb.roarT <= 0) { zb.chargeT = 1.3; zb.chargeDir = Math.atan2(tx - zb.pos.x, tz - zb.pos.z); zb.roarT = 0; } }
+        if (zb.chargeT > 0) {
+          zb.chargeT -= dt; zb.rot = zb.chargeDir; speed = 9.5; G.fx?.puff(zb.pos.x, zb.pos.y + 0.1, zb.pos.z, 0xcab89a, 1, 0.5, 1);
+          if (td < 1.7) { zb.chargeT = 0; zb.chargeCd = 7; if (target) target.hurt(zb.k.dmg * 1.4, zb); else if (!P.elevated && !(P.iframes > 0)) { P.hurt(zb.k.dmg * 1.4 * (mods.zDmg || 1), 'zombie', zb); P.knock = { x: Math.sin(zb.chargeDir) * 11, z: Math.cos(zb.chargeDir) * 11, t: 0.3 }; G.fx?.puff(P.pos.x, P.pos.y + 0.3, P.pos.z, 0xcab89a, 8, 0.5, 2); } }
+          else if (zb.chargeT <= 0) zb.chargeCd = 6;
         }
+        // sidestep: runners hop out of the way of a big swing they can see coming
+        if (zb.kind === 'runner' && !zb.hopT && P.attackT > 0.55 && td < 3.2 && (G.meleeState?.()?.m?.heavy || G.meleeState?.()?.m?.spin) && Math.random() < 0.35) {
+          const sgn = Math.random() < 0.5 ? -1 : 1, a = Math.atan2(dx, dz) + sgn * Math.PI / 2; zb.kx = Math.sin(a) * 9; zb.kz = Math.cos(a) * 9; zb.hopT = 2.5; }
+        if (zb.hopT) zb.hopT = Math.max(0, zb.hopT - dt) || 0;
+        // attacks are telegraphed: arms go up (wind-up), then the hit lands only if you're still in reach
+        const windT = zb.kind === 'runner' ? 0.32 : zb.k.scale ? 0.6 : 0.45;
+        if (!zb.windT && !zb.chargeT && td <= reach + 0.25 && zb.atkCd <= 0 && Math.abs((target ? target.pos.y : P.pos.y) - zb.pos.y) < 1.6) { zb.windT = windT; zb.windTarget = target; }
+        if (zb.windT > 0) {
+          zb.windT -= dt; speed = 0; zb.atkAnim = Math.min(1, 0.4 + (1 - zb.windT / windT) * 0.6);
+          if (zb.windT <= 0) {
+            zb.windT = 0; zb.atkCd = 1.15;
+            const t2 = zb.windTarget, dd = t2 ? Math.hypot(t2.pos.x - zb.pos.x, t2.pos.z - zb.pos.z) : Math.hypot(P.pos.x - zb.pos.x, P.pos.z - zb.pos.z);
+            if (dd <= reach + 0.7) {
+              if (t2) t2.hurt(zb.k.dmg, zb);
+              else if (!P.elevated) {
+                const grabbed = P.grabbed;
+                P.hurt(zb.k.dmg * (mods.zDmg || 1) * (grabbed ? 1.3 : 1), 'zombie', zb);
+                // walkers (and the cold and drowned) can grab hold of you; mash to break free
+                if (!grabbed && !P.blocking && !(P.iframes > 0) && !zb.grabCd && !(G.grabCd > G.time) && ['walker', 'frozen', 'drowned'].includes(zb.kind) && Math.random() < 0.15) {
+                  P.grabbed = { zb, t: 2.2, n: 0, need: 6 }; G.grabCd = G.time + 7; zb.grabbing = true; }
+              }
+            }
+          }
+        }
+        if (P.grabbed?.zb === zb) { speed = 0; zb.rot = Math.atan2(dx, dz); zb.atkAnim = 0.85; zb.windT = 0; }
       } else if (zb.state === 'search') {
         // go to where they last saw you, then sniff around
         const ls = zb.lastSeen, dl = Math.hypot(ls.x - zb.pos.x, ls.z - zb.pos.z);
