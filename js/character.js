@@ -5,6 +5,7 @@ import { heightAt } from './world.js';
 import { pressed, addTouchButton } from './input.js';
 import { toast, showModal, showHub, closeModal, esc } from './ui.js';
 import { sfx } from './audio.js';
+import { DIFFICULTY } from './difficulty.js';
 
 /*
   CHARACTER CREATOR + SKILLS
@@ -87,7 +88,7 @@ let preview = null;
 export function openCreator(onDone) {
   const look = { skin: 0x8d5a3b, hair: 0x1c1a22, hairStyle: 'curly', shirt: 0xc0503a, pants: 0x2f3e55, outfit: 'jacket', headwear: 'none', build: 'm', shoes: 0xe8e4e0 };
   const SHOES = [0xe8e4e0, 0x2a2a30, 0xd1495b, 0x3a6fa5, 0xe0a34a];
-  let name = '', perk = 'fighter';
+  let name = '', perk = 'fighter', difficulty = 'normal';
   G.creating = true;
   document.getElementById('title').classList.add('hidden');
   const base = { x: 0, z: 0 }, y = heightAt(0, 0);
@@ -113,6 +114,8 @@ export function openCreator(onDone) {
       <label>Trousers</label><div class="sws">${sw(PANTS, 'pants', look.pants)}</div>
       <label>Shoes</label><div class="sws">${sw(SHOES, 'shoes', look.shoes)}</div>
       <label>Background</label><div class="choices">${Object.entries(PERKS).map(([id, p]) => `<button data-perk="${id}" class="${id === perk ? 'on' : ''}"><span><b>${p.name}</b><small>${p.desc}</small></span></button>`).join('')}</div>
+      <label>Difficulty</label><div class="tabs">${Object.entries(DIFFICULTY).map(([id, d]) => `<button class="small ${id === difficulty ? 'on' : ''}" data-diff="${id}">${d.name}</button>`).join('')}</div>
+      <p style="font-size:12px;opacity:.75;margin-top:4px">${DIFFICULTY[difficulty].desc} You can change it later in Settings.</p>
       <button class="primary" id="cc-go">Start surviving</button> <button id="cc-back">Back</button></div>`);
     G.paused = false;   // keep the preview animating
     const m = document.getElementById('modal'); m.classList.add('creator-wrap');
@@ -121,10 +124,11 @@ export function openCreator(onDone) {
     m.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { look[b.dataset.o] = b.dataset.v; rebuild(); render(); });
     m.querySelectorAll('[data-hs]').forEach(b => b.onclick = () => { look.hairStyle = b.dataset.hs; rebuild(); render(); });
     m.querySelectorAll('[data-perk]').forEach(b => b.onclick = () => { perk = b.dataset.perk; rebuild(); render(); });
+    m.querySelectorAll('[data-diff]').forEach(b => b.onclick = () => { difficulty = b.dataset.diff; render(); });
     document.getElementById('cc-back').onclick = () => { m.classList.remove('creator-wrap'); closeModal(); G.creating = false; if (preview) G.scene.remove(preview); document.getElementById('title').classList.remove('hidden'); };
     document.getElementById('cc-go').onclick = () => {
       m.classList.remove('creator-wrap'); closeModal(); G.creating = false; if (preview) { G.scene.remove(preview); preview = null; }
-      onDone({ name: name.trim() || 'Survivor', look: { ...look }, perk });
+      onDone({ name: name.trim() || 'Survivor', look: { ...look }, perk, difficulty });
     };
   };
   rebuild(); render();

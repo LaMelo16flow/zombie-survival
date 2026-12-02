@@ -10,6 +10,7 @@ import { toon, paint, merge } from './style.js';
 import { houseInterior, multiStory, updateInteriors } from './interiors.js';
 import { registerDoor } from './defenses.js';
 import { addSpinner } from './props.js';
+import { scaleCount, diff } from './difficulty.js';
 
 // The places to explore. "type" decides buildings and loot.
 export const LOCATIONS = [
@@ -182,11 +183,12 @@ export function giveLoot(type) {
   const t = LOOT[type] || LOOT.town, inv = G.save.inv, got = [];
   for (const [k, v] of Object.entries(t)) {
     const own = (list, w) => { inv[list] = inv[list] || []; if (!inv[list].includes(w)) inv[list].push(w); };
-    if (k === 'gun') { if (Math.random() < v) { const g = Math.random() < 0.4 ? 'rifle' : Math.random() < 0.5 ? 'shotgun' : 'pistol'; if (!(inv.ownedGuns || []).includes(g)) { own('ownedGuns', g); inv.gun = inv.gun || g; got.push('a ' + g + '!'); } inv.ammo += 6; } continue; }
-    if (k === 'armor') { if (Math.random() < v && !(inv.ownedArmor || []).includes('riot')) { own('ownedArmor', 'riot'); if (!inv.armor || inv.armor === 'none' || inv.armor === 'leather') inv.armor = 'riot'; got.push('riot gear!'); } continue; }
-    if (k === 'melee') { if (Math.random() < v && !(inv.ownedMelee || []).includes('machete')) { own('ownedMelee', 'machete'); inv.melee = 'machete'; got.push('a machete!'); } continue; }
+    if (k === 'gun') { if (Math.random() < v * diff('loot')) { const g = Math.random() < 0.4 ? 'rifle' : Math.random() < 0.5 ? 'shotgun' : 'pistol'; if (!(inv.ownedGuns || []).includes(g)) { own('ownedGuns', g); inv.gun = inv.gun || g; got.push('a ' + g + '!'); } inv.ammo += scaleCount(6); } continue; }
+    if (k === 'armor') { if (Math.random() < v * diff('loot') && !(inv.ownedArmor || []).includes('riot')) { own('ownedArmor', 'riot'); if (!inv.armor || inv.armor === 'none' || inv.armor === 'leather') inv.armor = 'riot'; got.push('riot gear!'); } continue; }
+    if (k === 'melee') { if (Math.random() < v * diff('loot') && !(inv.ownedMelee || []).includes('machete')) { own('ownedMelee', 'machete'); inv.melee = 'machete'; got.push('a machete!'); } continue; }
     let n = v[0] + Math.floor(Math.random() * (v[1] - v[0] + 1));
     if (G.skillMul && Math.random() < G.skillMul('loot') - 1) n++;   // scavengers find a bit more
+    n = scaleCount(n);   // difficulty
     if (n > 0) { inv[k] = (inv[k] || 0) + n; got.push(`${n} ${k}`); }
   }
   return got.length ? 'Found: ' + got.join(', ') : 'Nothing useful.';

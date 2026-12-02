@@ -124,7 +124,7 @@ export function showHub(tab, html) {
   document.querySelectorAll('[data-hub]').forEach(b => b.onclick = () => { const id = b.dataset.hub; if (id === 'close') return closeModal(); HUB.find(h => h[0] === id)[3](); });
 }
 export function openHub(tab = hubTab) { (HUB.find(h => h[0] === tab) || HUB[0])[3](); }
-export function closeModal() { $('modal').classList.add('hidden'); G.paused = false; }
+export function closeModal() { $('modal').classList.add('hidden'); G.paused = false; document.querySelectorAll('.morehint').forEach(h => h.remove()); }
 
 let mmT = 0;
 export function updateHUD(dt) {
@@ -285,6 +285,25 @@ addEventListener('keydown', e => {
 });
 
 /* ---------- Choice dialog (used by factions and story) ---------- */
+// When a dialog is taller than the screen (sideways phones), fade its bottom edge and show a "More choices" chip until it is scrolled down.
+function moreHint(panel) {
+  document.querySelectorAll('.morehint').forEach(h => h.remove());
+  if (!panel) return;
+  const hint = document.createElement('div'); hint.className = 'morehint'; hint.textContent = 'More choices \u25BE';
+  const check = () => {
+    if (!panel.isConnected || $('modal').classList.contains('hidden')) { hint.remove(); return; }
+    const last = [...panel.querySelectorAll('[data-c]')].pop();   // only when a choice is really cut off
+    const more = !!last && last.getBoundingClientRect().bottom > panel.getBoundingClientRect().bottom - 4;
+    panel.classList.toggle('more-below', more);
+    if (more) { const r = panel.getBoundingClientRect(); hint.style.left = (r.left + r.width / 2) + 'px'; hint.style.top = (r.bottom - 11) + 'px'; if (!hint.isConnected) document.body.appendChild(hint); }
+    else hint.remove();
+  };
+  panel.addEventListener('scroll', check, { passive: true });
+  requestAnimationFrame(check); setTimeout(check, 400);
+  const obs = new MutationObserver(() => { if (!panel.isConnected) { hint.remove(); obs.disconnect(); } });
+  obs.observe(document.getElementById('modal'), { childList: true });
+}
+
 // choices: [{ label, fn, disabled?, note? }]
 export function showChoice(title, text, choices, { lock = false } = {}) {
   G.lockModal = lock;
@@ -293,6 +312,7 @@ export function showChoice(title, text, choices, { lock = false } = {}) {
     ${choices.map((c, i) => `<button data-c="${i}" ${c.disabled ? 'disabled' : ''}><span class="k">${i + 1}</span><span>${c.label}${c.note ? `<small>${c.note}</small>` : ''}</span></button>`).join('')}
     </div></div>`, 'dialog');
   G.sfx?.ui();
+  moreHint(document.querySelector('#modal .panel'));
   let chosen = false;   // a choice fires once, even on a double tap
   document.querySelectorAll('[data-c]').forEach(b => b.onclick = () => {
     const c = choices[+b.dataset.c]; if (c.disabled || chosen) return; chosen = true; G.sfx?.ui();

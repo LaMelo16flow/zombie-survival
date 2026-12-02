@@ -409,3 +409,16 @@ body.cine #modal.dialog .panel { width: min(470px, 46vw); max-height: 78vh; back
   .kit-vit small { display: none; }                                   /* icons and colours say which bar is which */
   .kit-map { flex-direction: row; align-items: flex-start; } .kit-map aside { width: 220px; }
 }
+
+/* v0.45: story choices fit a sideways phone, and say so when there is more to scroll */
+@media (max-height: 500px) {
+  #modal.dialog .panel h2 { font-size: 17px; margin-bottom: 6px; }
+  #modal.dialog .panel p { font-size: 13px; line-height: 1.4; margin: 4px 0; }
+  #modal.dialog .panel .choices { gap: 6px; margin-top: 10px; }
+  #modal.dialog .panel .choices button { padding: 8px 12px; gap: 10px; font-size: 14px; }
+  #modal.dialog .panel .choices button small { font-size: 12px; margin-top: 1px; }
+  #modal.dialog .panel .choices button .k { width: 20px; height: 20px; font-size: 11px; }
+}
+.panel.more-below { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 34px), rgba(0,0,0,.45)); mask-image: linear-gradient(to bottom, #000 calc(100% - 34px), rgba(0,0,0,.45)); }
+.morehint { position: fixed; z-index: 60; transform: translateX(-50%); padding: 4px 12px; border-radius: 999px; background: var(--flare); color: #1d0f05; font: 600 12px var(--ui); pointer-events: none; animation: morebob 1.2s ease-in-out infinite; }
+@keyframes morebob { 50% { transform: translate(-50%, 3px); } }

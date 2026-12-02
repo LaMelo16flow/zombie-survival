@@ -1,5 +1,5 @@
 // The one shared game state. Everything that must be saved lives in G.save.
-export const VERSION = '0.44';
+export const VERSION = '0.45';
 
 export const G = {
   scene: null, camera: null, renderer: null,
@@ -17,6 +17,7 @@ export function newSave(name = 'Survivor') {
   return {
     version: VERSION,
     created: new Date().toISOString(),
+    difficulty: 'normal',
     player: { name, x: 0, z: 0, rot: 0, look: null, perk: null },
     skills: {},
     missions: { active: [], done: [], tracked: null, chain: {} },

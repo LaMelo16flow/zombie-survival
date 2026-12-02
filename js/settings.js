@@ -1,6 +1,7 @@
 import { G } from './state.js';
 import { showModal, showHub, closeModal } from './ui.js';
 import { isTouch } from './input.js';
+import { DIFFICULTY } from './difficulty.js';
 
 /*
   SETTINGS — graphics quality (Auto lowers it by itself if the game runs slowly), ink outlines,
@@ -51,6 +52,8 @@ function fpsCounter() {
 export function openGameSettings(back) {
   const opt = (k, v, label) => `<button class="small ${settings[k] === v ? 'on' : ''}" data-set="${k}" data-v='${JSON.stringify(v)}'>${label}</button>`;
   showHub('system', `<div class="panel"><h2>Settings</h2>
+    ${G.save ? `<h3>Difficulty</h3><div class="tabs">${Object.entries(DIFFICULTY).map(([id, d]) => `<button class="small ${G.save.difficulty === id ? 'on' : ''}" data-diff="${id}">${d.name}</button>`).join('')}</div>
+    <p style="font-size:12px;opacity:.7">${(DIFFICULTY[G.save.difficulty] || DIFFICULTY.normal).desc}</p>` : ''}
     <h3>Graphics</h3><div class="tabs">${opt('quality', 'auto', 'Auto')}${opt('quality', 'low', 'Low')}${opt('quality', 'medium', 'Medium')}${opt('quality', 'high', 'High')}</div>
     <p style="font-size:12px;opacity:.7">Now running: ${level}. Low turns off shadows and grass for older phones.</p>
     <h3>Ink outlines</h3><div class="tabs">${opt('outlines', true, 'On')}${opt('outlines', false, 'Off (faster)')}</div>
@@ -65,6 +68,9 @@ export function openGameSettings(back) {
     const k = b.dataset.set, v = JSON.parse(b.dataset.v); settings[k] = v; save();
     if (k === 'quality') { level = v === 'auto' ? (isTouch ? 'medium' : 'high') : v; applyGraphics(); }
     fpsCounter(); openGameSettings(back);
+  });
+  document.querySelectorAll('[data-diff]').forEach(b => b.onclick = () => {
+    G.save.difficulty = b.dataset.diff; G.toast?.('Difficulty: ' + DIFFICULTY[b.dataset.diff].name); openGameSettings(back);
   });
   document.getElementById('st-sens').oninput = e => { settings.sens = +e.target.value; save(); };
   document.getElementById('st-back').onclick = () => back ? back() : closeModal();

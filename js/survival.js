@@ -4,6 +4,7 @@ import { toast, showDeath } from './ui.js';
 import { burst, shake } from './effects.js';
 import { sfx } from './audio.js';
 import { ARMOR } from './items.js';
+import { diff } from './difficulty.js';
 
 // Hunger/thirst drop over time; at zero they hurt you. Sprinting uses stamina.
 export const survival = {
@@ -13,13 +14,13 @@ export const survival = {
   },
   update(dt) {
     const s = G.save.stats, P = G.player;
-    const drain = G.skillMul ? G.skillMul('drain') : 1;
+    const drain = (G.skillMul ? G.skillMul('drain') : 1) * diff('drain');
     s.hunger = clamp(s.hunger - dt * 0.09 * drain, 0, 100);   // ~18 min from full to empty
     s.thirst = clamp(s.thirst - dt * 0.13 * drain * (1 - (G.weather?.rain || 0) * 0.4), 0, 100);   // ~13 min
     if (P.sprinting) s.stamina = clamp(s.stamina - dt * 18, 0, 100);
     else s.stamina = clamp(s.stamina + dt * (P.moving ? 8 : 14), 0, 100);
     if (s.hunger <= 0 || s.thirst <= 0) damage(dt * 1.2, 'starving');
-    else if (s.hunger > 60 && s.thirst > 60 && s.hp < s.maxHp) s.hp = Math.min(s.maxHp, s.hp + dt * 0.4);
+    else if (s.hunger > 60 && s.thirst > 60 && s.hp < s.maxHp) s.hp = Math.min(s.maxHp, s.hp + dt * 0.4 * diff('regen'));
     P.speedMul = s.hp < 25 ? 0.8 : 1;
     if (s.hunger < 15 && !warned.h) { toast('You are starving — find food.'); warned.h = true; }
     if (s.thirst < 15 && !warned.t) { toast('You are dehydrated — find water.'); warned.t = true; }
@@ -33,7 +34,7 @@ export function damage(dmg, from, src) {
   if (G.dead) return;
   if (G.driving && G.damageCar) { G.damageCar(dmg, from); return; }   // in a car, the car takes the hit
   if (G.defend) { dmg = G.defend(dmg, from, src); if (dmg <= 0) return; }   // dodge roll / block
-  if (from !== 'starving') dmg *= 1 - (ARMOR[G.save.inv.armor] || ARMOR.none).block;   // armour
+  if (from !== 'starving') dmg *= (1 - (ARMOR[G.save.inv.armor] || ARMOR.none).block) * diff('dmgTaken');   // armour, difficulty
   s.hp -= dmg;
   if (dmg > 2) {
     G.player.hurtT = 0.3;

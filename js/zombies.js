@@ -9,6 +9,7 @@ import { burst, impact } from './effects.js';
 import { sfx } from './audio.js';
 import { MELEE, GUNS } from './items.js';
 import { settleY } from './interiors.js';
+import { diff } from './difficulty.js';
 
 // Zombie kinds. Multipliers can be changed by story decisions (G.save.world.mods).
 const KINDS = {
@@ -47,7 +48,7 @@ export function spawnZombie(x, z, kind, extra = {}) {
   mesh.position.set(x, heightAt(x, z), z);
   G.scene.add(mesh);
   const mods = G.save.world.mods;
-  const zb = { mesh, pos: mesh.position, kind, k, hp: k.hp * (mods.zHp || 1), maxHp: k.hp, alive: true, state: 'wander',
+  const zb = { mesh, pos: mesh.position, kind, k, hp: k.hp * (mods.zHp || 1) * diff('zHp'), maxHp: k.hp * diff('zHp'), alive: true, state: 'wander',
     rot: Math.random() * 6.28, wanderT: 0, atkCd: 0, atkAnim: 0, hitFlash: 0, deadT: 0, kx: 0, kz: 0, guard: k.armored ? 70 : 0 };
   Object.assign(zb, extra);
   zombies.push(zb);
@@ -72,7 +73,7 @@ export function spawnGroup(x, z, n, kinds = ['walker']) {
 
 function maxZombies() {
   const mods = G.save.world.mods;
-  return Math.round((isNight() ? 45 : 24) * (mods.density || 1) * (1 + (G.regionFx?.city || 0) * 0.6));
+  return Math.round((isNight() ? 45 : 24) * (mods.density || 1) * diff('density') * (1 + (G.regionFx?.city || 0) * 0.6));
 }
 
 function pickKind(x = 0, z = 0) {

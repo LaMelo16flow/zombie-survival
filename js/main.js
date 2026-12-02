@@ -131,9 +131,9 @@ initSettings();
 initInstall();
 initView();
 G.camera.position.set(30, 40, 30); G.camera.lookAt(0, 0, 0);
-document.getElementById('btn-new').onclick = () => openCreator(({ name, look, perk }) => {
+document.getElementById('btn-new').onclick = () => openCreator(({ name, look, perk, difficulty }) => {
   clearLocal();
-  const s = newSave(name); s.player.look = look; s.player.perk = perk; PERKS[perk].kit(s.inv);
+  const s = newSave(name); s.player.look = look; s.player.perk = perk; s.difficulty = difficulty || 'normal'; PERKS[perk].kit(s.inv);
   startGame(s);
 });
 const local = loadLocal();

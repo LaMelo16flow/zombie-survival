@@ -15,9 +15,11 @@ Every decision changes where the story goes. Create your own faction, recruit su
 | Move | WASD | left thumb |
 | Look | mouse (click to lock) | drag right side |
 | Sprint | Shift | push stick to the edge |
-| Melee | F / left click | big orange button |
+| Jump / vault / climb | Space | Jump |
+| Melee (light combo) | F / left click | big orange button |
+| Heavy attack (light, light, heavy = special) | H / middle click | Heavy |
 | Shoot | R / right click | SHOOT |
-| Dodge roll | Space | Roll |
+| Dodge roll | Ctrl | Roll |
 | Block (perfect block staggers) | hold V | Block |
 | Use / search | E | hand button (lights up when there is something to use) |
 | Backpack | I | hub |
@@ -25,7 +27,7 @@ Every decision changes where the story goes. Create your own faction, recruit su
 | Your faction | Q | hub |
 | Follow / hold position | G | hub |
 | Journal (goals + your decisions) | J | hub |
-| Hub (backpack, crafting, build, map, missions, faction, skills, journal, save & settings) | H or Tab | grid button (top right) |
+| Hub (backpack, crafting, build, map, missions, faction, skills, journal, save & settings) | Tab | grid button (top right) |
 | Pause / save / load | P | hub → Save & settings |
 | Build mode (Z category, 1-7 pick, T rotate, F place, X remove) | B | hub |
 | Crafting | C | hub |

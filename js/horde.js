@@ -14,6 +14,7 @@ import { npcs, removeNPC } from './npc.js';
 import { toast, showChoice, esc } from './ui.js';
 import { members, spawnMember } from './factions.js';
 import { person, bond, say, SKILLS } from './survivors.js';
+import { diff } from './difficulty.js';
 
 const S = () => (G.save.horde ||= { nights: 0, held: 0, lost: 0 });
 const day = () => G.save.world.day;
@@ -24,9 +25,9 @@ const DEF = { wall: 1, stonewall: 2.5, gate: 2.5, barricade: 1.2, door: 0.8, spi
 
 /* ---------- Horde nights ---------- */
 let wave = 0, waveZ = [];
-function size(n) { const d = day(); return Math.min(40, Math.round(6 + d * 1.2 + n * 3)); }
+function size(n) { const d = day(); return Math.min(Math.round(40 * diff('horde')), Math.round((6 + d * 1.2 + n * 3) * diff('horde'))); }
 function kinds() {
-  const d = day(), k = ['walker', 'walker', 'runner', 'crawler'];
+  const d = day() - diff('hordeKinds'), k = ['walker', 'walker', 'runner', 'crawler'];
   if (d >= 8) k.push('brute', 'screamer'); if (d >= 12) k.push('exploder', 'armored'); if (d >= 16) k.push('brute', 'armored');
   return k;
 }

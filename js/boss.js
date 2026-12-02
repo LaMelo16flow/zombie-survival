@@ -7,6 +7,7 @@ import { heightAt } from './world.js';
 import { toast, showChoice } from './ui.js';
 import { burst, impact, shake } from './effects.js';
 import { sfx, setTension } from './audio.js';
+import { diff } from './difficulty.js';
 
 /*
   BOSSES
@@ -91,7 +92,7 @@ function spit(zb) {
 function spawnBoss(id) {
   const B = BOSSES[id], L = loc(B.loc);
   const zb = spawnZombie(L.x, L.z - 6, 'boss_' + id, { k: B.k, boss: AI[id], bossId: id, bs: { t: 3, mode: 'walk' } });
-  zb.hp = zb.maxHp = B.hp * (1 + Math.max(0, G.save.world.day - 3) * 0.05);
+  zb.hp = zb.maxHp = B.hp * (1 + Math.max(0, G.save.world.day - 3) * 0.05) * diff('zHp');
   zb.state = 'chase';
   active = zb;
   bar.classList.remove('hidden');
