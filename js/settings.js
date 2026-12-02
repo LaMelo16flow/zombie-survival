@@ -26,6 +26,8 @@ export function applyGraphics() {
     G.sun.castShadow = level !== 'low';
     const size = level === 'high' ? 2048 : 1024;
     if (G.sun.shadow.mapSize.x !== size) { G.sun.shadow.mapSize.set(size, size); G.sun.shadow.map?.dispose(); G.sun.shadow.map = null; }
+    const S = isTouch && level !== 'high' ? 30 : 45, sc = G.sun.shadow.camera;   // phones: shadows only near you (fewer objects in the shadow pass)
+    if (sc.right !== S) { Object.assign(sc, { left: -S, right: S, top: S, bottom: -S }); sc.updateProjectionMatrix(); }
   }
   for (const m of G.grassMeshes || []) { m.userData.off = level === 'low'; m.visible = level !== 'low'; }
   if (G.scene?.fog) G.drawScale = level === 'low' ? 0.75 : 1;
@@ -49,11 +51,19 @@ function fpsCounter() {
   if (!settings.fps && fpsEl) { fpsEl.remove(); fpsEl = null; }
 }
 
+// Nightmare can't be undone, so the first tap only arms the button.
+function confirmNightmare(b) {
+  if (b.dataset.armed) return true;
+  b.dataset.armed = '1'; b.textContent = 'Tap again: no way back'; b.classList.add('on');
+  return false;
+}
+
 export function openGameSettings(back) {
   const opt = (k, v, label) => `<button class="small ${settings[k] === v ? 'on' : ''}" data-set="${k}" data-v='${JSON.stringify(v)}'>${label}</button>`;
   showHub('system', `<div class="panel"><h2>Settings</h2>
-    ${G.save ? `<h3>Difficulty</h3><div class="tabs">${Object.entries(DIFFICULTY).map(([id, d]) => `<button class="small ${G.save.difficulty === id ? 'on' : ''}" data-diff="${id}">${d.name}</button>`).join('')}</div>
-    <p style="font-size:12px;opacity:.7">${(DIFFICULTY[G.save.difficulty] || DIFFICULTY.normal).desc}</p>` : ''}
+    ${G.save ? (G.save.difficulty === 'nightmare' ? `<h3>Difficulty</h3><p style="font-size:12px;opacity:.7"><b>Nightmare</b> is locked for this survivor. ${DIFFICULTY.nightmare.desc}</p>`
+      : `<h3>Difficulty</h3><div class="tabs">${Object.entries(DIFFICULTY).map(([id, d]) => `<button class="small ${G.save.difficulty === id ? 'on' : ''}" data-diff="${id}">${d.name}</button>`).join('')}</div>
+    <p style="font-size:12px;opacity:.7">${(DIFFICULTY[G.save.difficulty] || DIFFICULTY.normal).desc}</p>`) : ''}
     <h3>Graphics</h3><div class="tabs">${opt('quality', 'auto', 'Auto')}${opt('quality', 'low', 'Low')}${opt('quality', 'medium', 'Medium')}${opt('quality', 'high', 'High')}</div>
     <p style="font-size:12px;opacity:.7">Now running: ${level}. Low turns off shadows and grass for older phones.</p>
     <h3>Ink outlines</h3><div class="tabs">${opt('outlines', true, 'On')}${opt('outlines', false, 'Off (faster)')}</div>
@@ -70,6 +80,7 @@ export function openGameSettings(back) {
     fpsCounter(); openGameSettings(back);
   });
   document.querySelectorAll('[data-diff]').forEach(b => b.onclick = () => {
+    if (b.dataset.diff === 'nightmare' && !confirmNightmare(b)) return;   // one-way: ask twice
     G.save.difficulty = b.dataset.diff; G.toast?.('Difficulty: ' + DIFFICULTY[b.dataset.diff].name); openGameSettings(back);
   });
   document.getElementById('st-sens').oninput = e => { settings.sens = +e.target.value; save(); };

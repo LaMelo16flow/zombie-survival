@@ -63,7 +63,7 @@ function initTouch() {
     if (!input.enabled) return;
     for (const t of e.changedTouches) {
       if (t.target.closest && t.target.closest('#buttons')) continue;
-      if (t.clientX < innerWidth * 0.45 && stickId === null) { stickId = t.identifier; moveStick(t); }
+      if (t.clientX < innerWidth * 0.45 && stickId === null) { stickId = t.identifier; placeStick(t); moveStick(t); }
       else if (lookId === null) { lookId = t.identifier; lx = t.clientX; ly = t.clientY; }
     }
   }, { passive: false });
@@ -76,18 +76,27 @@ function initTouch() {
   }, { passive: false });
   const end = e => {
     for (const t of e.changedTouches) {
-      if (t.identifier === stickId) { stickId = null; touchMove.x = touchMove.y = 0; knob.style.transform = ''; release('sprint'); }
+      if (t.identifier === stickId) { stickId = null; touchMove.x = touchMove.y = 0; knob.style.transform = ''; release('sprint'); stick.style.left = stick.style.top = stick.style.bottom = ''; }
       if (t.identifier === lookId) lookId = null;
     }
   };
   addEventListener('touchend', end); addEventListener('touchcancel', end);
+  // the stick jumps to where your thumb lands, so you never start off-centre (it goes back home when you let go)
+  function placeStick(t) {
+    const w = stick.offsetWidth, h = stick.offsetHeight, m = 8;
+    stick.style.left = Math.max(m, Math.min(innerWidth * 0.45 - w / 2, t.clientX - w / 2)) + 'px';
+    stick.style.top = Math.max(m, Math.min(innerHeight - h - m, t.clientY - h / 2)) + 'px';
+    stick.style.bottom = 'auto';
+  }
+  const DEAD = 0.12;   // ignore tiny thumb wobble
   function moveStick(t) {
     const b = stick.getBoundingClientRect();
     let dx = t.clientX - (b.left + b.width / 2), dy = t.clientY - (b.top + b.height / 2);
     const l = Math.hypot(dx, dy);
     if (l > R) { dx *= R / l; dy *= R / l; }
     knob.style.transform = `translate(${dx}px, ${dy}px)`;
-    touchMove.x = dx / R; touchMove.y = dy / R;
+    const m = Math.min(l, R) / R, k = m < DEAD ? 0 : (m - DEAD) / (1 - DEAD) / (m || 1);
+    touchMove.x = dx / R * k; touchMove.y = dy / R * k;
     if (l > R * 1.25) press('sprint'); else release('sprint');  // push the stick far = sprint
   }
 }
@@ -111,7 +120,9 @@ export function addTouchButton(label, action, small = false) {
   b.className = 'tb'; b.dataset.a = action;
   b.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="${BIG_ICON[action] || BIG_ICON.interact}"/></svg>${BIG_LABEL[action] ? `<small>${BIG_LABEL[action]}</small>` : ''}`;
   b.addEventListener('touchstart', e => { e.preventDefault(); b.classList.add('on'); press(action); }, { passive: false });
-  b.addEventListener('touchend', e => { e.preventDefault(); b.classList.remove('on'); release(action); }, { passive: false });
+  const up = e => { e.preventDefault(); b.classList.remove('on'); release(action); };
+  b.addEventListener('touchend', up, { passive: false });
+  b.addEventListener('touchcancel', up, { passive: false });   // iOS cancels touches (notifications, edge swipes): never leave a button held
   document.getElementById('buttons').appendChild(b);
   return b;
 }

@@ -7,6 +7,59 @@ Every round follows the same loop: **playtest → pick the biggest problems → 
 
 ---
 
+## v0.46 — Four difficulty levels, death penalties, faster and easier on phones
+
+**Why:** Melo picked four levels (Story, Normal, Hard, Nightmare) and wanted difficulty to change zombie damage and health, zombie numbers, hunger, thirst and loot, and what happens when you die. For phones he listed lag, controls that feel bad, and text and buttons that are too small, and asked me to test and improve all of it.
+
+**Difficulty**
+
+| | Story | Normal | Hard | Nightmare |
+|---|---|---|---|---|
+| Damage you take | ×0.45 | ×1 | ×1.35 | ×1.7 |
+| Zombie and boss health | ×0.7 | ×1 | ×1.25 | ×1.5 |
+| Zombies on the map | ×0.6 | ×1 | ×1.3 | ×1.5 |
+| Hunger and thirst drain | ×0.55 | ×1 | ×1.3 | ×1.5 |
+| Health regen when fed | ×2 | ×1 | ×0.6 | ×0.4 |
+| Loot | ×1.6 | ×1 | ×0.7 | ×0.5 |
+| Horde-night size | ×0.5 | ×1 | ×1.4 | ×1.6 |
+| Tough zombies join hordes | 6 days later | as before | 3 days sooner | 5 days sooner |
+| When you die | get back up on the spot | start again or load last save | last save, but half your supplies are gone | the save is deleted |
+
+- Story replaces Easy and is gentler than Easy was. Saves made on Easy in v0.45 load as Story.
+- **Story death:** "Get back up" puts you back on your feet with at least 60 health, food and water topped up to 40, and 4 seconds where nothing can hurt you.
+- **Hard death:** "Last save" halves every supply in the backpack (food, water, medicine, materials, ammo). Weapons and armour are kept.
+- **Nightmare death:** only "Start again"; the save on the device is deleted. A save copied to GitHub can still be loaded from there.
+- **Nightmare is one way.** In Settings, switching to Nightmare needs a second tap ("Tap again: no way back"), and once a save is on Nightmare the difficulty row is locked.
+
+**Phone speed**
+- The ground was one 205,000-triangle mesh, drawn in full every frame even behind you. It's now 64 tiles that share the same vertices, so it looks exactly the same (checked side by side) and the tiles out of view are skipped. This helps on PC too.
+- On phones (Medium and Low), sun shadows now cover 30 m around you instead of 45 m, which keeps far objects out of the shadow pass.
+- Measured on the phone screen (844×390, Auto graphics, start of a new game): **533,000 → 415,000 triangles a frame (−22%)**, 416 → 405 draw calls.
+- I looked at shortening the draw distance but didn't change it: the sky dome and the mission beacons would be cut off.
+
+**Phone controls**
+- **Floating joystick:** the stick jumps to where your left thumb lands, so you never start off-centre and lurch sideways. It goes back home when you let go.
+- **Dead zone:** small thumb wobble (under 12% of the stick) no longer moves you. Past that, speed ramps up smoothly to full.
+- **Stuck buttons fixed:** when iOS cancelled a touch (a notification, an edge swipe), the button stayed pressed, so attack or block could get stuck on. Buttons now let go on a cancelled touch too.
+
+**Phone text**
+- Button labels 10 → 12 px, bold, white with a shadow (they were grey and hard to read over grass).
+- Hunger and water rings 30 → 38 px, with bigger icons.
+- Mission tracker 11 → 13 px, speech bubbles 11 → 13 px, name tags 10 → 12 px, menu tabs 11 → 12 px.
+
+**Tested**
+- `tools/playtest.mjs`: 37 checks pass, including 6 new ones: what dying does on each level, supplies halved on Hard, the save deleted on Nightmare, and Easy saves loading as Story.
+- Joystick test with real touch events: a touch away from the stick moves the stick there, a 3-pixel wobble gives zero movement, pushing up gives full forward, and letting go stops you and sends the stick home.
+- Screenshots: all four death screens, Settings locked on Nightmare, the phone HUD, and the menus at phone size. No console errors.
+
+**Still open**
+- Real-iPhone frame rate: the test machine has no graphics card, so I can count what's drawn but not time it. Melo: turn on Settings → Show FPS, play 5 minutes on Auto, and send a screenshot.
+- Cars in forests (from v0.44): still not reproduced.
+
+**Next — v0.47:** more content.
+
+---
+
 ## v0.45 — Difficulty levels, phone story choices, fixes, itch.io build
 
 **Why:** v0.45 was already planned as "phone experience and difficulty levels". Melo picked a difficulty that changes everything (combat, survival, loot and horde nights), chose itch.io to host the game instead of GitHub Pages, and asked for two videos with every version from now on: a short trailer and a longer dev log. The studio audit (Dec 2) also found an out-of-date controls help.

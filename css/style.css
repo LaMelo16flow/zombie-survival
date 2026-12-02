@@ -185,7 +185,7 @@ input[type=range] { padding: 0; accent-color: var(--flare); border: 0; backgroun
 #buttons .tb { position: absolute; display: grid; place-items: center; border-radius: 50%; pointer-events: auto; color: var(--text);
   background: var(--glass); border: 1px solid var(--line2); box-shadow: 0 6px 18px rgba(0,0,0,.3); transition: transform .08s, background .15s, opacity .2s; }
 #buttons .tb svg { width: 26px; height: 26px; }
-#buttons .tb small { position: absolute; bottom: -17px; font-size: 10px; color: var(--dim); white-space: nowrap; text-shadow: 0 1px 3px #000; }
+#buttons .tb small { position: absolute; bottom: -18px; font-size: 12px; font-weight: 600; color: var(--text); white-space: nowrap; text-shadow: 0 1px 3px #000, 0 0 6px #000; }
 #buttons .tb[data-a=attack] { right: 0; bottom: 0; width: 92px; height: 92px; background: var(--flare); border-color: var(--flare); color: #1d0f05; }
 #buttons .tb[data-a=attack] svg { width: 36px; height: 36px; }
 #buttons .tb[data-a=shoot] { right: 104px; bottom: 6px; width: 64px; height: 64px; }
@@ -240,10 +240,10 @@ input[type=range] { padding: 0; accent-color: var(--flare); border: 0; backgroun
 #rotate b { font-size: 20px; } #rotate span { color: var(--dim); }
 /* phones held sideways are only ~390px tall: shrink the HUD so the game shows through */
 [data-device=phone] #portrait { width: 50px; height: 50px; } [data-device=phone] #initial { font-size: 18px; }
-[data-device=phone] .gauge { width: 30px; height: 30px; } [data-device=phone] .gauge svg { width: 14px; height: 14px; }
+[data-device=phone] .gauge { width: 38px; height: 38px; } [data-device=phone] .gauge svg { width: 18px; height: 18px; }
 [data-device=phone] #minimap { width: 92px; height: 92px; } [data-device=phone] #clock { top: calc(max(10px, env(safe-area-inset-top)) + 98px); width: 92px; }
 [data-device=phone] #hubbtn { width: 44px; height: 44px; right: calc(max(12px, env(safe-area-inset-right)) + 102px); }
-[data-device=phone] #mission { top: calc(max(10px, env(safe-area-inset-top)) + 66px); max-width: 170px; font-size: 11px; }
+[data-device=phone] #mission { top: calc(max(10px, env(safe-area-inset-top)) + 66px); max-width: 190px; font-size: 13px; }
 [data-device=phone] #banner .big { font-size: 28px; } [data-device=phone] #toast { font-size: 13px; padding: 6px 14px; }
 [data-device=phone] .panel { padding: 16px; } [data-device=phone] .panel h2 { font-size: 19px; }
 /* PC: crosshair sits where you aim (right of the character) — keyboard keys shown in the hub */
@@ -289,7 +289,7 @@ input[type=range] { padding: 0; accent-color: var(--flare); border: 0; backgroun
 .bubble { position: absolute; transform: translate(-50%, -100%); max-width: 240px; padding: 7px 11px; border-radius: 12px; background: rgba(14,20,24,.86); color: var(--text);
   font: 500 13px/1.3 var(--ui); text-align: center; box-shadow: 0 4px 14px rgba(0,0,0,.35); white-space: normal; }
 .bubble::after { content: ''; position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%); border: 6px solid transparent; border-bottom: 0; border-top-color: rgba(14,20,24,.86); }
-[data-device=phone] .bubble { font-size: 11px; max-width: 180px; }
+[data-device=phone] .bubble { font-size: 13px; max-width: 200px; }
 
 /* ---------- Cinematic conversations (v0.32) ---------- */
 body::before, body::after { content: ''; position: fixed; left: 0; right: 0; height: 9vh; background: #000; z-index: 4; pointer-events: none; transition: transform .45s cubic-bezier(.2,.8,.2,1); }
@@ -306,7 +306,7 @@ body.cine #modal.dialog .panel { width: min(470px, 46vw); max-height: 78vh; back
 @media (prefers-reduced-motion: reduce) { body::before, body::after { transition: none; } }
 .nametag { position: absolute; transform: translate(-50%, -100%); font: 600 12px/1 var(--ui); color: var(--text); text-shadow: 0 1px 3px rgba(0,0,0,.8); white-space: nowrap; pointer-events: none; }
 .nametag i { font-style: normal; font-weight: 500; color: var(--flare2); margin-left: 4px; }
-[data-device=phone] .nametag { font-size: 10px; }
+[data-device=phone] .nametag { font-size: 12px; }
 
 /* =====================================================================
    v0.44 FIELD KIT MENUS — full screen, tabs across the top (Fortnite lobby),
@@ -396,7 +396,7 @@ body.cine #modal.dialog .panel { width: min(470px, 46vw); max-height: 78vh; back
   .kit-me { min-width: 0; } .kit-me > div:last-child, .kit-clock { display: none; }
   .kit-av { width: 36px; height: 36px; font-size: 17px; }
   .hub.kit .rail { justify-content: flex-start; }
-  .hub.kit .rail button { min-height: 50px; padding: 5px 9px 8px; font-size: 11px; }
+  .hub.kit .rail button { min-height: 50px; padding: 5px 9px 8px; font-size: 12px; }
   .kit-x { width: 42px; height: 42px; min-height: 42px; }
   .kit-body { padding-top: 12px; } .kit-body h2 { font-size: 21px; }
   .kit-bag { grid-template-columns: 1fr; gap: 12px; }

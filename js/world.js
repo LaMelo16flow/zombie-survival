@@ -218,11 +218,26 @@ export function buildTerrain(scene) {
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, toon(0xffffff, { vertexColors: true }));
-  mesh.receiveShadow = true;
-  scene.add(mesh);
+  // One mesh can't be culled, so the ground is cut into TILES×TILES meshes that share the same vertices
+  // (same normals, no seams); three.js then skips the tiles that are out of view.
+  const TILES = 8, per = SEG / TILES, row = SEG + 1, mat = toon(0xffffff, { vertexColors: true }), group = new THREE.Group();
+  for (let ty = 0; ty < TILES; ty++) for (let tx = 0; tx < TILES; tx++) {
+    const idx = [];
+    for (let y = ty * per; y < (ty + 1) * per; y++) for (let x = tx * per; x < (tx + 1) * per; x++) {
+      const a = y * row + x, b = a + row, c = b + 1, d = a + 1;
+      idx.push(a, b, d, b, c, d);                    // same winding as PlaneGeometry
+    }
+    const g = new THREE.BufferGeometry();
+    for (const k of ['position', 'normal', 'color']) g.setAttribute(k, geo.attributes[k]);
+    g.setIndex(idx);
+    const box = new THREE.Box3(), v = new THREE.Vector3();
+    for (let y = ty * per; y <= (ty + 1) * per; y++) for (let x = tx * per; x <= (tx + 1) * per; x++) box.expandByPoint(v.fromBufferAttribute(pos, y * row + x));
+    g.boundingBox = box; g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; group.add(m);
+  }
+  scene.add(group);
   buildWater(scene);
-  return mesh;
+  return group;
 }
 
 // Stylised water: deep/shallow colours, white foam where it meets the shore, moving glints.

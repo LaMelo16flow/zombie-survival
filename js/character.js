@@ -115,7 +115,7 @@ export function openCreator(onDone) {
       <label>Shoes</label><div class="sws">${sw(SHOES, 'shoes', look.shoes)}</div>
       <label>Background</label><div class="choices">${Object.entries(PERKS).map(([id, p]) => `<button data-perk="${id}" class="${id === perk ? 'on' : ''}"><span><b>${p.name}</b><small>${p.desc}</small></span></button>`).join('')}</div>
       <label>Difficulty</label><div class="tabs">${Object.entries(DIFFICULTY).map(([id, d]) => `<button class="small ${id === difficulty ? 'on' : ''}" data-diff="${id}">${d.name}</button>`).join('')}</div>
-      <p style="font-size:12px;opacity:.75;margin-top:4px">${DIFFICULTY[difficulty].desc} You can change it later in Settings.</p>
+      <p style="font-size:12px;opacity:.75;margin-top:4px">${DIFFICULTY[difficulty].desc}${difficulty === 'nightmare' ? '' : ' You can change it later in Settings.'}</p>
       <button class="primary" id="cc-go">Start surviving</button> <button id="cc-back">Back</button></div>`);
     G.paused = false;   // keep the preview animating
     const m = document.getElementById('modal'); m.classList.add('creator-wrap');

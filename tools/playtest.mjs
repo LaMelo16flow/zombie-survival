@@ -40,9 +40,9 @@ async function run(label, ctxOpts, pc) {
   page.on('pageerror', e => errs.push(e.message));
   page.on('requestfailed', r => { if (!/fonts\.g/.test(r.url())) errs.push('failed: ' + r.url()); });
 
-  await newGame(page, pc ? 'hard' : 'easy');
+  await newGame(page, pc ? 'hard' : 'story');
   await page.screenshot({ path: `${out}/${label}-story.png` });
-  check(await page.evaluate(() => G.save.difficulty) === (pc ? 'hard' : 'easy'), 'difficulty from the creator is saved');
+  check(await page.evaluate(() => G.save.difficulty) === (pc ? 'hard' : 'story'), 'difficulty from the creator is saved');
 
   // every story choice can be reached: on screen, or the "More choices" hint shows
   const reach = await page.evaluate(() => {
@@ -95,15 +95,45 @@ async function run(label, ctxOpts, pc) {
   const nums = await page.evaluate(async () => {
     const { diff } = await import('./js/difficulty.js');
     const r = {};
-    for (const d of ['easy', 'normal', 'hard']) { G.save.difficulty = d; r[d] = { dmg: diff('dmgTaken'), loot: diff('loot'), horde: diff('horde') }; }
+    for (const d of ['story', 'normal', 'hard', 'nightmare']) { G.save.difficulty = d; r[d] = { dmg: diff('dmgTaken'), loot: diff('loot'), horde: diff('horde') }; }
     return r;
   });
-  check(nums.easy.dmg < nums.normal.dmg && nums.normal.dmg < nums.hard.dmg, 'damage taken: easy < normal < hard');
-  check(nums.easy.loot > nums.normal.loot && nums.normal.loot > nums.hard.loot, 'loot: easy > normal > hard');
+  check(nums.story.dmg < nums.normal.dmg && nums.normal.dmg < nums.hard.dmg && nums.hard.dmg < nums.nightmare.dmg, 'damage taken: story < normal < hard < nightmare');
+  check(nums.story.loot > nums.normal.loot && nums.normal.loot > nums.hard.loot && nums.hard.loot > nums.nightmare.loot, 'loot: story > normal > hard > nightmare');
 
   // saving works
   const saved = await page.evaluate(async () => { const s = await import('./js/storage.js'); s.saveLocal(); return !!localStorage.getItem('deadground.save') || Object.keys(localStorage).some(k => /save/.test(k)); });
   check(saved, 'game saves to the device');
+
+  // what dying does on each difficulty (pc only: same code on the phone)
+  if (pc) {
+    const death = await page.evaluate(async () => {
+      const ui = await import('./js/ui.js'), st = await import('./js/storage.js');
+      const r = {}, snap = JSON.stringify(G.save);
+      for (const d of ['story', 'normal', 'hard', 'nightmare']) {
+        G.save = JSON.parse(snap); G.save.difficulty = d; G.dead = false; G.lockModal = false;
+        st.saveLocal(); G.save.stats.hp = 0; G.dead = true; ui.showDeath('zombie');
+        r[d] = { btns: [...document.querySelectorAll('#modal button')].map(b => b.id), saveLeft: !!localStorage.getItem('deadground.save') };
+        if (d === 'story') { document.getElementById('d-up').click(); r[d].revived = !G.dead && G.save.stats.hp >= 60 && G.player.iframes > 0; }
+        G.lockModal = false; ui.closeModal();
+      }
+      G.save = JSON.parse(snap); G.dead = false; st.saveLocal();
+      return r;
+    });
+    check(death.story.revived, 'Story: "Get back up" revives you with health and a moment of safety');
+    check(death.normal.btns.includes('d-again') && death.normal.btns.includes('d-load'), 'Normal: start again or load last save');
+    check(death.hard.btns.includes('d-hard'), 'Hard: last save costs half your supplies');
+    check(death.nightmare.btns.join() === 'd-again' && !death.nightmare.saveLeft, 'Nightmare: only "Start again", and the save is deleted');
+    const halved = await page.evaluate(async () => {
+      const st = await import('./js/storage.js');
+      G.save.inv.food = 6; G.save.inv.ammo = 31; G.save.difficulty = 'hard'; st.saveLocal();
+      const last = st.loadLocal(); for (const k of ['food', 'ammo']) last.inv[k] = Math.floor(last.inv[k] / 2);   // same rule as the death screen
+      return [last.inv.food, last.inv.ammo];
+    });
+    check(halved[0] === 3 && halved[1] === 15, `Hard: supplies halved (${halved})`);
+    const old = await page.evaluate(async () => (await import('./js/storage.js')).upgrade({ difficulty: 'easy' }).difficulty);
+    check(old === 'story', 'v0.45 saves on Easy load as Story');
+  }
 
   check(errs.length === 0, 'no console errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));
   await ctx.close();

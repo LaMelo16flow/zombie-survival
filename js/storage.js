@@ -22,7 +22,7 @@ function merge(base, data) {
   for (const k of Object.keys(data || {})) out[k] = k in base ? merge(base[k], data[k]) : data[k];
   return out;
 }
-export const upgrade = data => { const s = merge(newSave(), data); s.version = VERSION; return s; };
+export const upgrade = data => { const s = merge(newSave(), data); if (s.difficulty === 'easy') s.difficulty = 'story'; s.version = VERSION; return s; };
 
 export function saveLocal() {
   if (!G.save || G.dead) return;

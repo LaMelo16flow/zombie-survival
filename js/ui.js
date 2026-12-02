@@ -1,4 +1,6 @@
 import { consumeKey } from './input.js';
+import { DIFFICULTY } from './difficulty.js';
+import { loadLocal, clearLocal } from './storage.js';
 import { G, newSave } from './state.js';
 import { clockText, isNight } from './daynight.js';
 import { pressed, addTouchButton } from './input.js';
@@ -92,15 +94,40 @@ export function initHUD() {
 }
 
 export function showDeath(cause) {
-  const s = G.save;
+  const s = G.save, death = (DIFFICULTY[s.difficulty] || DIFFICULTY.normal).death;
   showModal(`<div class="panel center death"><h2>YOU DIED</h2>
     <p>${cause === 'zombie' ? 'The dead got you.' : cause === 'starving' ? 'Hunger and thirst took you.' : cause === 'raider' ? 'Raiders cut you down.' : cause === 'crash' ? 'You crashed.' : cause === 'wolf' ? 'The wolves got you.' : cause === 'explosion' ? 'Blown apart by an exploder.' : cause === 'boss' ? 'The boss was too strong — this time.' : cause === 'acid' ? 'Melted by acid.' : cause === 'cold' ? 'You froze to death.' : cause === 'boar' ? 'A boar gored you.' : 'You did not make it.'}</p>
     <p>Survived to day ${s.world.day} · ${s.stats.kills} zombies killed</p>
-    <button class="primary" id="d-again">Start again</button> <button id="d-load">Load last save</button></div>`);
+    ${DEATH_TEXT[death]}
+    ${DEATH_BUTTONS[death]}</div>`);
   G.lockModal = true;
-  $('d-again').onclick = () => G.newGame();
-  $('d-load').onclick = () => location.reload();   // title screen offers Continue from the last autosave
+  const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
+  on('d-again', () => G.newGame());
+  on('d-load', () => location.reload());   // title screen offers Continue from the last autosave
+  on('d-up', () => {                       // Story: get back up where you fell
+    const st = s.stats; st.hp = Math.max(st.hp, 60); st.hunger = Math.max(st.hunger, 40); st.thirst = Math.max(st.thirst, 40);
+    G.player.iframes = 4; G.dead = false; G.lockModal = false; closeModal(); toast('You got back up.');
+  });
+  on('d-hard', () => {                     // Hard: last save, minus half of every supply
+    const last = loadLocal();
+    if (last) { const inv = last.inv; for (const k of [...Object.keys(ITEMS), 'ammo']) if (typeof inv[k] === 'number') inv[k] = Math.floor(inv[k] / 2);
+      try { localStorage.setItem('deadground.save', JSON.stringify(last)); } catch {} }
+    location.reload();
+  });
+  if (death === 'permadeath') clearLocal();
 }
+const DEATH_TEXT = {
+  revive: '<p>Story: you can get back up right here.</p>',
+  reload: '',
+  halve: '<p>Hard: going back to your last save costs half of your supplies.</p>',
+  permadeath: '<p><b>Nightmare: this survivor is gone, and so is the save.</b></p>'
+};
+const DEATH_BUTTONS = {
+  revive: '<button class="primary" id="d-up">Get back up</button> <button id="d-load">Load last save</button>',
+  reload: '<button class="primary" id="d-again">Start again</button> <button id="d-load">Load last save</button>',
+  halve: '<button class="primary" id="d-hard">Last save (lose half your supplies)</button> <button id="d-again">Start again</button>',
+  permadeath: '<button class="primary" id="d-again">Start again</button>'
+};
 
 export function showModal(html, cls = '') { const m = $('modal'); m.className = 'screen ' + cls; m.innerHTML = html; G.paused = true; document.exitPointerLock?.(); }
 
