@@ -1,3 +1,4 @@
+import { consumeKey } from './input.js';
 import { G, newSave } from './state.js';
 import { clockText, isNight } from './daynight.js';
 import { pressed, addTouchButton } from './input.js';
@@ -116,7 +117,10 @@ export function showHub(tab, html) {
   hubTab = tab;
   const KEYS = { bag: 'I', craft: 'C', build: 'B', map: 'M', missions: 'O', people: 'L', crew: 'Q', skills: 'K', journal: 'J', system: 'P' }, pc = G.view?.device === 'pc';
   const rail = HUB.map(([id, label, ic]) => `<button data-hub="${id}" class="${id === tab ? 'on' : ''}">${icon(ic)}<span>${label}</span>${pc ? `<kbd>${KEYS[id]}</kbd>` : ''}</button>`).join('');
-  showModal(`<div class="hub"><nav class="rail">${rail}<button class="close" data-hub="close">${icon('x')}<span>Close</span></button></nav>${html}</div>`);
+  // v0.44 "field kit": survivor card · tabs across the top · clock + close; content gets the whole screen below
+  const st = G.save.stats, lvl = st.level || 1, xpNeed = Math.round(100 * Math.pow(lvl, 1.35)), name = G.save.player?.name || 'Survivor';
+  const me = `<div class="kit-me"><div class="kit-av">${esc(name[0] || 'S')}</div><div><b>${esc(name)}</b><small>Level ${lvl}${st.points ? ` · <em>${st.points} skill point${st.points > 1 ? 's' : ''}</em>` : ''}</small><i class="kit-xp"><u style="width:${Math.min(100, (st.xp || 0) / xpNeed * 100)}%"></u></i></div></div>`;
+  showModal(`<div class="hub kit"><header class="kit-top">${me}<nav class="rail">${rail}</nav><div class="kit-end"><span class="kit-clock">${icon(isNight() ? 'moon' : 'sun')}${clockText()}</span><button class="close kit-x" data-hub="close" aria-label="Close">${icon('x')}</button></div></header><section class="kit-body tab-${tab}">${html}</section></div>`, 'kitwrap');
   document.querySelectorAll('[data-hub]').forEach(b => b.onclick = () => { const id = b.dataset.hub; if (id === 'close') return closeModal(); HUB.find(h => h[0] === id)[3](); });
 }
 export function openHub(tab = hubTab) { (HUB.find(h => h[0] === tab) || HUB[0])[3](); }
@@ -204,37 +208,43 @@ const GROUPS = [
   ['Materials', ['wood', 'stone', 'scrap', 'metal', 'cloth', 'hide', 'leather', 'bone', 'herbs', 'seeds', 'rope', 'fuel']],
   ['Ammo', ['ammo', 'bolts']]
 ];
+const TIER = ['common', 'uncommon', 'rare', 'epic'], TIER_NAME = ['Common', 'Uncommon', 'Rare', 'Epic'];
+const bar = (label, v) => `<div class="kit-stat"><span>${label}</span><i><u style="width:${Math.round(Math.max(0.06, Math.min(1, v)) * 100)}%"></u></i></div>`;
 export function openInventory() {
-  const inv = G.save.inv; G.emit('bagOpened');
-  const card = k => { const it = ITEMS[k]; return `<div class="item"><div class="ic">${icon(it.icon)}</div><div class="n">${inv[k] || 0}</div><div class="l">${it.name}</div>
-    ${it.use ? `<button class="small" data-use="${k}" ${inv[k] ? '' : 'disabled'}>${it.use.label}</button>` : ''}</div>`; };
-  const groups = GROUPS.map(([title, keys]) => { const have = keys.filter(k => inv[k] > 0 || ['food', 'water'].includes(k)); return have.length ? `<h3>${title}</h3><div class="items">${have.map(card).join('')}</div>` : ''; }).join('');
-  const eq = (label, ic, list, cur, table, kind) => `<div class="row"><span>${icon(ic)} ${label}</span><span>${[...new Set([...(list || []), cur].filter(Boolean))].map(k =>
-    `<button class="small ${k === cur ? 'primary' : ''}" data-eq="${kind}:${k}">${(table[k] || {}).name || k}</button>`).join(' ') || '—'}</span></div>`;
-  showHub('bag', `<div class="panel"><h2>Backpack</h2>
-    <h3>Equipped</h3>
-    ${eq('Melee', 'bat', inv.ownedMelee, inv.melee, MELEE, 'melee')}
-    ${eq('Ranged', 'gun', inv.ownedGuns, inv.gun, GUNS, 'gun')}
-    ${eq('Armour', 'shield', inv.ownedArmor, inv.armor, ARMOR, 'armor')}
-    ${groups}
-    ${G.extraInventory ? G.extraInventory() : ''}
-    <button class="primary" id="inv-close">Close</button> <button id="inv-craft">Crafting</button></div>`);
+  const inv = G.save.inv, st = G.save.stats; G.emit('bagOpened');
+  // loadout: one big card per slot, with stats; other owned weapons as chips to swap
+  const slot = (kind, label, ic, list, cur, table, stats) => {
+    const it = table[cur] || null, tier = it?.tier ?? 0, own = [...new Set([...(list || []), cur].filter(Boolean))];
+    return `<div class="kit-slot t-${TIER[Math.min(3, tier)]}">
+      <div class="kit-slot-h"><span class="kit-ic">${icon(ic)}</span><div><small>${label}</small><b>${it ? it.name : 'Nothing'}</b>${it ? `<em>${TIER_NAME[Math.min(3, tier)]}</em>` : ''}</div></div>
+      ${it ? stats(it) : '<p class="kit-dim">Find or craft one.</p>'}
+      ${own.length > 1 ? `<div class="kit-chips">${own.map(k => `<button class="${k === cur ? 'on' : ''}" data-eq="${kind}:${k}">${(table[k] || {}).name || k}</button>`).join('')}</div>` : ''}
+    </div>`;
+  };
+  const loadout = slot('melee', 'Melee', 'bat', inv.ownedMelee, inv.melee || 'fists', MELEE, w => bar('Damage', w.dmg / 70) + bar('Speed', (0.85 - w.cd) / 0.4) + bar('Reach', w.range / 3.1))
+    + slot('gun', 'Ranged', 'gun', inv.ownedGuns, inv.gun, GUNS, g => bar('Damage', g.dmg * (g.pellets || 1) / 132) + bar('Fire rate', (1.2 - g.cd) / 0.9) + `<div class="kit-stat"><span>Ammo</span><b>${inv[g.ammo] || 0}</b></div>`)
+    + slot('armor', 'Armour', 'shield', inv.ownedArmor, inv.armor && inv.armor !== 'none' ? inv.armor : null, ARMOR, a => bar('Protection', a.block / 0.45));
+  const vit = (k, label, ic, v, max = 100) => `<div class="kit-vit v-${k}">${icon(ic)}<div><small>${label}</small><i><u style="width:${Math.max(0, Math.min(100, v / max * 100))}%"></u></i></div><b>${Math.round(v)}</b></div>`;
+  const vitals = vit('hp', 'Health', 'heart', st.hp, st.maxHp) + vit('food', 'Food', 'food', st.hunger) + vit('water', 'Water', 'water', st.thirst) + vit('stam', 'Stamina', 'bolt', st.stamina);
+  const tile = k => { const it = ITEMS[k]; if (!it) return ''; const n = inv[k] || 0;
+    return `<div class="kit-tile${n ? '' : ' empty'}"><span class="kit-ic">${icon(it.icon)}</span><em>${n}</em><b>${it.name}</b>${it.use ? `<button data-use="${k}" ${n ? '' : 'disabled'}>${it.use.label}</button>` : ''}</div>`; };
+  const groups = GROUPS.map(([title, keys]) => { const have = keys.filter(k => inv[k] > 0 || ['food', 'water'].includes(k)); return have.length ? `<h3>${title}</h3><div class="kit-grid">${have.map(tile).join('')}</div>` : ''; }).join('');
+  showHub('bag', `<div class="kit-bag"><aside class="kit-load"><h2>Loadout</h2>${loadout}</aside>
+    <div class="kit-sup"><div class="kit-vits">${vitals}</div>${groups || '<p class="kit-dim">Your bag is empty. Search crates in towns.</p>'}${G.extraInventory ? G.extraInventory() : ''}
+    <div class="kit-actions"><button id="inv-craft">${icon('hammer')} Crafting</button></div></div></div>`);
   document.querySelectorAll('[data-use]').forEach(b => b.onclick = () => {
     const k = b.dataset.use; if (!inv[k]) return;
     inv[k]--; const st = G.save.stats, hp0 = st.hp; ITEMS[k].use.fx(st); if (st.hp > hp0) st.hp = Math.min(st.maxHp, hp0 + (st.hp - hp0) * (G.skillMul?.('heal') || 1)); toast(`${ITEMS[k].name}: <b>${ITEMS[k].use.msg}</b>`); G.sfx?.pickup(); openInventory();
   });
   document.querySelectorAll('[data-eq]').forEach(b => b.onclick = () => { const [kind, k] = b.dataset.eq.split(':'); inv[kind] = k; openInventory(); });
-  $('inv-close').onclick = closeModal;
   $('inv-craft').onclick = () => G.openCrafting?.();
 }
 
 /* ---------- Map ---------- */
 export function openMap() {
-  const wide = innerWidth > 760 && innerHeight > 500, size = Math.max(200, Math.min(innerWidth - (wide ? 330 : 70), innerHeight - (wide ? 160 : 230)));
-  showHub('map', `<div class="panel"><h2>Map</h2>
-    <canvas id="mapc" width="${size}" height="${size}" style="display:block;margin:0 auto;width:min(100%, ${size}px);aspect-ratio:1;border-radius:16px;background:#2a3b33;border:1px solid rgba(255,255,255,.2)"></canvas>
-    <p style="font-size:12px;opacity:.7">Only places you have found are named. ${G.mapLegend ? G.mapLegend() : ''}</p>
-    <button class="primary" id="map-close">Close</button></div>`);
+  const wide = innerWidth > 760, size = Math.max(220, Math.min(innerWidth - (wide ? 360 : 32), innerHeight - (wide ? 120 : 170)));
+  showHub('map', `<div class="kit-map"><canvas id="mapc" width="${size}" height="${size}" style="width:${size}px;height:${size}px"></canvas>
+    <aside><h2>Map</h2><p class="kit-dim">Only places you have found are named.</p>${G.mapLegend ? `<div class="kit-legend">${G.mapLegend()}</div>` : ''}<button class="primary" id="map-close">Close</button></aside></div>`);
   const c = $('mapc').getContext('2d'), k = size / WORLD_SIZE, toM = v => (v + WORLD_SIZE / 2) * k;
   c.imageSmoothingEnabled = true; c.drawImage(mapImage(), 0, 0, size, size);
   c.font = '800 12px sans-serif';
@@ -259,7 +269,20 @@ export const uiSystem = {
   }
 };
 // Close windows with the same key
-addEventListener('keydown', e => { if (G.paused && !document.querySelector('#modal input:focus') && ['KeyI', 'KeyM', 'KeyH', 'KeyC', 'KeyO', 'KeyJ', 'KeyK', 'Escape'].includes(e.code) && !G.dead && !G.lockModal) closeModal(); });
+// Menu keys while a menu is open: the same key closes it, another menu key switches tab, Escape closes.
+// Story decisions and endings (G.lockModal) can't be closed this way. Text fields keep their letters.
+const HUB_KEYS = { KeyI: 'bag', KeyC: 'craft', KeyM: 'map', KeyO: 'missions', KeyL: 'people', KeyQ: 'crew', KeyK: 'skills', KeyJ: 'journal', KeyP: 'system' };
+addEventListener('keydown', e => {
+  if (!G.paused || G.dead || G.lockModal || $('modal').classList.contains('hidden')) return;
+  if (document.querySelector('#modal .choices [data-c]')) return;   // a story decision has to be answered
+  const typing = document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'TEXTAREA';
+  if (e.code === 'Escape') { document.activeElement?.blur?.(); closeModal(); consumeKey(e.code); return; }
+  if (typing) return;
+  const tab = HUB_KEYS[e.code]; if (!tab) return;
+  const inHub = !!document.querySelector('#modal .hub');
+  if (!inHub || tab === hubTab) closeModal(); else openHub(tab);      // outside the hub (e.g. 'found a faction'), a menu key just closes the dialog
+  consumeKey(e.code);
+});
 
 /* ---------- Choice dialog (used by factions and story) ---------- */
 // choices: [{ label, fn, disabled?, note? }]

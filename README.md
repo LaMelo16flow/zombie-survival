@@ -79,6 +79,7 @@ Full development notes for each version: [DEVLOG.md](DEVLOG.md)
 - **v0.40** — characters pass 2: one smooth sculpted head, new eyes with coloured irises and lash lines, nose, lips and ears; deeper chest, real shoulders, fuller legs; baked soft shading and clothing details; relaxed natural standing pose instead of a mannequin stance
 - **v0.41** — smoother animation: every pose blends into the next, lean when speeding up or stopping, head leads turns, jump stretches, tucks and reaches through the arc, softer landings; fixed arm directions in aiming, jumping and climbing poses
 - **v0.42** — world & graphics: dense swaying grass around you, sculpted trees, mossy rocks; time-of-day colour grade, sharper shadows, softer flashlight; houses with windows, pitched roofs and chimneys, detailed wrecked cars, street lamps, power lines and picket fences; dust puffs, blood pools, scorch marks, campfires, rain splashes
+- **v0.44** — new menus: one frame for every menu with your level and XP, weapon cards with stat bars and tiers, recipe cards that show what's missing; menu keys open, switch and close tabs, Escape closes pause; bigger hospital horde
 - **v0.43** — combat: light combos with finishers, heavy attacks (HEAVY button / H), weapon move sets, specials (light-light-heavy), shove, plunge, roll counter, slow-motion finishers; zombies telegraph attacks, grab you (mash to escape), runners dodge, brutes charge, armoured zombies block with shields
 
 ## Saving to GitHub

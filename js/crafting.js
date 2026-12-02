@@ -63,25 +63,25 @@ export function openCrafting(focus) {
   if (focus) tab = { bench: 'Weapons', forge: 'Weapons', fire: 'Cooking', smoke: 'Cooking', tanning: 'Materials' }[focus] || tab;
   const inv = G.save.inv;
   const list = RECIPES.filter(r => r.cat === tab && !(r.have && r.have()));
-  const rows = list.map((r, i) => {
-    const okStation = stationNear(r.station), okMat = has(r.needs) && (!r.cond || r.cond());
-    const needs = Object.entries(r.needs).map(([k, v]) => `<span style="color:${(inv[k] || 0) >= v ? 'inherit' : '#ff8a8a'}">${v} ${nameOf(k).toLowerCase()} (${inv[k] || 0})</span>`).join(', ')
-      + (r.cond && !r.cond() ? ', <span style="color:#ff8a8a">lake water</span>' : '');
-    return `<div class="row"><span><b>${r.name}</b><br><small style="opacity:.75">${needs}${r.station ? ` · <span style="color:${okStation ? '#7ad35a' : '#ff8a8a'}">${STATION_NAME[r.station]}${okStation ? ' ✓' : ' needed'}</span>` : ''}</small></span>
-      <button class="small ${okStation && okMat ? 'primary' : ''}" data-r="${RECIPES.indexOf(r)}" ${okStation && okMat ? '' : 'disabled'}>Craft</button></div>`;
-  }).join('') || '<p style="opacity:.7">Nothing new to craft here — you own everything in this list.</p>';
-  showHub('craft', `<div class="panel"><h2>Crafting</h2>
-    <div class="tabs">${CATS.map(c => `<button class="small ${c === tab ? 'on' : ''}" data-t="${c}">${c}</button>`).join('')}</div>
-    ${rows}
-    <p style="font-size:12px;opacity:.65">Stations nearby: ${['bench', 'fire', 'forge', 'tanning', 'smoke'].filter(s => stationNear(s)).map(s => STATION_NAME[s]).join(', ') || 'none — build them with B'}</p>
-    <button id="cr-close">Close</button></div>`);
+  const CAT_IC = { Basics: 'cloth', Weapons: 'bat', Armour: 'shield', Medicine: 'meds', Materials: 'wood', Cooking: 'meat' };
+  const cards = list.map(r => {
+    const okStation = stationNear(r.station), okMat = has(r.needs) && (!r.cond || r.cond()), ok = okStation && okMat;
+    const chips = Object.entries(r.needs).map(([k, v]) => `<span class="${(inv[k] || 0) >= v ? 'ok' : 'no'}">${nameOf(k)} <b>${inv[k] || 0}/${v}</b></span>`).join('')
+      + (r.cond && !r.cond() ? '<span class="no">Lake water</span>' : '')
+      + (r.station ? `<span class="st ${okStation ? 'ok' : 'no'}">${STATION_NAME[r.station]}${okStation ? '' : ' needed'}</span>` : '');
+    return `<div class="kit-recipe${ok ? ' ready' : ''}"><div class="kit-recipe-h"><span class="kit-ic">${icon(CAT_IC[r.cat] || 'hammer')}</span><b>${r.name}</b></div>
+      <div class="kit-need">${chips}</div><button class="${ok ? 'primary' : ''}" data-r="${RECIPES.indexOf(r)}" ${ok ? '' : 'disabled'}>${ok ? 'Craft' : 'Missing items'}</button></div>`;
+  }).join('') || '<p class="kit-dim">Nothing new to craft here — you own everything in this list.</p>';
+  showHub('craft', `<div class="kit-craft"><div class="kit-head"><h2>Crafting</h2>
+    <div class="kit-cats">${CATS.map(c => `<button class="${c === tab ? 'on' : ''}" data-t="${c}">${icon(CAT_IC[c] || 'hammer')}${c}</button>`).join('')}</div></div>
+    <div class="kit-recipes">${cards}</div>
+    <p class="kit-dim">Stations nearby: ${['bench', 'fire', 'forge', 'tanning', 'smoke'].filter(s => stationNear(s)).map(s => STATION_NAME[s]).join(', ') || 'none — build them with B'}</p></div>`);
   document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { tab = b.dataset.t; openCrafting(); });
   document.querySelectorAll('[data-r]').forEach(b => b.onclick = () => {
     const r = RECIPES[+b.dataset.r];
     for (const [k, v] of Object.entries(r.needs)) inv[k] -= v;
     r.pay?.(); r.give(); sfx.pickup(); toast(`Crafted <b>${r.name}</b>`); G.emit('crafted', r); openCrafting();
   });
-  document.getElementById('cr-close').onclick = closeModal;
 }
 
 export const craftingSystem = {

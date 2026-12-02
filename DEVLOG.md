@@ -7,6 +7,32 @@ Every round follows the same loop: **playtest → pick the biggest problems → 
 
 ---
 
+## v0.44 — New menus and menu key fixes
+
+**Why:** Melo asked for a play-test and bug fixes, and said the menus weren't good enough. He told me to look at top games and come up with something better.
+
+**Changes**
+- **New menu frame.** Every menu now opens in one frame: your name, level, skill points and XP bar on the left, a tab bar across the top (each tab shows its key), and the clock and a close button on the right.
+- **Backpack.** Your melee weapon, gun and armour sit on cards with damage, speed and reach bars, coloured by tier (common, uncommon, rare, epic). Tap another owned weapon on the card to swap. Health, food, water and energy sit along the top, and supplies are a grid of tiles with Eat, Drink, Heal or Use buttons.
+- **Crafting.** Recipes are cards grouped by category. Each card shows what it needs, green when you have enough and red when you don't, and the button says "Missing items" until you do.
+- **Map.** The map sits next to a legend instead of under it.
+- **Menu keys.** Pressing a menu key (I, C, M, O, L, Q, K, J, P) opens that tab, pressing it again closes the menu, and pressing a different one switches tabs. Escape closes any menu, including pause. Before this, L, Q and P did nothing while a menu was open, and the key press that closed a menu sometimes opened it again.
+- **Story choices** still can't be skipped with a key; you have to pick an answer.
+- **St. Mary's Hospital** now has 10 zombies waiting instead of 7.
+
+**Tested**
+- Full system tour: all nine menus open on the right tab and close with their key; pause closes with Escape; build mode, a house interior, driving, getting out, swimming and a night fight all work. No console errors.
+- Menus at phone size (844×390): nothing overlaps and the map sits beside its legend.
+- Checked all 13 drivable cars and all 26 parked cars for trees or walls around them: none are stuck in a forest.
+
+**Not changed**
+- Hoodie shoulders: I tried two tweaks and both looked worse, so they're back to how they were.
+- I couldn't reproduce cars spawning in forests. If you've seen one, tell me where.
+
+**Next — v0.45:** phone experience and difficulty levels.
+
+---
+
 ## v0.43 — Combat: combos, weapon move sets, special moves, smarter zombies
 
 **Why:** Melo said "the fight is boring." He chose all four fixes: combo chains, weapon move sets, special moves, smarter zombie fights. On phones he chose a separate heavy button.

@@ -4,6 +4,7 @@ export const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 
 const keys = new Set();
 const held = new Set();      // actions currently held
 const pressedQ = new Set();  // actions pressed this frame
+const blocked = new Set();   // keys used up by a menu: ignored until released
 export const input = { mx: 0, mz: 0, lookX: 0, lookY: 0, enabled: false };
 
 const KEYMAP = {
@@ -15,6 +16,8 @@ const KEYMAP = {
 };
 
 export function pressed(a) { return pressedQ.has(a); }
+// a key that just closed or switched a menu must not also act in the game (e.g. Escape reopening the pause menu)
+export function consumeKey(code) { blocked.add(code); const a = KEYMAP[code]; if (a) { pressedQ.delete(a); held.delete(a); } }
 export function down(a) { return held.has(a); }
 export function endFrame() { pressedQ.clear(); input.lookX = 0; input.lookY = 0; }
 function press(a) { if (!held.has(a)) pressedQ.add(a); held.add(a); }
@@ -22,11 +25,11 @@ function release(a) { held.delete(a); }
 
 export function initInput(canvas) {
   addEventListener('keydown', e => {
-    const a = KEYMAP[e.code]; if (!a) return;
+    const a = KEYMAP[e.code]; if (!a || blocked.has(e.code)) return;
     if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
     keys.add(e.code); press(a); e.preventDefault();
   });
-  addEventListener('keyup', e => { const a = KEYMAP[e.code]; if (!a) return; keys.delete(e.code); release(a); });
+  addEventListener('keyup', e => { blocked.delete(e.code); const a = KEYMAP[e.code]; if (!a) return; keys.delete(e.code); release(a); });
   addEventListener('blur', () => { keys.clear(); held.clear(); });
 
   // Mouse look with pointer lock

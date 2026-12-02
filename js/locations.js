@@ -451,7 +451,7 @@ export const locationSystem = {
       // A horde waits in dangerous places when you arrive
       if (d < L.r + 60 && d > L.r + 30 && !L.faction && !L._spawned) {
         L._spawned = true;
-        const n = { military: 10, hospital: 7, mall: 8, lab: 6, town: 6, police: 8, apartment: 6, school: 7, city: 14, gunshop: 8, offices: 8, lodge: 6, radar: 8, bayou: 6, mill: 5 }[L.type] || 3;
+        const n = { military: 10, hospital: 10, mall: 8, lab: 6, town: 6, police: 8, apartment: 6, school: 7, city: 14, gunshop: 8, offices: 8, lodge: 6, radar: 8, bayou: 6, mill: 5 }[L.type] || 3;
         spawnGroup(L.x, L.z, n, L.type === 'military' ? ['walker', 'runner', 'brute'] : ['walker', 'walker', 'runner']);
       }
       if (d > L.r + 200) L._spawned = false;
