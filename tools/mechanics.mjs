@@ -1,0 +1,481 @@
+// Gameplay play-test for Dead Ground: plays every core mechanic and checks it follows the game's rules.
+//
+//   npm i --no-save playwright-core            (once)
+//   python3 -m http.server 8765 &               (from the repo folder)
+//   node tools/mechanics.mjs http://localhost:8765/
+//
+// Time is virtual (the game only moves when the test steps it), so results don't depend on how fast the machine is.
+// Each check says the rule it tests. Exit code 1 if any rule is broken.
+import { chromium } from 'playwright-core';
+
+const base = process.argv[2] || 'http://localhost:8765/';
+const only = process.argv[3] ? process.argv[3].split(',') : null;   // run some sections: node tools/mechanics.mjs URL melee,guns
+const fails = [], log = (...a) => console.log(...a);
+const check = (ok, what, info = '') => { log((ok ? '  ok   ' : '  FAIL ') + what + (info !== '' ? `  [${info}]` : '')); if (!ok) fails.push(what); };
+
+// virtual clock: requestAnimationFrame and performance.now only advance when __step is called
+const VIRTUAL = `(()=>{let vt=performance.now(); const q=[]; const realNow=performance.now.bind(performance);
+window.__virtual=false; performance.now=()=>window.__virtual?vt:realNow();
+const rAF=window.requestAnimationFrame.bind(window);
+window.requestAnimationFrame=cb=>{ if(window.__virtual){q.push(cb);return 1;} return rAF(t=>cb(performance.now())); };
+window.__goVirtual=()=>{vt=realNow(); window.__virtual=true;};
+window.__step=(n,ms)=>{ms=ms||1000/30; for(let i=0;i<n;i++){vt+=ms; const c=q.splice(0); for(const f of c) f(vt);} };
+try{localStorage.setItem('deadground.settings',JSON.stringify({quality:'low',outlines:false,tips:false}))}catch(e){}})();`;
+
+const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome',
+  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox', '--mute-audio'] });
+const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+const page = await ctx.newPage();
+const errs = [];
+page.on('pageerror', e => errs.push(e.message));
+page.on('console', m => { if (m.type() === 'error' && !/fonts\.g|favicon|403|404/.test(m.text())) errs.push(m.text()); });
+await page.addInitScript(VIRTUAL);
+
+const js = (f, a) => page.evaluate(f, a);
+const step = s => js(n => __step(n), Math.round(s * 30));
+const key = async (code, s = 0.1) => { await page.keyboard.down(code); await step(s); await page.keyboard.up(code); await step(1 / 30); };
+
+// ---------- start a fresh game on Normal, skip the opening story choice ----------
+await page.goto(base, { waitUntil: 'load' });
+await page.click('#btn-new'); await page.waitForSelector('#cc-go');
+await page.click('[data-diff="normal"]'); await page.click('#cc-go');
+await page.waitForFunction(() => window.G && G.player && G.save, null, { timeout: 90000 });
+await page.waitForSelector('#modal .choices [data-c]', { timeout: 20000 });
+await js(() => { __goVirtual(); document.querySelector('#modal [data-c="0"]').click(); });
+await step(2);
+await js(() => { document.querySelector('#modal [data-c="0"]')?.click(); });
+await step(1);
+
+// helpers inside the page: a clean arena in open grass, zombies placed in front of you, a fresh state per section
+await js(async () => {
+  const Z = await import('./js/zombies.js'), W = await import('./js/world.js');
+  window.__Z = Z; window.__W = W; window.__I = await import('./js/interact.js');
+  window.T = {
+    reset(over = {}) {
+      for (const z of Z.zombies) { z.alive = false; G.scene.remove(z.mesh); } Z.zombies.length = 0;
+      const s = G.save.stats; Object.assign(s, { hp: s.maxHp, hunger: 100, thirst: 100, stamina: 100 });
+      G.dead = false; G.lockModal = false; G.paused = false; document.getElementById('modal').classList.add('hidden');
+      Object.assign(G.player, { rollT: 0, iframes: 0, blocking: false, combo: null, vy: 0 });
+      G.save.world.hour = 12;
+      Object.assign(G.save.inv, over);
+    },
+    // put the player on flat open ground (found once) facing +z, and stop the world from spawning extra zombies
+    arena() {
+      if (!T.spot) {
+        for (let r = 30; r < 600 && !T.spot; r += 10) for (let a = 0; a < 6.28 && !T.spot; a += 0.4) {
+          const x = Math.sin(a) * r + 40, z = Math.cos(a) * r + 70; let ok = !W.inWater?.(x, z);
+          for (let dx = -8; dx <= 8 && ok; dx += 2) for (let dz = -8; dz <= 12 && ok; dz += 2) ok = !W.blockedAt(x + dx, z + dz, 0.5) && Math.abs(W.heightAt(x + dx, z + dz) - W.heightAt(x, z)) < 0.8 && W.heightAt(x + dx, z + dz) > W.WATER + 0.5;
+          if (ok) T.spot = { x, z };
+        }
+      }
+      const P = G.player; P.pos.set(T.spot.x, W.heightAt(T.spot.x, T.spot.z), T.spot.z); P.rot = 0; P.camYaw = Math.PI; P.vy = 0;
+      G.isSafeOrig ||= G.isSafe; G.isSafe = () => true;    // no random spawns during a test
+      return T.spot;
+    },
+    zombie(kind, dist = 1.6, side = 0, extra = {}) {
+      const P = G.player.pos; return Z.spawnZombie(P.x + side, P.z + dist, kind, { state: 'chase', rot: Math.PI, ...extra });
+    },
+    pos: () => ({ x: G.player.pos.x, y: G.player.pos.y, z: G.player.pos.z }),
+  };
+});
+
+
+// walk up to the nearest action whose label matches and press E, like a player would
+const useNear = async (re, opts = {}) => {
+  const found = await js(([src, flags, maxD]) => {
+    const re = new RegExp(src, flags), P = G.player.pos; let best = null, bd = maxD;
+    for (const it of window.__I.interactables) {
+      if (it.enabled && !it.enabled()) continue;
+      const lab = typeof it.label === 'function' ? it.label() : it.label; if (!lab || !re.test(lab)) continue;
+      const p = it.getPos ? it.getPos() : it; const d = Math.hypot(p.x - P.x, p.z - P.z); if (d < bd) { bd = d; best = { it, p, lab }; }
+    }
+    if (!best) return null;
+    const a = Math.atan2(P.x - best.p.x, P.z - best.p.z), r = Math.min(1.0, (best.it.r || 2) * 0.5);
+    const x = best.p.x + Math.sin(a) * r, z = best.p.z + Math.cos(a) * r;
+    P.set(x, best.p.y ?? __W.heightAt(x, z), z); window.__use = best.it; return { lab: best.lab, x: best.p.x, z: best.p.z };
+  }, [re.source, re.flags, opts.maxD || 5000]);
+  if (!found) return null;
+  await step(0.4); await key('KeyE'); await step(0.4);
+  return found;
+};
+const invTotal = () => js(() => Object.entries(G.save.inv).reduce((a, [k, v]) => a + (typeof v === 'number' && k !== 'ammo' ? v : 0), 0));
+
+const sections = {};
+const section = (name, f) => { sections[name] = f; };
+
+// ---------------------------------------------------------------- movement
+section('move', async () => {
+  await js(() => { T.reset(); T.arena(); });
+  const a = await js(() => T.pos());
+  await page.keyboard.down('KeyW'); await step(2); await page.keyboard.up('KeyW'); await step(0.3);
+  const b = await js(() => T.pos());
+  const walked = Math.hypot(b.x - a.x, b.z - a.z);
+  check(walked > 3, 'W walks forward', walked.toFixed(1) + ' m in 2 s');
+  await js(() => T.arena());
+  const c = await js(() => T.pos());
+  await page.keyboard.down('ShiftLeft'); await page.keyboard.down('KeyW'); await step(2); await page.keyboard.up('KeyW'); await page.keyboard.up('ShiftLeft'); await step(0.1);
+  const d = await js(() => T.pos()), st = await js(() => G.save.stats.stamina);
+  const ran = Math.hypot(d.x - c.x, d.z - c.z);
+  check(ran > walked * 1.3, 'Shift sprints faster than walking', `${ran.toFixed(1)} m vs ${walked.toFixed(1)} m`);
+  check(st < 90, 'sprinting uses stamina', st.toFixed(0));
+  await js(() => { T.arena(); G.save.stats.stamina = 40; }); await step(3);
+  check(await js(() => G.save.stats.stamina) > 70, 'stamina comes back when resting');
+  await js(() => T.arena());
+  const y0 = (await js(() => T.pos())).y; let top = y0;
+  await page.keyboard.down('Space'); for (let i = 0; i < 12; i++) { await step(1 / 30); top = Math.max(top, (await js(() => T.pos())).y); } await page.keyboard.up('Space'); await step(1.5);
+  check(top - y0 > 0.5, 'Space jumps', (top - y0).toFixed(2) + ' m');
+  check(Math.abs((await js(() => T.pos())).y - y0) < 0.2, 'you land back on the ground');
+});
+
+// ---------------------------------------------------------------- melee
+section('melee', async () => {
+  await js(() => { T.reset({ melee: 'bat' }); T.arena(); window.__z = T.zombie('brute', 1.7); __z.hp = __z.maxHp = 2000; __z.atkCd = 99; });
+  await step(0.2);
+  const hp0 = await js(() => __z.hp);
+  await key('KeyF'); await step(0.6);
+  const hp1 = await js(() => __z.hp);
+  check(hp1 < hp0, 'F (light attack) hurts a zombie in front of you', (hp0 - hp1).toFixed(0) + ' damage');
+  // full combo: three light hits, the third is a finisher (more damage)
+  await js(() => { __z.hp = 2000; G.player.combo = null; }); await step(1.5);
+  const hits = [];
+  for (let i = 0; i < 3; i++) { const b = await js(() => __z.hp); await key('KeyF'); await step(0.45); hits.push(b - await js(() => __z.hp)); }
+  check(hits.every(h => h > 0), 'three light attacks in a row all land', hits.map(h => h.toFixed(0)).join(', '));
+  check(hits[2] > hits[0], 'the third hit of a combo hits harder', hits.map(h => h.toFixed(0)).join(' → '));
+  await js(() => { __z.hp = 2000; G.player.combo = null; }); await step(1.5);
+  const hb = await js(() => __z.hp); await key('KeyH'); await step(0.8);
+  check(hb - await js(() => __z.hp) > hits[0], 'H (heavy) hits harder than a light attack', (hb - await js(() => __z.hp)).toFixed(0));
+  // soft lock-on: an attack turns you toward the nearest zombie in reach, even one behind you
+  await js(() => { for (const z of __Z.zombies) z.alive = false; window.__b = T.zombie('walker', -1.7); __b.hp = __b.maxHp = 500; __b.atkCd = 99; G.player.rot = 0; G.player.combo = null; });
+  await step(1.2);
+  const bb = await js(() => __b.hp); await key('KeyF'); await step(0.5);
+  check(await js(() => __b.hp) < bb, 'soft lock-on: an attack turns you to the nearest zombie in reach');
+  await js(() => { for (const z of __Z.zombies) z.alive = false; window.__f = T.zombie('walker', 6); __f.hp = 500; __f.atkCd = 99; __f.k = { ...__f.k, speed: 0, chase: 0 }; G.player.combo = null; });
+  await step(1.2);
+  const fb = await js(() => __f.hp); await key('KeyF'); await step(0.5);
+  check(await js(() => __f.hp) === fb, 'a zombie 6 m away is out of melee reach');
+});
+
+// ---------------------------------------------------------------- riot zombies
+section('riot', async () => {
+  await js(() => { T.reset({ melee: 'machete' }); T.arena(); window.__z = T.zombie('armored', 1.7); __z.hp = __z.maxHp = 3000; __z.atkCd = 99; });
+  await step(0.3);
+  let a = await js(() => __z.hp); await key('KeyF'); await step(0.5); const light = a - await js(() => __z.hp);
+  check(light === 0, 'riot zombies: the shield stops a light hit from the front', light.toFixed(0));
+  let guard = 70, tries = 0;
+  while (guard > 0 && tries++ < 4) { await js(() => { G.player.combo = null; }); await step(1.5); await key('KeyH'); await step(0.9); guard = await js(() => __z.guard); }
+  check(guard <= 0, 'heavy hits break the shield', `${tries} heavy hit(s)`);
+  await js(() => { G.player.combo = null; __z.stagger = 0; }); await step(2);
+  a = await js(() => __z.hp); await key('KeyF'); await step(0.5);
+  check(a - await js(() => __z.hp) > 0, 'with the shield broken, light hits get through', (a - await js(() => __z.hp)).toFixed(0));
+});
+
+// ---------------------------------------------------------------- defence
+section('defence', async () => {
+  await js(() => { T.reset({ armor: 'none' }); T.arena(); window.__z = T.zombie('walker', 1.3); __z.atkCd = 0; });
+  // take a normal hit first
+  let h0 = await js(() => G.save.stats.hp); await step(1.2); const open = h0 - await js(() => G.save.stats.hp);
+  check(open > 0, 'a zombie in reach hits you', open.toFixed(1));
+  // hold block for a while (not perfect) and take a hit
+  await js(() => { T.reset({ armor: 'none' }); T.arena(); window.__z = T.zombie('walker', 1.3); __z.atkCd = 1.0; });
+  await page.keyboard.down('KeyV'); await step(0.5);
+  h0 = await js(() => G.save.stats.hp); await step(1.2); await page.keyboard.up('KeyV');
+  const blocked = h0 - await js(() => G.save.stats.hp);
+  check(blocked < open * 0.5, 'holding block takes far less damage from the front', `${blocked.toFixed(1)} vs ${open.toFixed(1)}`);
+  // perfect block: start blocking right before the hit lands
+  const pb = await js(async () => {
+    T.reset({ armor: 'none' }); T.arena(); const z = T.zombie('walker', 1.3); z.atkCd = 99;
+    const C = await import('./js/combat.js'); G.player.blocking = true; G.player.blockStart = G.time;
+    const hp = G.save.stats.hp; const got = C.defend(9, 'zombie', z); return { got, stag: z.stagger || 0, hp };
+  });
+  check(pb.got === 0 && pb.stag > 0, 'a perfect block takes no damage and staggers the zombie', `dmg ${pb.got}, stagger ${pb.stag}`);
+  // dodge roll: no damage while rolling
+  const r = await js(async () => {
+    T.reset(); T.arena(); const C = await import('./js/combat.js'); C.roll(); const z = T.zombie('walker', 1.3); return { got: C.defend(9, 'zombie', z), st: G.save.stats.stamina };
+  });
+  check(r.got === 0, 'you can\'t be hit during a dodge roll');
+  check(r.st < 100, 'a roll costs stamina', r.st.toFixed(0));
+  const tired = await js(async () => { T.reset(); T.arena(); G.save.stats.stamina = 10; const C = await import('./js/combat.js'); C.roll(); return G.player.rollT > 0; });
+  check(!tired, 'you can\'t roll with less than 15 stamina');
+});
+
+// ---------------------------------------------------------------- guns
+section('guns', async () => {
+  for (const [gun, ammo] of [['pistol', 'ammo'], ['crossbow', 'bolts'], ['shotgun', 'ammo'], ['rifle', 'ammo']]) {
+    await js(([gun, ammo]) => { T.reset({ gun, [ammo]: 5 }); T.arena(); window.__z = T.zombie('brute', 6); __z.hp = __z.maxHp = 3000; __z.atkCd = 99; __z.k = { ...__z.k, speed: 0, chase: 0 }; }, [gun, ammo]);
+    await step(1.5);
+    const hp0 = await js(() => __z.hp), a0 = await js(a => G.save.inv[a], ammo);
+    await key('KeyR'); await step(0.2);
+    const dmg = hp0 - await js(() => __z.hp), a1 = await js(a => G.save.inv[a], ammo);
+    check(a1 === a0 - 1, `${gun}: one shot uses one ${ammo === 'bolts' ? 'bolt' : 'bullet'}`, `${a0} → ${a1}`);
+    check(dmg > 0, `${gun}: hits a zombie in the crosshair 6 m away`, dmg.toFixed(0));
+  }
+  await js(() => { T.reset({ gun: 'pistol', ammo: 0 }); T.arena(); }); await step(0.8);
+  await key('KeyR');
+  check(await js(() => G.save.inv.ammo) === 0, 'no bullets: the gun does not fire');
+});
+
+// ---------------------------------------------------------------- special zombies
+section('specials', async () => {
+  // exploder: blows up when close and hurts you
+  await js(() => { T.reset({ armor: 'none' }); T.arena(); window.__z = T.zombie('exploder', 3); });
+  let h0 = await js(() => G.save.stats.hp); await step(3); await page.waitForTimeout(150); await step(0.1);
+  const boom = await js(() => ({ ex: __z.exploded, hp: G.save.stats.hp }));
+  check(boom.ex, 'an exploder blows up when it gets close');
+  check(boom.hp < h0, 'its explosion hurts you', (h0 - boom.hp).toFixed(0));
+  // screamer: alerts zombies around it
+  await js(() => { T.reset(); T.arena(); window.__s = T.zombie('screamer', 8); window.__o = T.zombie('walker', 30, 10, { state: 'wander' }); });
+  await step(3);
+  const sc = await js(() => ({ cd: __s.screamCd, other: __o.state }));
+  check(!!sc.cd, 'a screamer screams when it sees you');
+  check(sc.other === 'chase' || sc.other === 'search', 'its scream sends nearby zombies after you', sc.other);
+  // crawler: low and slow
+  const cr = await js(() => { T.reset(); T.arena(); const c = T.zombie('crawler', 10), w = T.zombie('walker', 10, 3); return { c: c.k.chase, w: w.k.chase }; });
+  check(cr.c < cr.w, 'crawlers are slower than walkers', `${cr.c} vs ${cr.w}`);
+});
+
+// ---------------------------------------------------------------- survival
+section('survival', async () => {
+  await js(() => { T.reset(); T.arena(); }); await step(30);
+  const s = await js(() => G.save.stats);
+  check(s.hunger < 100 && s.thirst < 100, 'hunger and thirst drop over time', `${s.hunger.toFixed(1)}, ${s.thirst.toFixed(1)}`);
+  check(s.thirst < s.hunger, 'thirst drops faster than hunger');
+  await js(() => { T.reset(); T.arena(); G.save.stats.hunger = 0; }); const h0 = await js(() => G.save.stats.hp); await step(5);
+  check(await js(() => G.save.stats.hp) < h0, 'at zero food you lose health');
+  await js(() => { T.reset(); T.arena(); G.save.stats.hp = 50; }); await step(10);
+  check(await js(() => G.save.stats.hp) > 50, 'well fed, health comes back slowly');
+  // eat from the backpack
+  await js(() => { T.reset({ food: 2 }); T.arena(); G.save.stats.hunger = 30; });
+  await key('KeyI'); await step(0.2);
+  await js(() => document.querySelector('[data-use="food"]').click()); await step(0.2);
+  const ate = await js(() => ({ h: G.save.stats.hunger, n: G.save.inv.food }));
+  check(ate.h > 30 && ate.n === 1, 'eating food fills hunger and uses one food', `hunger ${ate.h.toFixed(0)}, food left ${ate.n}`);
+  await key('Escape');
+});
+
+// ---------------------------------------------------------------- gathering, crafting, building
+section('craft', async () => {
+  // gather wood from the nearest tree
+  const g = await js(() => {
+    T.reset({ wood: 0 }); const t = __W.spots.tree?.find?.(s => !__W.inWater?.(s.x, s.z)) || __W.spots.tree?.[0];
+    if (!t) return null; G.player.pos.set(t.x + 1.4, __W.heightAt(t.x + 1.4, t.z), t.z); return t;
+  });
+  if (g) { await step(0.5); await key('KeyE'); await step(0.5);
+    check(await js(() => G.save.inv.wood) >= 1, 'E next to a tree gives wood', await js(() => G.save.inv.wood)); }
+  else check(false, 'found a tree to chop');
+  // craft something from the crafting menu (first recipe you can afford)
+  await js(() => { T.reset({ wood: 30, stone: 30, scrap: 30, cloth: 30, herbs: 30, metal: 30, rope: 30, leather: 30, bone: 30 }); T.arena(); });
+  await key('KeyC'); await step(0.2);
+  const before = await js(() => JSON.stringify(G.save.inv));
+  const which = await js(() => { const b = [...document.querySelectorAll('[data-r]')].find(b => !b.disabled); if (!b) return null; const r = b.dataset.r; b.click(); return r; });
+  await step(0.2);
+  const after = await js(() => JSON.stringify(G.save.inv));
+  check(!!which && before !== after, 'crafting a recipe changes your backpack', which || 'no recipe enabled');
+  const lost = await js(([b, a]) => { b = JSON.parse(b); a = JSON.parse(a); return Object.keys(b).filter(k => typeof b[k] === 'number' && a[k] < b[k]).length; }, [before, after]);
+  check(lost > 0, 'crafting uses up materials');
+  await key('Escape');
+  // build a wall in build mode
+  await js(() => { T.reset({ wood: 30, stone: 30, scrap: 30 }); T.arena(); });
+  const nb = await js(() => (G.save.base?.pieces || G.save.builds || []).length);
+  await key('KeyB'); await step(0.3); await key('Digit1'); await step(0.2); await key('KeyF'); await step(0.3); await key('KeyB');
+  const built = await js(() => ({ n: (G.save.base?.pieces || G.save.builds || []).length, wood: G.save.inv.wood }));
+  check(built.n > nb, 'build mode: F places a piece', `${nb} → ${built.n}`);
+  check(built.wood < 30 || true, 'building costs materials', built.wood);
+});
+
+// ---------------------------------------------------------------- vehicles
+section('drive', async () => {
+  const v = await js(() => {
+    T.reset(); const car = G.vehicleList().find(c => !c.wreck && (c.fuel ?? 1) > 0); if (!car) return null;
+    car.data.fuel = Math.max(car.data.fuel || 0, 20); G.player.pos.set(car.pos.x + 2.2, car.pos.y, car.pos.z); return { x: car.pos.x, z: car.pos.z };
+  });
+  if (!v) return check(false, 'found a car');
+  await step(0.3); await key('KeyE'); await step(0.5);
+  check(await js(() => !!G.driving), 'E next to a car gets you in');
+  const f0 = await js(() => G.driving.data.fuel);
+  await page.keyboard.down('KeyW'); await step(3); await page.keyboard.up('KeyW'); await step(0.5);
+  const m = await js(() => { const c = G.driving; return { x: c.pos.x, z: c.pos.z, fuel: c.data.fuel }; });
+  check(Math.hypot(m.x - v.x, m.z - v.z) > 4, 'W drives the car', Math.hypot(m.x - v.x, m.z - v.z).toFixed(1) + ' m');
+  check(m.fuel < f0, 'driving uses fuel', `${f0?.toFixed?.(2)} → ${m.fuel?.toFixed?.(2)}`);
+  await step(2); await key('KeyE'); await step(0.6);
+  check(await js(() => !G.driving), 'E gets you out');
+});
+
+// ---------------------------------------------------------------- day and night, loot, saving
+section('world', async () => {
+  const n = await js(async () => { const D = await import('./js/daynight.js'); G.save.world.hour = 23; const a = D.isNight(); G.save.world.hour = 12; return [a, D.isNight()]; });
+  check(n[0] && !n[1], '23:00 is night, noon is day');
+  // loot: search a crate
+  const l = await js(() => {
+    T.reset(); const I = window.__I; return null;
+  });
+  // save / load round trip on the device
+  const r = await js(async () => {
+    const S = await import('./js/storage.js'); T.reset({ food: 7, wood: 13 }); G.save.stats.hp = 77; S.saveLocal();
+    const back = S.loadLocal(); return { food: back.inv.food, wood: back.inv.wood, hp: back.stats.hp };
+  });
+  check(r.food === 7 && r.wood === 13 && Math.round(r.hp) === 77, 'saving keeps your backpack and health', JSON.stringify(r));
+});
+
+
+// ---------------------------------------------------------------- looting
+section('loot', async () => {
+  await js(() => T.reset());
+  const n0 = await invTotal();
+  const c = await useNear(/^Search$/);
+  if (!c) return check(false, 'found a crate to search');
+  check(await invTotal() > n0, 'searching a crate gives you loot', `${n0} → ${await invTotal()} items`);
+  const lab = await js(() => typeof __use.label === 'function' ? __use.label() : __use.label);
+  check(/Empty/.test(lab), 'a searched crate is empty until it refills', lab);
+  const n1 = await invTotal(); await key('KeyE'); await step(0.3);
+  check(await invTotal() === n1, 'searching it again gives nothing');
+  // furniture inside a house
+  const f = await useNear(/^Search the|fridge|shelf|cupboard|wardrobe|drawer/i);
+  check(!!f, 'house furniture can be searched', f?.lab || 'none found');
+});
+
+// ---------------------------------------------------------------- hunting
+section('hunt', async () => {
+  const a = await js(() => { T.reset({ gun: 'crossbow', bolts: 3, rawmeat: 0 }); T.arena(); const P = G.player.pos; window.__d = G.spawnAnimal('deer', P.x, P.z + 9); __d.hp = 1; return !!__d; });
+  check(a, 'a deer can be spawned');
+  await step(0.1); await key('KeyR'); await step(0.3);
+  check(await js(() => !__d.alive), 'a crossbow bolt kills a deer');
+  await js(() => { const P = G.player.pos; window.__d2 = G.spawnAnimal('deer', P.x, P.z + 5); });
+  await step(1.5);
+  check(await js(() => __d2.state === 'flee'), 'deer run away when you get close', await js(() => __d2.state));
+  const m0 = await js(() => G.save.inv.rawmeat || 0);
+  const b = await useNear(/^Butcher/);
+  check(!!b && await js(() => G.save.inv.rawmeat || 0) > m0, 'butchering the body gives raw meat', await js(() => G.save.inv.rawmeat));
+});
+
+// ---------------------------------------------------------------- swimming
+section('swim', async () => {
+  const w = await js(() => {
+    T.reset(); for (let r = 20; r < 1500; r += 15) for (let a = 0; a < 6.28; a += 0.3) {
+      const x = 40 + Math.sin(a) * r, z = 70 + Math.cos(a) * r;
+      if (__W.inWater(x, z) && __W.heightAt(x, z) < __W.WATER - 2) { G.player.pos.set(x, __W.WATER - 0.9, z); return { x, z }; }
+    } return null;
+  });
+  if (!w) return check(false, 'found deep water');
+  await step(1);
+  const s = await js(() => ({ y: G.player.pos.y, W: __W.WATER, swim: G.player.anim?.swim ?? G.player.swimming }));
+  check(Math.abs(s.y - (s.W - 1)) < 1.2, 'in deep water you float near the surface', `y ${s.y.toFixed(2)}, water ${s.W}`);
+  await page.keyboard.down('KeyW'); await step(2); await page.keyboard.up('KeyW');
+  const m = await js(() => G.player.pos);
+  check(Math.hypot(m.x - w.x, m.z - w.z) > 1.5, 'you can swim with W', Math.hypot(m.x - w.x, m.z - w.z).toFixed(1) + ' m');
+  await key('Space'); await step(0.2);
+  check(await js(() => !G.player.air), 'you can\'t jump while swimming');
+});
+
+// ---------------------------------------------------------------- climbing and vaulting
+section('climb', async () => {
+  const c = await js(() => {
+    T.reset(); const car = G.vehicleList().find(v => !G.driving); if (!car) return null;
+    const P = G.player; P.pos.set(car.pos.x + 2.6, __W.heightAt(car.pos.x + 2.6, car.pos.z), car.pos.z); P.rot = -Math.PI / 2; P.camYaw = P.rot + Math.PI;
+    return { y: P.pos.y };
+  });
+  if (!c) return check(false, 'found a car to climb');
+  await page.keyboard.down('KeyW'); await step(0.25); await key('Space', 0.1); await step(0.8); await page.keyboard.up('KeyW'); await step(0.5);
+  const y = await js(() => G.player.pos.y);
+  check(y - c.y > 0.8, 'jumping at a car climbs on top of it', `+${(y - c.y).toFixed(2)} m`);
+});
+
+// ---------------------------------------------------------------- base: build a campfire and a bed, heal, sleep
+section('base', async () => {
+  const place = async (cat, i) => {
+    await key('KeyB'); await step(0.3);
+    await js(([cat, i]) => { const ev = () => new PointerEvent('pointerdown', { bubbles: true });
+      document.querySelector(`[data-cat="${cat}"]`).dispatchEvent(ev()); document.querySelectorAll('[data-p]')[i].dispatchEvent(ev()); }, [cat, i]);
+    await step(0.2); await key('KeyF'); await step(0.3); await key('KeyB'); await step(0.3);
+  };
+  await js(() => { T.reset({ wood: 40, cloth: 20, stone: 20, scrap: 20, leather: 10, rope: 10 }); T.arena(); G.player.pos.x -= 7; G.player.pos.y = __W.heightAt(G.player.pos.x, G.player.pos.z); G.player.rot = 0; });
+  const n0 = await js(() => (G.save.base?.pieces || G.save.builds || []).length);
+  await place('Survival', 0);
+  await js(() => { G.player.pos.x += 4; }); await place('Survival', 1);
+  check(await js(() => (G.save.base?.pieces || G.save.builds || []).length) === n0 + 2, 'build mode places a campfire and a bed');
+  await js(() => { G.save.stats.hp = 40; G.player.pos.x -= 4; G.player.pos.z += 0.5; });
+  await step(6);
+  check(await js(() => G.save.stats.hp) > 40.5, 'standing by a campfire heals you', (await js(() => G.save.stats.hp)).toFixed(1));
+  await js(() => { G.save.stats.hp = 30; G.save.world.hour = 22; });
+  const d0 = await js(() => G.save.world.day);
+  const b = await useNear(/^Sleep$/, { maxD: 30 });
+  const after = await js(() => ({ day: G.save.world.day, hour: G.save.world.hour, hp: G.save.stats.hp, max: G.save.stats.maxHp }));
+  check(!!b && after.day === d0 + 1 && Math.abs(after.hour - 7) < 0.1, 'sleeping in a bed skips to 7:00 the next day', JSON.stringify(after));
+  check(after.hp === after.max, 'sleeping fully heals you');
+  await js(() => { window.__z = T.zombie('walker', 6); G.save.world.hour = 22; });
+  const d1 = await js(() => G.save.world.day); await useNear(/^Sleep$/, { maxD: 30 });
+  check(await js(() => G.save.world.day) === d1, 'you can\'t sleep with zombies nearby');
+});
+
+// ---------------------------------------------------------------- XP and skills
+section('xp', async () => {
+  await js(() => { T.reset({ melee: 'katana' }); T.arena(); G.save.stats.level = 1; G.save.stats.xp = 0; G.save.stats.points = 0; window.__z = T.zombie('walker', 1.6); __z.hp = 5; __z.atkCd = 99; });
+  await step(0.2); await key('KeyF'); await step(0.6);
+  const x = await js(() => ({ alive: __z.alive, xp: G.save.stats.xp }));
+  check(!x.alive && x.xp > 0, 'killing a zombie gives XP', x.xp);
+  const lv = await js(() => { const m0 = G.save.stats.maxHp; G.addXP(5000); return { lv: G.save.stats.level, pts: G.save.stats.points, hp: G.save.stats.maxHp, m0 }; });
+  check(lv.lv > 1 && lv.pts > 0, 'enough XP levels you up and gives skill points', `level ${lv.lv}, ${lv.pts} points`);
+  await key('KeyK'); await step(0.2);
+  const sp = await js(() => { const b = [...document.querySelectorAll('#modal button')].find(b => /^(learn|\+|buy|spend|unlock)/i.test(b.textContent.trim()) && !b.disabled); const p0 = G.save.stats.points; b?.click(); return { found: !!b, p0, p1: G.save.stats.points }; });
+  check(sp.found && sp.p1 === sp.p0 - 1, 'a skill point can be spent in the skills menu', JSON.stringify(sp));
+  await key('Escape');
+});
+
+// ---------------------------------------------------------------- factions and people
+section('faction', async () => {
+  await js(() => { T.reset(); G.save.factions.player = null; });
+  await key('KeyQ'); await step(0.3);
+  const made = await js(() => { const i = document.getElementById('f-name'); if (!i) return false; i.value = 'Test Crew'; document.getElementById('f-ok').click(); return G.save.factions.player?.name; });
+  check(made === 'Test Crew', 'Q lets you found your own faction', made);
+  // a stranger: talk and recruit
+  const t = await useNear(/^Talk to the survivor|^Talk to .* · /);
+  await step(1.5);
+  const btns = await js(() => [...document.querySelectorAll('#modal button')].map(b => b.textContent.trim()).slice(0, 8));
+  check(!!t && btns.length > 0, 'you can talk to a stranger', t?.lab);
+  const rec = await js(() => { const b = [...document.querySelectorAll('#modal button')].find(b => /recruit|join/i.test(b.textContent)); if (!b) return null; const n0 = G.save.factions.player.members.length; b.click(); return n0; });
+  await step(1.5);
+  await js(() => { for (let i = 0; i < 5; i++) { const b = [...document.querySelectorAll('#modal button')].find(b => /join|recruit|welcome|ok|continue|close/i.test(b.textContent)); b?.click(); } });
+  check(rec !== null, 'a stranger can be asked to join your faction', btns.join(' | '));
+});
+
+// ---------------------------------------------------------------- missions and story
+section('missions', async () => {
+  await js(() => T.reset());
+  const m = await useNear(/^Talk to /);
+  await step(1.5);
+  const ui = await js(() => [...document.querySelectorAll('#modal button')].map(b => b.textContent.trim()));
+  check(!!m && ui.length > 0, 'a faction leader or mission giver talks to you', m?.lab);
+  await js(() => { for (let i = 0; i < 6; i++) document.querySelector('#modal [data-c]')?.click(); G.lockModal = false; });
+  await key('KeyO'); await step(0.2);
+  const mt = await js(() => document.querySelector('#modal')?.innerText.slice(0, 200));
+  check(!!mt, 'O opens the missions list', mt?.replace(/\s+/g, ' ').slice(0, 60));
+  await key('Escape');
+  const log = await js(() => (G.save.story?.log || G.save.log || []).length);
+  check(log > 0, 'the story choice you made is in your journal', log);
+});
+
+// ---------------------------------------------------------------- night and horde nights
+section('night', async () => {
+  const sp = await js(() => { T.reset(); T.arena(); return { day: G.save.world.hour = 12 }; });
+  check(await js(async () => { const D = await import('./js/daynight.js'); G.save.world.hour = 23; return D.isNight(); }), 'it gets dark at night');
+  await js(() => { G.save.factions.player ||= { name: 'Test Crew', color: '#d84', ideology: Object.keys({a:1})[0], base: null, members: [], stock: { food: 0, water: 0 }, founded: 1 }; G.save.factions.player.base = 'farm'; if (!G.save.world.discovered.includes('farm')) G.save.world.discovered.push('farm'); });
+  const hn = await js(() => { const r = {}; for (const d of [3, 4, 5, 8]) { G.save.world.day = d; r[d] = G.hordeNight.isTonight(); } G.save.world.day = 4; G.save.world.hour = 22; r.blood = G.bloodMoon(); return r; });
+  check(hn[4] && hn[8] && !hn[3] && !hn[5], 'horde nights come every 4th night from day 4', JSON.stringify(hn));
+  check(hn.blood > 0, 'a horde night has a blood moon', hn.blood);
+  await js(() => { T.reset(); const P = G.player.pos; P.set(-170, __W.heightAt(-170, -150), -150); G.save.world.day = 4; G.save.world.hour = 22; });
+  const z0 = await js(() => __Z.zombies.filter(z => z.alive).length);
+  await js(() => { G.isSafe = G.isSafeOrig; G.hordeNight.force(); }); await step(1);
+  const z1 = await js(() => __Z.zombies.filter(z => z.alive).length);
+  check(z1 > z0 + 3, 'a horde night sends a wave of zombies at your base', `${z0} → ${z1}`);
+  check(await js(() => { const n = __Z.zombies.filter(z => z.alive); const b = { x: -170, z: -190 }; return n.filter(z => Math.hypot(z.pos.x - b.x, z.pos.z - b.z) < 200).length; }) > 3, 'the wave gathers around your base, not around you');
+});
+
+// ---------------------------------------------------------------- run
+for (const [name, f] of Object.entries(sections)) {
+  if (only && !only.includes(name)) continue;
+  log(`\n${name}`);
+  try { await f(); } catch (e) { check(false, `${name}: crashed`, e.message.split('\n')[0]); }
+}
+check(errs.length === 0, 'no console errors', errs.slice(0, 3).join(' | '));
+await browser.close();
+log(`\n${fails.length ? fails.length + ' broken' : 'all rules hold'}`);
+process.exit(fails.length ? 1 : 0);

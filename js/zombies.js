@@ -149,6 +149,7 @@ function shoot() {
   const dmg = gun.dmg * (G.save.world.mods.playerDmg || 1) * (G.skillMul?.('ranged') || 1);
   const targets = [...zombies, ...(G.hostileTargets?.() || []).map(n => ({ alive: true, pos: n.pos, k: {}, npc: n })), ...(G.extraTargets?.() || [])];
   // shotgun: a cone of pellets, each hits the nearest thing along its line
+  const assist = aimAssist(targets, origin, dir), near = assist && Math.hypot(assist.pos.x - P.pos.x, assist.pos.z - P.pos.z) < 14;
   for (let p = 0; p < (gun.pellets || 1); p++) {
     const d = dir.clone();
     if (gun.pellets) { d.x += (Math.random() - 0.5) * 0.12; d.y += (Math.random() - 0.5) * 0.08; d.z += (Math.random() - 0.5) * 0.12; d.normalize(); }
@@ -161,7 +162,7 @@ function shoot() {
       const perp = tmpV.addScaledVector(d, -t).length();
       if (perp < (zb.hitR ?? 0.7 * (zb.k.scale || 1))) { best = zb; bestT = t; }
     }
-    if (!best && !gun.pellets) best = aimAssist(targets, origin, d);
+    if (!best) best = gun.pellets ? (near && Math.random() < 0.6 ? assist : null) : assist;   // most of a close spread lands on the target
     if (best?.npc) best.npc.hurt(dmg); else if (best?.onHit) best.onHit(dmg); else if (best) hitZombie(best, dmg, P.pos.x, P.pos.z, gun.pellets ? 1.5 : 3);
   }
   impact(P.pos.x + Math.sin(P.rot) * 0.9, P.pos.y + 1.4, P.pos.z + Math.cos(P.rot) * 0.9, 0xffd060, 0.45);
@@ -245,7 +246,7 @@ export const zombieSystem = {
           G.emit('noise', { x: zb.pos.x, z: zb.pos.z, r: 70 });
           spawnGroup(zb.pos.x + (Math.random() - 0.5) * 30, zb.pos.z + (Math.random() - 0.5) * 30, 5, ['walker', 'runner']);
         }
-        if (zb.k.special === 'explode' && td < 2.2 && !zb.exploded) { zb.exploded = true; zb.hp = 0; hitZombie(zb, 1, zb.pos.x, zb.pos.z, 0); continue; }
+        if (zb.k.special === 'explode' && td < 2.2 && !zb.exploded) { zb.hp = 0; hitZombie(zb, 1, zb.pos.x, zb.pos.z, 0); continue; }   // dying sets off the blast (hitZombie)
         // surround: while still far, each zombie aims for its own side of the target instead of a single file line
         let gx = tx, gz = tz;
         if (td > 4) { const base = Math.atan2(zb.pos.x - tx, zb.pos.z - tz) + (zb.slot ??= (Math.random() - 0.5) * 1.6), rr = Math.min(td * 0.45, 5); gx = tx + Math.sin(base) * rr; gz = tz + Math.cos(base) * rr; }
@@ -336,15 +337,18 @@ export const zombieSystem = {
 
 // Aim assist: if the shot just missed, take the target closest to the crosshair inside a small cone
 // (wider on touch screens, where aiming is harder)
+// The cone is measured left-right only: the camera looks down a little by default, so the screen centre is
+// below a standing zombie's chest. Up-down is allowed a wide margin (zombies are on the ground).
 function aimAssist(targets, origin, dir) {
-  const cone = G.view?.device === 'pc' ? 0.06 : 0.16;
+  const cone = G.view?.device === 'pc' ? 0.06 : 0.16, aimYaw = Math.atan2(dir.x, dir.z), aimPitch = Math.asin(Math.max(-1, Math.min(1, dir.y)));
   let best = null, bs = cone;
   for (const zb of targets) {
     if (!zb.alive) continue;
     tmpV.set(zb.pos.x, zb.pos.y + (zb.aimY ?? 1.2 * (zb.k?.scale || 1)), zb.pos.z).sub(origin);
     const dist = tmpV.length(); if (dist > 45 || dist < 1) continue;
-    const ang = Math.acos(Math.min(1, tmpV.dot(dir) / dist));
-    if (ang < bs) { bs = ang; best = zb; }
+    let yaw = Math.atan2(tmpV.x, tmpV.z) - aimYaw; yaw = Math.abs(Math.atan2(Math.sin(yaw), Math.cos(yaw)));
+    if (Math.abs(Math.asin(tmpV.y / dist) - aimPitch) > 0.5) continue;
+    if (yaw < bs) { bs = yaw; best = zb; }
   }
   return best;
 }
