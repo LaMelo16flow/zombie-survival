@@ -50,6 +50,12 @@ function splatGeo() {   // an irregular splat
   for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2, r = 0.7 + Math.random() * 0.35 + (i % 4 === 0 ? 0.25 : 0); i ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(r, 0); }
   return new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2).rotateX(Math.PI / 2);
 }
+// a ring that sweeps out across the ground (screamer's scream, bash impacts)
+const waves = [];
+export function shockwave(x, y, z, color = 0xffffff, R = 12, dur = 0.7) {
+  let w = waves.find(o => o.t >= o.dur); if (!w) return;
+  w.mesh.position.set(x, y + 0.15, z); w.mesh.material.color.set(color); w.R = R; w.dur = dur; w.t = 0; w.mesh.visible = true;
+}
 export const shake = amt => { G.shake = Math.min(0.5, (G.shake || 0) + amt); };
 
 export const effectsSystem = {
@@ -72,6 +78,10 @@ export const effectsSystem = {
     // rain splashes: little rings that open on the ground around you
     rings = new THREE.InstancedMesh(new THREE.RingGeometry(0.7, 1, 12).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xdfeaff, transparent: true, opacity: 0.45, depthWrite: false }), 90);
     rings.count = 0; rings.frustumCulled = false; G.scene.add(rings);
+    for (let i = 0; i < 4; i++) {
+      const mesh = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+      mesh.visible = false; mesh.frustumCulled = false; G.scene.add(mesh); waves.push({ mesh, t: 1, dur: 1, R: 1 });
+    }
     G.on('zombieKilled', zb => { burst(zb.pos.x, zb.pos.y + 1, zb.pos.z, 0x7a0f14, 14, 5, 0.14); burst(zb.pos.x, zb.pos.y + 0.2, zb.pos.z, 0xb8a888, 8, 2, 0.2);
       decal(zb.pos.x + (Math.random() - 0.5) * 0.6, zb.pos.z + (Math.random() - 0.5) * 0.6, 0.8 + Math.random() * 0.5); puff(zb.pos.x, zb.pos.y + 0.15, zb.pos.z, 0xc9bb9c, 6, 0.4, 1.6); });
     G.on('explosion', e => { if (!e) return; decal(e.x, e.z, 3.2, 0x2a2420, 90); puff(e.x, (e.y ?? heightAt(e.x, e.z)) + 0.5, e.z, 0x6a6460, 16, 1.1, 4); });
@@ -118,5 +128,9 @@ export const effectsSystem = {
     for (let i = ringPool.length - 1; i >= 0; i--) { const o = ringPool[i]; o.t += dt; if (o.t > 0.35) { ringPool.splice(i, 1); continue; }
       const sc = 0.05 + o.t * 0.7; m.compose(p.set(o.x, Math.max(o.y, WATER + 0.06), o.z), q.identity(), s.set(sc, 1, sc)); rings.setMatrixAt(k++, m); }
     rings.count = k; rings.instanceMatrix.needsUpdate = true;
+    for (const w of waves) if (w.t < w.dur) {
+      w.t += dt; const f = Math.min(1, w.t / w.dur), r = 0.5 + w.R * (1 - Math.pow(1 - f, 2.2));
+      w.mesh.scale.set(r, 1, r); w.mesh.material.opacity = 0.75 * (1 - f); if (f >= 1) w.mesh.visible = false;
+    }
   }
 };

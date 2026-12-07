@@ -9,7 +9,7 @@ import { diff } from './difficulty.js';
 // Hunger/thirst drop over time; at zero they hurt you. Sprinting uses stamina.
 export const survival = {
   init() {
-    G.player.canSprint = () => G.save.stats.stamina > 3;
+    G.player.canSprint = () => G.save.stats.stamina > 3 && !G.player.ankle;
     G.player.hurt = (dmg, from, src) => damage(dmg, from, src);
   },
   update(dt) {
@@ -21,7 +21,7 @@ export const survival = {
     else s.stamina = clamp(s.stamina + dt * (P.moving ? 8 : 14), 0, 100);
     if (s.hunger <= 0 || s.thirst <= 0) damage(dt * 1.2, 'starving');
     else if (s.hunger > 60 && s.thirst > 60 && s.hp < s.maxHp) s.hp = Math.min(s.maxHp, s.hp + dt * 0.4 * diff('regen'));
-    P.speedMul = s.hp < 25 ? 0.8 : 1;
+    P.speedMul = (s.hp < 25 ? 0.8 : 1) * (P.ankle ? 0.3 : 1);   // a crawler on your ankle
     if (s.hunger < 15 && !warned.h) { toast('You are starving — find food.'); warned.h = true; }
     if (s.thirst < 15 && !warned.t) { toast('You are dehydrated — find water.'); warned.t = true; }
     if (s.hunger > 30) warned.h = false; if (s.thirst > 30) warned.t = false;

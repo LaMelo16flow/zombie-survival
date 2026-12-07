@@ -16,7 +16,7 @@ let rollCd = 0;
 
 export function roll() {
   const P = G.player, st = G.save.stats;
-  if (rollCd > 0 || P.rollT > 0 || G.driving || P.elevated || st.stamina < 15) return;
+  if (rollCd > 0 || P.rollT > 0 || G.driving || P.elevated || st.stamina < 15 || P.ankle) return;
   st.stamina -= 18; rollCd = 0.75; P.rollT = ROLL_T; P.iframes = IFRAMES;
   // roll the way the stick/keys point (relative to the camera), or backwards if standing still
   const fx = -Math.sin(P.camYaw), fz = -Math.cos(P.camYaw), rx = -fz, rz = fx;
@@ -30,7 +30,7 @@ export function roll() {
 // Called by survival.damage before a hit lands. Returns the damage that gets through.
 export function defend(dmg, from, src) {
   const P = G.player;
-  if (P.iframes > 0 && from !== 'starving' && from !== 'cold') return 0;           // rolled through it
+  if (P.iframes > 0 && from !== 'starving' && from !== 'cold' && from !== 'acid') return 0;   // rolled through it (not through an acid puddle)
   if (P.blocking && src && src.pos && ['zombie', 'boss', 'raider', 'wolf', 'boar'].includes(from)) {
     let a = Math.atan2(src.pos.x - P.pos.x, src.pos.z - P.pos.z) - P.rot; a = Math.atan2(Math.sin(a), Math.cos(a));
     if (Math.abs(a) < 1.25) {                                                        // the hit comes from the front

@@ -1,11 +1,11 @@
 import * as THREE from '../lib/three.module.min.js';
 import { G } from './state.js';
 import { pressed, down, addTouchButton } from './input.js';
-import { heightAt, collide, HALF, blockedAt } from './world.js';
+import { heightAt, collide, HALF, blockedAt, WATER } from './world.js';
 import { makeHuman, animateHuman, giveWeapon } from './characters.js';
 import { isNight } from './daynight.js';
 import { toast, damageNumber } from './ui.js';
-import { burst, impact } from './effects.js';
+import { burst, impact, shockwave, decal, puff } from './effects.js';
 import { sfx } from './audio.js';
 import { MELEE, GUNS } from './items.js';
 import { settleY } from './interiors.js';
@@ -22,6 +22,7 @@ const KINDS = {
   armored:  { hp: 120, speed: 1.3, chase: 3.0, dmg: 14, shirts: [0x2a3550, 0x252f45, 0x2a3550, 0x303a55], skin: 0x8a9a7a, look: { hairStyle: 'buzz', outfit: 'vest', headwear: 'helmet', hatColor: 0x2a3040, vest: 0x2a3550 }, armored: true },
   frozen:   { hp: 70, speed: 1.1, chase: 2.8, dmg: 12, shirts: [0xdfe9f4, 0xb8c8d8, 0xc4d4e0, 0xa8bccc], skin: 0xb8d4e8, look: { hairStyle: 'short', hair: 0xf4f8fc } },
   drowned:  { hp: 45, speed: 1.5, chase: 3.6, dmg: 10, shirts: [0x3a5a4a, 0x2a4a5a, 0x4a5a3a, 0x3a4a4a], skin: 0x6a9a8a, look: { hairStyle: 'long', hair: 0x2a3a2a } },
+  spitter:  { hp: 35, speed: 1.2, chase: 2.6, dmg: 6, shirts: [0x8a8a3a, 0x6a7a2a, 0x9a8a4a, 0x7a6a3a], skin: 0xb5c95a, thin: true, look: { hairStyle: 'buzz', hair: 0x3a3a1a }, special: 'spit' },
   crawler:  { hp: 25, speed: 0.9, chase: 2.4, dmg: 8, shirts: [0x5a4a3a, 0x4a4a4a, 0x6a5a4a, 0x3a3a3a], skin: 0x8a9a7a, crawl: true }
 };
 export { KINDS };
@@ -29,6 +30,7 @@ export { KINDS };
 export const zombies = [];
 const tmpV = new THREE.Vector3();
 const SHIELD_MAT = new THREE.MeshToonMaterial({ color: 0x3a4250 }), SHIELD_WIN = new THREE.MeshToonMaterial({ color: 0x9fc4dc });
+const SAC_MAT = new THREE.MeshBasicMaterial({ color: 0xb6ff3a }), SPIT_MAT = new THREE.MeshBasicMaterial({ color: 0x9cff2a });
 let flashLight;
 
 export function nearbyZombies(x, z, r) { return zombies.filter(zb => zb.alive && Math.hypot(zb.pos.x - x, zb.pos.z - z) < r); }
@@ -41,6 +43,9 @@ export function spawnZombie(x, z, kind, extra = {}) {
   if (k.armored) {   // riot shield on the left arm: blocks light hits from the front
     const sh = new THREE.Group(), body = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.95, 0.06), SHIELD_MAT), win = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.16, 0.07), SHIELD_WIN);
     win.position.y = 0.26; sh.add(body, win); sh.position.set(0.02, -0.2, 0.12); sh.rotation.x = -Math.PI / 2 + 0.25; mesh.userData.parts.foreL.add(sh); mesh.userData.shield = sh;
+  }
+  if (k.special === 'spit') {   // a swollen, glowing throat sac
+    const sac = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), SAC_MAT); sac.scale.set(1.2, 0.9, 1); sac.position.set(0, -0.2, 0.12); mesh.userData.parts.head.add(sac); mesh.userData.sac = sac;
   }
   if (k.scale) mesh.scale.setScalar(k.scale);
   if (k.thin) mesh.scale.set(0.88, 1.02, 0.88);
@@ -79,11 +84,12 @@ function maxZombies() {
 function pickKind(x = 0, z = 0) {
   const r = Math.random(), d = G.save.world.day, b = G.biomeAt ? G.biomeAt(x, z) : {};
   if (b.snow > 0.5 && r < 0.55) return 'frozen';
-  if (b.swamp > 0.5 && r < 0.55) return 'drowned';
+  if (b.swamp > 0.5 && r < 0.55) return r < 0.12 && d >= 2 ? 'spitter' : 'drowned';
   if (b.city > 0.5 && r < 0.12) return Math.random() < 0.5 ? 'screamer' : 'armored';
   if (r < Math.min(0.05, 0.012 * d)) return 'screamer';
   if (r < Math.min(0.1, 0.025 * d)) return 'exploder';
   if (r < Math.min(0.15, 0.03 * d) && d >= 2) return 'armored';
+  if (r < Math.min(0.17, 0.15 + 0.008 * d) && d >= 2) return 'spitter';
   if (r < 0.2) return 'crawler';
   if (r < 0.2 + Math.min(0.08, 0.02 * d)) return 'brute';
   if (r < 0.38 + (isNight() ? 0.15 : 0)) return 'runner';
@@ -97,13 +103,14 @@ const hitMat = new THREE.MeshBasicMaterial({ color: 0xff3020 });
 
 export function hitZombie(zb, dmg, fromX, fromZ, knock = 4, o = {}) {
   if (!zb.alive) return;
+  if (G.player?.ankle?.zb === zb) releaseAnkle('You kick it off!');
   // shield: light hits from the front bounce off (sparks, you recoil); heavy hits and shoves wear the guard down
   if (zb.guard > 0 && !(zb.stagger > 0) && o.from !== undefined) {
     let a = Math.atan2(fromX - zb.pos.x, fromZ - zb.pos.z) - zb.rot; a = Math.atan2(Math.sin(a), Math.cos(a));
     if (Math.abs(a) < 1.2) {
       zb.guard -= o.guardBreak ? dmg * 1.6 : dmg * 0.35;
       const hy = zb.pos.y + 1.2; impact(zb.pos.x, hy, zb.pos.z, 0xffe680, 0.9); burst(zb.pos.x, hy, zb.pos.z, 0xffd060, 8, 5, 0.06); sfx.hit();
-      if (zb.guard <= 0) { zb.stagger = 1.4; zb.atkCd = 1.6; damageNumber(zb.pos.x, hy + 0.5, zb.pos.z, 'GUARD BREAK', true); if (zb.mesh.userData.shield) zb.mesh.userData.shield.visible = false; G.hitstop = Math.max(G.hitstop || 0, 0.09); }
+      if (zb.guard <= 0) { zb.stagger = 1.4; zb.atkCd = 1.6; damageNumber(zb.pos.x, hy + 0.5, zb.pos.z, 'GUARD BREAK', true); dropShield(zb); G.hitstop = Math.max(G.hitstop || 0, 0.09); }
       else { damageNumber(zb.pos.x, hy + 0.5, zb.pos.z, 'BLOCKED', false); const P = G.player; if (P) P.knock = { x: Math.sin(o.from) * -4, z: Math.cos(o.from) * -4, t: 0.18 }; }
       zb.kx = -Math.sin(a + zb.rot) * 1.5; zb.kz = -Math.cos(a + zb.rot) * 1.5;
       return;
@@ -191,6 +198,7 @@ export const zombieSystem = {
       if (pressed('shoot') || (down('shoot') && shootCd <= 0)) shoot();
     }
     flashLight.intensity = Math.max(0, flashLight.intensity - dt * 300);
+    updateSpecials(dt);
     giveWeaponOnce(); updateCrosshair(dt);
 
     // Spawning around the player (not in safe zones)
@@ -219,7 +227,8 @@ export const zombieSystem = {
       }
       if (d > 160 && !zb.boss) { G.scene.remove(zb.mesh); zombies.splice(i, 1); continue; }
       // performance: far-away zombies think 3× less often and aren't drawn past the fog
-      zb.mesh.visible = d < (G.scene.fog?.far ?? 260) + 15;
+      zb.hidden = zb.k.crawl && zb.state !== 'chase' && d > 8;   // crawlers lie low in the grass until you're close
+      zb.mesh.visible = d < (G.scene.fog?.far ?? 260) + 15 && !zb.hidden;
       const wantShadow = d < 28;   // only nearby zombies cast shadows (saves a lot of drawing)
       if (zb.shadow !== wantShadow) { zb.shadow = wantShadow; zb.mesh.traverse(o => { if (o.isMesh) o.castShadow = wantShadow; }); }
       if (d > 70 && !zb.boss) { zb.tickN = (zb.tickN || 0) + 1; if (zb.tickN % 3) continue; dt = dtF * 3; }
@@ -231,7 +240,8 @@ export const zombieSystem = {
         const e = Math.hypot(t.pos.x - zb.pos.x, t.pos.z - zb.pos.z);
         if (e < td) { td = e; tx = t.pos.x; tz = t.pos.z; target = t; }
       }
-      if (zb.state !== 'chase' && td < sight) { zb.state = 'chase'; alertPack(zb); if (d < 40) sfx.groan(zb.pos.x, zb.pos.z, zb.k.scale ? 0.7 : 1); }
+      // crawlers only notice you up close
+      if (zb.state !== 'chase' && td < (zb.k.crawl ? Math.min(sight, 8) : sight)) { zb.state = 'chase'; alertPack(zb); if (d < 40) sfx.groan(zb.pos.x, zb.pos.z, zb.k.scale ? 0.7 : 1); }
       else if (d < 30 && Math.random() < dt * (zb.state === 'chase' ? 0.12 : 0.03)) sfx.groan(zb.pos.x, zb.pos.z, zb.k.scale ? 0.7 : zb.k.thin ? 1.3 : 1);
       if (zb.state === 'chase') { if (td < sight * 2.2) zb.lastSeen = { x: tx, z: tz }; else { zb.state = zb.lastSeen ? 'search' : 'wander'; zb.searchT = 10; } }
 
@@ -241,11 +251,17 @@ export const zombieSystem = {
       else if (zb.state === 'chase') {
         // special zombies
         if (zb.k.special === 'scream' && !zb.screamCd) {
-          zb.screamCd = 15; zb.atkAnim = 1; sfx.scream?.(zb.pos.x, zb.pos.z);
-          G.banner?.('SCREAMER!', 'THE HORDE HEARD IT', 1.8);
+          zb.screamCd = 15; zb.atkAnim = 1; zb.screamT = 1.1; sfx.scream?.(zb.pos.x, zb.pos.z);
+          shockwave(zb.pos.x, zb.pos.y + 1.5, zb.pos.z, 0xfff3d6, 26, 0.9); shockwave(zb.pos.x, zb.pos.y + 0.3, zb.pos.z, 0xffd0a0, 16, 0.7);
+          if (d < 40) G.shake = Math.min(0.5, (G.shake || 0) + 0.3 * (1 - d / 40));
+          G.banner?.('SCREAMER!', 'THE HORDE HEARD IT · KILL IT FIRST', 1.8);
           G.emit('noise', { x: zb.pos.x, z: zb.pos.z, r: 70 });
-          spawnGroup(zb.pos.x + (Math.random() - 0.5) * 30, zb.pos.z + (Math.random() - 0.5) * 30, 5, ['walker', 'runner']);
+          { const a = Math.atan2(zb.pos.x - P.pos.x, zb.pos.z - P.pos.z) + (Math.random() - 0.5) * 1.2, r = 42 + Math.random() * 10;   // they come running from behind it, out of view
+            spawnGroup(P.pos.x + Math.sin(a) * r, P.pos.z + Math.cos(a) * r, 5, ['walker', 'runner']);
+            for (const o of zombies.slice(-5)) { o.state = 'chase'; o.lastSeen = { x: P.pos.x, z: P.pos.z }; } }
         }
+        const sp = special(zb, dt, td, tx, tz, target, d);
+        if (sp === 'skip') continue;
         if (zb.k.special === 'explode' && td < 2.2 && !zb.exploded) { zb.hp = 0; hitZombie(zb, 1, zb.pos.x, zb.pos.z, 0); continue; }   // dying sets off the blast (hitZombie)
         // surround: while still far, each zombie aims for its own side of the target instead of a single file line
         let gx = tx, gz = tz;
@@ -254,6 +270,7 @@ export const zombieSystem = {
         if (!target && G.driving) td = G.carSurfDist(zb.pos.x, zb.pos.z) + 0.9;   // claw at the car you're in
         const reach = 1.3 * (zb.k.scale || 1);
         if (td > reach) speed = zb.k.chase * (mods.zSpeed || 1) * (night ? 1.15 : 1);
+        if (sp != null) speed = sp * (mods.zSpeed || 1);   // spitters and screamers keep their distance; riot zombies bash
         if (td > reach && G.clawCheck && G.clawCheck(zb, dt, tx, tz)) { speed = 0; zb.detour = null; }   // a barricade is in the way: break it
         // runners lunge the last few metres
         zb.lungeCd = (zb.lungeCd || 0) - dt;
@@ -334,6 +351,94 @@ export const zombieSystem = {
     }
   }
 };
+
+
+/* ---------- v0.47 special zombies ----------
+  Spitter: keeps 7–12 m away and lobs acid at where you stand. A direct hit hurts; the puddle burns for 5 s
+           (rolling doesn't help in a puddle — get out of it).
+  Screamer: backs away to stay 8–14 m from you, screams every 15 s (a shockwave you can see) and calls zombies in.
+  Riot: charges with its shield from 3–7 m (block or roll); when its guard breaks the shield falls off.
+  Crawler: lies low in the grass, unseen until you're within 8 m; up close it grabs your ankle and slows you
+           to a crawl (no sprint, no roll) until you hit it or it lets go. */
+const spits = [], puddles = [], drops = [];
+function special(zb, dt, td, tx, tz, target, d) {
+  const k = zb.k, P = G.player;
+  if (k.special === 'spit') {
+    zb.spitCd = (zb.spitCd ?? 1.5) - dt;
+    if (zb.spitCd <= 0 && td < 16 && !target && !G.dead) {
+      zb.spitCd = 3.2 + Math.random() * 0.8; zb.atkAnim = 1;
+      const lead = 0.35, gx = tx + (P.vel?.x || 0) * lead, gz = tz + (P.vel?.z || 0) * lead;
+      const T = 0.75 + td * 0.03, y0 = zb.pos.y + 1.55, gy = heightAt(gx, gz);
+      const mesh = new THREE.Mesh(SPIT_GEO, SPIT_MAT); mesh.position.set(zb.pos.x, y0, zb.pos.z); G.scene.add(mesh);
+      spits.push({ mesh, x0: zb.pos.x, y0, z0: zb.pos.z, gx, gy, gz, T, t: 0 });
+      sfx.spit?.(zb.pos.x, zb.pos.z);
+    }
+    if (zb.mesh.userData.sac) { const s = 1 + Math.max(0, 1 - zb.spitCd) * 0.5; zb.mesh.userData.sac.scale.set(1.2 * s, 0.9 * s, s); }
+    steer(zb, Math.atan2(tx - zb.pos.x, tz - zb.pos.z), dt);
+    if (td < 7) return -k.chase * 0.9;   // back away
+    if (td < 12) return 0;                                                                         // in range: stand and spit
+    return null;
+  }
+  if (k.special === 'scream') {
+    if (td < 8 && zb.screamCd) return -k.chase * 1.05;   // keep away so you have to chase it
+    if (td < 14 && zb.screamCd) return 0;
+    return null;
+  }
+  if (k.armored && zb.guard > 0) {
+    zb.bashCd = (zb.bashCd ?? 3) - dt;
+    if (!zb.bashT && zb.bashCd <= 0 && td > 3 && td < 7 && !target && !zb.stagger) { zb.bashT = 0.7; zb.bashDir = Math.atan2(tx - zb.pos.x, tz - zb.pos.z); zb.atkAnim = 1; }
+    if (zb.bashT > 0) {
+      zb.bashT -= dt; zb.rot = zb.bashDir; G.fx?.puff(zb.pos.x, zb.pos.y + 0.1, zb.pos.z, 0xcab89a, 1, 0.4, 0.8);
+      if (td < 1.5 && !G.dead) {
+        zb.bashT = 0; zb.bashCd = 6;
+        const before = G.save.stats.hp; P.hurt(10 * (G.save.world.mods.zDmg || 1), 'zombie', zb);
+        if (G.save.stats.hp < before) { P.knock = { x: Math.sin(zb.bashDir) * 9, z: Math.cos(zb.bashDir) * 9, t: 0.3 }; G.shake = Math.min(0.5, (G.shake || 0) + 0.25); }
+        shockwave(P.pos.x, P.pos.y, P.pos.z, 0xbfe3ff, 2.5, 0.35); sfx.hit();
+      } else if (zb.bashT <= 0) zb.bashCd = 5;
+      return 8;
+    }
+    return null;
+  }
+  if (k.crawl && !zb.grabCd && td < 1.6 && !target && !P.ankle && !P.elevated && !(P.iframes > 0) && !G.dead && !G.driving) {
+    P.ankle = { zb, t: 2.4 }; zb.grabCd = 6; zb.atkAnim = 1; P.hurt(5 * (G.save.world.mods.zDmg || 1), 'zombie', zb);
+    G.toast?.('A crawler grabbed your ankle! Hit it to break free.', 1.6);
+  }
+  return null;
+}
+export function releaseAnkle(msg) { const P = G.player; if (!P?.ankle) return; P.ankle = null; if (msg) G.toast?.(msg, 1); }
+function dropShield(zb) {
+  const sh = zb.mesh.userData.shield; if (!sh || !sh.parent) return;
+  const wp = new THREE.Vector3(), wq = new THREE.Quaternion(); sh.getWorldPosition(wp); sh.getWorldQuaternion(wq);
+  G.scene.add(sh); sh.position.copy(wp); sh.quaternion.copy(wq); zb.mesh.userData.shield = null;
+  drops.push({ o: sh, vy: 2.5, vx: (Math.random() - 0.5) * 2, vz: (Math.random() - 0.5) * 2, spin: (Math.random() - 0.5) * 8, t: 0 });
+}
+const SPIT_GEO = new THREE.SphereGeometry(0.16, 8, 6);
+function updateSpecials(dt) {
+  const P = G.player;
+  for (let i = spits.length - 1; i >= 0; i--) {
+    const o = spits[i]; o.t += dt; const f = Math.min(1, o.t / o.T);
+    o.mesh.position.set(o.x0 + (o.gx - o.x0) * f, o.y0 + (o.gy - o.y0) * f + Math.sin(f * Math.PI) * 2.2, o.z0 + (o.gz - o.z0) * f);
+    if (Math.random() < 0.5) G.fx?.puff(o.mesh.position.x, o.mesh.position.y, o.mesh.position.z, 0x9cff2a, 1, 0.12, 0.2);
+    if (f >= 1) {
+      G.scene.remove(o.mesh); spits.splice(i, 1);
+      const dp = Math.hypot(P.pos.x - o.gx, P.pos.z - o.gz);
+      if (dp < 1.1 && Math.abs(P.pos.y - o.gy) < 2) P.hurt(10 * (G.save.world.mods.zDmg || 1), 'spit');
+      if (o.gy > WATER) { puddles.push({ x: o.gx, z: o.gz, y: o.gy, r: 1.7, t: 5 }); decal(o.gx, o.gz, 1.7, 0xf4ff3a, 5.5); }   // bright acid yellow, so it stands out on grass
+      burst(o.gx, o.gy + 0.2, o.gz, 0x9cff2a, 10, 3, 0.09); sfx.splat?.(o.gx, o.gz); sfx.hiss?.(o.gx, o.gz);
+    }
+  }
+  for (let i = puddles.length - 1; i >= 0; i--) {
+    const u = puddles[i]; u.t -= dt; if (u.t <= 0) { puddles.splice(i, 1); continue; }
+    if (Math.random() < dt * 10) G.fx?.puff(u.x + (Math.random() - 0.5) * u.r * 1.4, u.y + 0.05, u.z + (Math.random() - 0.5) * u.r * 1.4, 0xf4ff6a, 1, 0.22, 0.2);
+    if (!G.driving && !P.elevated && Math.hypot(P.pos.x - u.x, P.pos.z - u.z) < u.r && Math.abs(P.pos.y - u.y) < 1.2) P.hurt(7 * dt, 'acid');
+  }
+  for (let i = drops.length - 1; i >= 0; i--) {
+    const o = drops[i]; o.t += dt; const g = heightAt(o.o.position.x, o.o.position.z) + 0.05;
+    if (o.o.position.y > g || o.vy > 0) { o.vy -= 14 * dt; o.o.position.x += o.vx * dt; o.o.position.y = Math.max(g, o.o.position.y + o.vy * dt); o.o.position.z += o.vz * dt; o.o.rotation.z += o.spin * dt; if (o.o.position.y <= g) o.vy = 0; }
+    if (o.t > 10) { G.scene.remove(o.o); drops.splice(i, 1); }
+  }
+  if (P.ankle) { P.ankle.t -= dt; if (P.ankle.t <= 0 || !P.ankle.zb.alive) releaseAnkle(P.ankle.zb.alive ? 'It lets go.' : null); }
+}
 
 // Aim assist: if the shot just missed, take the target closest to the crosshair inside a small cone
 // (wider on touch screens, where aiming is harder)

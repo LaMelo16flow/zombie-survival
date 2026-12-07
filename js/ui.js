@@ -61,7 +61,7 @@ export function banner(big, small = '', secs = 3.2) {
 import * as THREE from '../lib/three.module.min.js';
 const dmgList = [], v3 = new THREE.Vector3();
 export function damageNumber(x, y, z, amount, crit = false) {
-  const el = document.createElement('span'); el.textContent = Math.round(amount); if (crit) el.className = 'crit';
+  const el = document.createElement('span'); el.textContent = typeof amount === 'string' ? amount : Math.round(amount); if (crit) el.className = 'crit';   // words too: BLOCKED, GUARD BREAK
   $('dmg').appendChild(el); dmgList.push({ el, x: x + (Math.random() - 0.5) * 0.6, y, z, t: 0 });
   if (dmgList.length > 20) dmgList.shift().el.remove();
 }
@@ -211,7 +211,7 @@ function drawMinimap() {
     c.beginPath(); c.arc(x, y, L.r * k, 0, 7); c.fill();
   }
   const dot = (x, z, col, r = 4) => { const [a, b] = put(x, z); c.fillStyle = col; c.beginPath(); c.arc(a, b, r, 0, 7); c.fill(); };
-  for (const zb of G.zombieList?.() || []) if (zb.alive) dot(zb.pos.x, zb.pos.z, '#e8364a', zb.k.scale ? 5 : 3.5);
+  for (const zb of G.zombieList?.() || []) if (zb.alive && !zb.hidden) dot(zb.pos.x, zb.pos.z, '#e8364a', zb.k.scale ? 5 : 3.5);
   for (const n of G.npcList?.() || []) if (n.alive) dot(n.pos.x, n.pos.z, n.role === 'member' ? '#4aa3ff' : (G.relation && n.faction && G.relation(n.faction) === 'hostile') ? '#ff8a3a' : '#7ad35a', 4);
   for (const v of G.vehicleList?.() || []) dot(v.pos.x, v.pos.z, '#ffc94a', 5);
   if (G.missionTarget) { const [sx, sy] = put(G.missionTarget.x, G.missionTarget.z), dd = Math.hypot(sx - R, sy - R), k2 = dd > R - 10 ? (R - 10) / dd : 1;

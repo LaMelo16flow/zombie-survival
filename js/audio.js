@@ -93,6 +93,8 @@ export const sfx = {
   thunder(delay = 0) { if (!ctx) return; const t = now() + delay; noise(2.8, { type: 'lowpass', freq: 260, q: 0.5, gain: 0.9, a: 0.05, bus: ambBus, t, sweep: 0.4 }); noise(0.4, { type: 'lowpass', freq: 1200, gain: 0.4, t, bus: ambBus }); },
   scream(x, z) { if (!ctx) return; const p = place(x, z, 80); const t = now();
     tone(900, 1.2, { type: 'sawtooth', gain: 0.25 * Math.max(0.3, p.vol), slide: 1.6, pan: p.pan, t }); noise(1.1, { freq: 2500, q: 3, gain: 0.4 * Math.max(0.3, p.vol), sweep: 1.8, pan: p.pan, t }); },
+  spit(x, z) { if (!ctx) return; const p = place(x, z, 45); if (!p.vol) return; noise(0.22, { type: 'bandpass', freq: 600, q: 2, gain: 0.5 * p.vol, pan: p.pan, sweep: 2.2 }); tone(260, 0.16, { type: 'triangle', gain: 0.18 * p.vol, slide: 0.4, pan: p.pan }); },
+  hiss(x, z) { if (!ctx) return; const p = place(x, z, 30); if (!p.vol) return; noise(0.6, { type: 'highpass', freq: 3200, gain: 0.22 * p.vol, pan: p.pan }); },
   roar() { if (!ctx) return; const t = now(); tone(55, 1.4, { type: 'sawtooth', gain: 0.6, slide: 0.6, t }); noise(1.2, { type: 'lowpass', freq: 400, gain: 0.7, t, sweep: 0.5 }); },
   horn() { if (!ctx) return; tone(392, 0.35, { type: 'square', gain: 0.12 }); tone(494, 0.35, { type: 'square', gain: 0.1 }); }
 };

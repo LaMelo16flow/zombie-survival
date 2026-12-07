@@ -469,6 +469,45 @@ section('night', async () => {
   check(await js(() => { const n = __Z.zombies.filter(z => z.alive); const b = { x: -170, z: -190 }; return n.filter(z => Math.hypot(z.pos.x - b.x, z.pos.z - b.z) < 200).length; }) > 3, 'the wave gathers around your base, not around you');
 });
 
+
+// ---------------------------------------------------------------- v0.47 zombies
+section('newzombies', async () => {
+  // spitter: keeps its distance, spits, the puddle burns (even while rolling)
+  await js(() => { T.reset({ armor: 'none' }); T.arena(); window.__s = T.zombie('spitter', 9); });
+  const h0 = await js(() => G.save.stats.hp); await step(5);
+  const sp = await js(() => ({ hp: G.save.stats.hp, d: Math.hypot(__s.pos.x - G.player.pos.x, __s.pos.z - G.player.pos.z) }));
+  check(sp.hp < h0, 'a spitter\'s acid hurts you from range', (h0 - sp.hp).toFixed(1));
+  check(sp.d > 6, 'a spitter keeps its distance', sp.d.toFixed(1) + ' m');
+  await js(() => { T.reset({ armor: 'none' }); T.arena(); window.__s = T.zombie('spitter', 5); }); await step(3);
+  check(await js(() => Math.hypot(__s.pos.x - G.player.pos.x, __s.pos.z - G.player.pos.z)) > 5.5, 'a spitter backs away when you get close');
+  const acid = await js(async () => { T.reset({ armor: 'none' }); T.arena(); const C = await import('./js/combat.js'); C.roll(); return C.defend(5, 'acid'); });
+  check(acid === 5, 'rolling does not protect you from an acid puddle');
+  // screamer: shockwave, keeps away, calls zombies
+  await js(() => { T.reset(); T.arena(); window.__q = T.zombie('screamer', 12); }); const n0 = await js(() => __Z.zombies.filter(z => z.alive).length);
+  await step(1.5);
+  const sc = await js(() => ({ cd: !!__q.screamCd, n: __Z.zombies.filter(z => z.alive).length }));
+  check(sc.cd && sc.n > n0, 'a screamer screams and calls more zombies', `${n0} → ${sc.n}`);
+  await js(() => { for (const z of __Z.zombies) if (z !== __q) { z.alive = false; G.scene.remove(z.mesh); } const P = G.player.pos; __q.pos.set(P.x, __q.pos.y, P.z + 5); });
+  await step(2);
+  check(await js(() => Math.hypot(__q.pos.x - G.player.pos.x, __q.pos.z - G.player.pos.z)) > 6, 'after screaming, a screamer runs from you');
+  // riot: shield bash, then the shield falls off when the guard breaks
+  await js(() => { T.reset({ armor: 'none' }); T.arena(); window.__r = T.zombie('armored', 5); __r.bashCd = 0; });
+  const r0 = await js(() => G.save.stats.hp); await step(1.5);
+  check(await js(() => G.save.stats.hp) < r0, 'a riot zombie charges you with its shield', (r0 - await js(() => G.save.stats.hp)).toFixed(1));
+  await js(() => { T.reset({ armor: 'none', melee: 'axe' }); T.arena(); window.__r = T.zombie('armored', 1.7); __r.bashCd = 99; __r.atkCd = 99; __r.hp = 3000; });
+  for (let i = 0; i < 4 && await js(() => __r.guard > 0); i++) { await js(() => { G.player.combo = null; }); await step(1.2); await key('KeyH'); await step(0.9); }
+  check(await js(() => __r.guard <= 0 && !__r.mesh.userData.shield), 'when the guard breaks, the riot shield falls off');
+  // crawler: hidden until close, grabs your ankle, a hit frees you
+  await js(() => { T.reset(); T.arena(); window.__c = T.zombie('crawler', 15, 0, { state: 'wander' }); }); await step(0.5);
+  check(await js(() => __c.hidden && !__c.mesh.visible), 'a crawler 15 m away is hidden in the grass');
+  await js(() => { const P = G.player.pos; __c.pos.set(P.x, __c.pos.y, P.z + 1.2); __c.state = 'chase'; __c.grabCd = 0; }); await step(0.5);
+  const ank = await js(async () => { const C = await import('./js/combat.js'); const a = !!G.player.ankle; C.roll(); return { a, rolled: G.player.rollT > 0, mul: G.player.speedMul }; });
+  check(ank.a, 'a crawler up close grabs your ankle');
+  check(!ank.rolled && ank.mul < 0.5, 'with your ankle grabbed you are slow and can\'t roll', `speed ×${ank.mul}`);
+  await js(() => { G.save.inv.melee = 'bat'; G.player.combo = null; __c.hp = 500; }); await key('KeyF'); await step(0.4);
+  check(await js(() => !G.player.ankle), 'hitting the crawler frees your ankle');
+});
+
 // ---------------------------------------------------------------- run
 for (const [name, f] of Object.entries(sections)) {
   if (only && !only.includes(name)) continue;
