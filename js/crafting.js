@@ -1,6 +1,6 @@
 import { G } from './state.js';
 import { pressed, addTouchButton } from './input.js';
-import { ITEMS, MELEE, GUNS, ARMOR } from './items.js';
+import { ITEMS, MELEE, GUNS, ARMOR, UPG_MAX, upgLevel, upgDmg, upgCost } from './items.js';
 import { toast, showModal, showHub, closeModal, icon } from './ui.js';
 import { sfx } from './audio.js';
 
@@ -42,6 +42,7 @@ export const RECIPES = [
   { cat: 'Materials', name: 'Smelt metal bar', needs: { scrap: 3, wood: 1 }, station: 'forge', give: add('metal', 1) },
   { cat: 'Weapons', name: 'Shotgun', needs: { metal: 4, wood: 3 }, station: 'forge', give: gear('gun', 'shotgun'), have: () => owns('ownedGuns', 'shotgun') },
   { cat: 'Weapons', name: 'Rifle', needs: { metal: 6, wood: 3, scrap: 4 }, station: 'forge', give: gear('gun', 'rifle'), have: () => owns('ownedGuns', 'rifle') },
+  { cat: 'Weapons', name: 'Sledgehammer (slam staggers everyone near)', needs: { metal: 5, wood: 2 }, station: 'forge', give: gear('melee', 'sledge'), have: () => owns('ownedMelee', 'sledge') },
   { cat: 'Weapons', name: 'Katana', needs: { metal: 6, leather: 1 }, station: 'forge', give: gear('melee', 'katana'), have: () => owns('ownedMelee', 'katana') },
   { cat: 'Armour', name: 'Riot gear (blocks 30%)', needs: { metal: 4, leather: 3, cloth: 2 }, station: 'forge', give: gear('armor', 'riot'), have: () => owns('ownedArmor', 'riot') },
   { cat: 'Armour', name: 'Military armour (blocks 45%)', needs: { metal: 8, leather: 4, cloth: 4 }, station: 'forge', give: gear('armor', 'military'), have: () => owns('ownedArmor', 'military') },
@@ -56,14 +57,15 @@ export const recipesFor = station => RECIPES.filter(r => (r.station || null) ===
 const nameOf = k => (ITEMS[k] || {}).name || k;
 const has = needs => Object.entries(needs).every(([k, v]) => (G.save.inv[k] || 0) >= v);
 const stationNear = st => !st || (G.nearStation && G.nearStation(st));
-const CATS = ['Basics', 'Weapons', 'Armour', 'Medicine', 'Materials', 'Cooking'];
+const CATS = ['Basics', 'Weapons', 'Upgrades', 'Armour', 'Medicine', 'Materials', 'Cooking'];
 
 let tab = 'Basics';
 export function openCrafting(focus) {
   if (focus) tab = { bench: 'Weapons', forge: 'Weapons', fire: 'Cooking', smoke: 'Cooking', tanning: 'Materials' }[focus] || tab;
   const inv = G.save.inv;
+  if (tab === 'Upgrades') return openUpgrades();
   const list = RECIPES.filter(r => r.cat === tab && !(r.have && r.have()));
-  const CAT_IC = { Basics: 'cloth', Weapons: 'bat', Armour: 'shield', Medicine: 'meds', Materials: 'wood', Cooking: 'meat' };
+  const CAT_IC = { Basics: 'cloth', Weapons: 'bat', Upgrades: 'hammer', Armour: 'shield', Medicine: 'meds', Materials: 'wood', Cooking: 'meat' };
   const cards = list.map(r => {
     const okStation = stationNear(r.station), okMat = has(r.needs) && (!r.cond || r.cond()), ok = okStation && okMat;
     const chips = Object.entries(r.needs).map(([k, v]) => `<span class="${(inv[k] || 0) >= v ? 'ok' : 'no'}">${nameOf(k)} <b>${inv[k] || 0}/${v}</b></span>`).join('')
@@ -81,6 +83,33 @@ export function openCrafting(focus) {
     const r = RECIPES[+b.dataset.r];
     for (const [k, v] of Object.entries(r.needs)) inv[k] -= v;
     r.pay?.(); r.give(); sfx.pickup(); toast(`Crafted <b>${r.name}</b>`); G.emit('crafted', r); openCrafting();
+  });
+}
+
+// Workbench upgrades: every weapon you own can be raised to level 3 (+15% damage a level; guns also fire faster)
+const CAT_IC2 = { Basics: 'cloth', Weapons: 'bat', Upgrades: 'hammer', Armour: 'shield', Medicine: 'meds', Materials: 'wood', Cooking: 'meat' };
+function openUpgrades() {
+  const inv = G.save.inv, atBench = stationNear('bench');
+  const owned = [...new Set([...(inv.ownedMelee || []), inv.melee].filter(k => k && k !== 'fists' && MELEE[k]))].map(k => ['melee', k, MELEE[k]])
+    .concat([...new Set([...(inv.ownedGuns || []), inv.gun].filter(k => k && GUNS[k]))].map(k => ['gun', k, GUNS[k]]));
+  const cards = owned.map(([kind, id, w]) => {
+    const lvl = upgLevel(inv, id), max = lvl >= UPG_MAX, cost = max ? {} : upgCost(lvl + 1), okMat = has(cost), ok = !max && okMat && atBench;
+    const stars = '★'.repeat(lvl) + '☆'.repeat(UPG_MAX - lvl);
+    const chips = max ? '<span class="ok">Fully upgraded</span>' : Object.entries(cost).map(([k, v]) => `<span class="${(inv[k] || 0) >= v ? 'ok' : 'no'}">${nameOf(k)} <b>${inv[k] || 0}/${v}</b></span>`).join('')
+      + `<span class="st ${atBench ? 'ok' : 'no'}">Workbench${atBench ? '' : ' needed'}</span>`;
+    const now = Math.round(w.dmg * upgDmg(inv, id)), next = Math.round(w.dmg * (1 + 0.15 * (lvl + 1)));
+    return `<div class="kit-recipe${ok ? ' ready' : ''}"><div class="kit-recipe-h"><span class="kit-ic">${icon(kind === 'gun' ? 'ammo' : 'bat')}</span><b>${w.name} <span class="kit-stars">${stars}</span></b></div>
+      <p class="kit-dim">Damage ${now}${max ? '' : ` → ${next}`}${kind === 'gun' && !max ? ', fires faster' : ''}</p>
+      <div class="kit-need">${chips}</div><button class="${ok ? 'primary' : ''}" data-up="${id}" ${ok ? '' : 'disabled'}>${max ? 'Maxed' : ok ? 'Upgrade' : 'Missing items'}</button></div>`;
+  }).join('') || '<p class="kit-dim">Craft or find a weapon first.</p>';
+  showHub('craft', `<div class="kit-craft"><div class="kit-head"><h2>Upgrades</h2>
+    <div class="kit-cats">${CATS.map(c => `<button class="${c === tab ? 'on' : ''}" data-t="${c}">${icon(CAT_IC2[c] || 'hammer')}${c}</button>`).join('')}</div></div>
+    <div class="kit-recipes">${cards}</div><p class="kit-dim">Upgrade at a workbench with scrap, and metal for levels 2 and 3.</p></div>`);
+  document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { tab = b.dataset.t; openCrafting(); });
+  document.querySelectorAll('[data-up]').forEach(b => b.onclick = () => {
+    const id = b.dataset.up, lvl = upgLevel(inv, id), cost = upgCost(lvl + 1);
+    for (const [k, v] of Object.entries(cost)) inv[k] -= v;
+    inv.upg = { ...(inv.upg || {}), [id]: lvl + 1 }; sfx.pickup(); toast(`<b>${(MELEE[id] || GUNS[id]).name}</b> upgraded to level ${lvl + 1}`); G.emit('upgraded', id); openCrafting();
   });
 }
 

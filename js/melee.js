@@ -2,8 +2,8 @@ import * as THREE from '../lib/three.module.min.js';
 import { G } from './state.js';
 import { pressed, down, addTouchButton, isTouch } from './input.js';
 import { sfx } from './audio.js';
-import { burst, impact, shake } from './effects.js';
-import { MELEE } from './items.js';
+import { burst, impact, shake, shockwave } from './effects.js';
+import { MELEE, upgDmg } from './items.js';
 import { zombies, hitZombie } from './zombies.js';
 import { collide } from './world.js';
 
@@ -19,7 +19,7 @@ import { collide } from './world.js';
   queues the next one, so combos flow without mashing in time.
 */
 const mv = (pose, dur, hit, dmg, o = {}) => ({ pose, dur, hit, dmg, arc: o.arc ?? 1.6, range: o.range ?? 1, knock: o.knock ?? 4, lunge: o.lunge ?? 0.35,
-  heavy: !!o.heavy, spin: !!o.spin, fin: !!o.fin, two: !!o.two, aoe: o.aoe || 0, name: o.name || '' });
+  heavy: !!o.heavy, spin: !!o.spin, fin: !!o.fin, two: !!o.two, aoe: o.aoe || 0, name: o.name || '', quake: !!o.quake });
 const SETS = {
   fists: { light: [mv('jab', 0.3, 0.4, 1), mv('cross', 0.3, 0.4, 1.1), mv('hook', 0.38, 0.45, 1.3, { arc: 2 }), mv('uppercut', 0.55, 0.45, 2.3, { knock: 9, fin: 1, name: 'Uppercut' })],
            heavy: mv('kick', 0.62, 0.46, 2.4, { knock: 12, heavy: 1, lunge: 0.25, name: 'Kick' }), special: mv('spin', 0.7, 0.5, 1.8, { spin: 1, knock: 9, name: 'Spin kick', range: 1.15 }) },
@@ -31,10 +31,12 @@ const SETS = {
            heavy: mv('slam', 0.9, 0.58, 2.8, { two: 1, heavy: 1, aoe: 3, knock: 12, name: 'Ground slam' }), special: mv('spin', 0.9, 0.5, 2.2, { two: 1, spin: 1, knock: 11, name: 'Whirlwind' }) },
   katana: { light: [mv('slashR', 0.32, 0.4, 1), mv('slashL', 0.32, 0.4, 1), mv('slashR', 0.32, 0.4, 1.1), mv('thrust', 0.36, 0.45, 1.3, { arc: 0.9, range: 1.15 }), mv('spin', 0.55, 0.5, 2, { spin: 1, fin: 1, knock: 8, name: 'Crescent' })],
             heavy: mv('overhead', 0.6, 0.5, 2.5, { heavy: 1, knock: 8, arc: 1.2, name: 'Cleave' }), special: mv('iai', 0.6, 0.4, 3, { lunge: 4.2, arc: 1.5, knock: 6, name: 'Iaijutsu' }) },
-  spear: { light: [mv('thrust', 0.38, 0.45, 1, { arc: 0.8, range: 1.1 }), mv('thrust', 0.38, 0.45, 1.05, { arc: 0.8, range: 1.1 }), mv('slashR', 0.5, 0.48, 1.2, { two: 1, arc: 2.4 }), mv('thrust', 0.55, 0.5, 2.2, { arc: 0.9, range: 1.35, lunge: 1.2, fin: 1, knock: 10, name: 'Impale' })],
+  sledge: { light: [mv('slashR', 0.6, 0.52, 1, { two: 1, arc: 2.2, knock: 9 }), mv('slashL', 0.6, 0.52, 1.1, { two: 1, arc: 2.2, knock: 9 }), mv('overhead', 0.8, 0.58, 2.3, { two: 1, fin: 1, knock: 13, name: 'Hammer down' })],
+            heavy: mv('slam', 0.95, 0.6, 2.8, { two: 1, heavy: 1, aoe: 3.5, knock: 14, name: 'Earthshaker', quake: 1 }), special: mv('spin', 1, 0.52, 2.2, { two: 1, spin: 1, knock: 14, name: 'Wrecking ball' }) },
+  spear: { light: [mv('thrust', 0.38, 0.45, 1, { arc: 0.8, range: 1.2, knock: 8 }), mv('thrust', 0.38, 0.45, 1.05, { arc: 0.8, range: 1.2, knock: 8 }), mv('slashR', 0.5, 0.48, 1.2, { two: 1, arc: 2.4 }), mv('thrust', 0.55, 0.5, 2.2, { arc: 0.9, range: 1.35, lunge: 1.2, fin: 1, knock: 10, name: 'Impale' })],
            heavy: mv('spin', 0.75, 0.5, 2, { spin: 1, two: 1, knock: 10, range: 1.1, name: 'Sweep' }), special: mv('thrust', 0.6, 0.45, 2.8, { lunge: 3, arc: 0.9, range: 1.3, knock: 12, name: 'Charge' }) }
 };
-const CLASS = { fists: 'fists', bat: 'blunt', spear: 'spear', machete: 'blade', axe: 'heavy', katana: 'katana' };
+const CLASS = { fists: 'fists', bat: 'blunt', spear: 'spear', machete: 'blade', axe: 'heavy', katana: 'katana', sledge: 'sledge' };
 const SHOVE = mv('shove', 0.45, 0.4, 0.4, { arc: 2.2, knock: 10, lunge: 0.2, name: 'Shove' });
 const COUNTER = mv('thrust', 0.34, 0.38, 2.2, { arc: 1.4, lunge: 0.8, knock: 6, name: 'Counter' });
 const SLAM = mv('slam', 0.5, 0.15, 2, { aoe: 3.2, knock: 11, heavy: 1, name: 'Plunge' });
@@ -61,7 +63,7 @@ function start(m, kind) {
 
 function landHits() {
   const P = G.player, { m, w } = cur, fx = Math.sin(P.rot), fz = Math.cos(P.rot);
-  const range = w.range * m.range, mult = (G.save.world.mods.playerDmg || 1) * (G.skillMul?.('melee') || 1) * (cur.crit || 1);
+  const range = w.range * m.range, mult = (G.save.world.mods.playerDmg || 1) * (G.skillMul?.('melee') || 1) * (cur.crit || 1) * upgDmg(G.save.inv, cur.id);
   const dmg = w.dmg * m.dmg * mult;
   let hits = 0, kills = 0, killedStaggered = false;
   const reachOf = t => range * (t.k?.scale || 1) + (m.aoe || 0);
@@ -73,6 +75,7 @@ function landHits() {
     if (!(m.spin || m.aoe) && Math.abs(a) > m.arc / 2 + 0.3) continue;
     const wasStag = zb.stagger > 0;
     hitZombie(zb, dmg, P.pos.x, P.pos.z, m.knock, { heavy: m.heavy || m.fin || m === SHOVE, guardBreak: m.heavy || m === SHOVE, from: P.rot });
+    if (m.quake && zb.alive) { zb.stagger = Math.max(zb.stagger || 0, 1.0); zb.atkCd = Math.max(zb.atkCd, 1); }   // the slam knocks everyone near off their feet
     hits++; if (!zb.alive) { kills++; if (wasStag) killedStaggered = true; }
   }
   for (const n of G.hostileTargets?.() || []) {
@@ -87,6 +90,7 @@ function landHits() {
     let a = Math.atan2(dx, dz) - P.rot; a = Math.atan2(Math.sin(a), Math.cos(a));
     if (Math.abs(a) < m.arc / 2 + 0.4) t.onHit(w.dmg * m.dmg * (G.skillMul?.('melee') || 1));
   }
+  if (m.quake) shockwave(P.pos.x + fx * 0.8, P.pos.y, P.pos.z + fz * 0.8, 0xe8d8b8, m.aoe + 1.5, 0.45);
   if (m.aoe) { G.fx?.puff(P.pos.x + fx * 0.8, P.pos.y + 0.1, P.pos.z + fz * 0.8, 0xcab89a, 14, 0.6, 3.5); shake(0.25); G.fx?.decal(P.pos.x + fx * 0.8, P.pos.z + fz * 0.8, 1.6, 0x4a4036, 25); }
   if (hits) {
     streak += hits; streakT = 2.2;
@@ -116,7 +120,7 @@ function trail(m) {
   T.mesh.rotation.set(0, 0, 0);
   if (vertical) { T.mesh.rotation.y = P.rot - Math.PI / 2; T.mesh.rotation.z = Math.PI / 2; }
   else { T.mesh.rotation.x = -Math.PI / 2; T.mesh.rotation.z = P.rot + (m.pose === 'slashL' ? 0.15 : -0.15) - Math.PI / 2 + Math.PI / 2; }
-  const col = { katana: 0xbfe6ff, machete: 0xe8f2ff, axe: 0xffe2b0, bat: 0xfff4d6, spear: 0xe0ecff, fists: 0xffffff }[cur.id] || 0xffffff;
+  const col = { katana: 0xbfe6ff, machete: 0xe8f2ff, axe: 0xffe2b0, bat: 0xfff4d6, spear: 0xe0ecff, sledge: 0xffe8c0, fists: 0xffffff }[cur.id] || 0xffffff;
   T.mesh.material.color.set(m.fin || m.heavy ? 0xffd27a : col);
   T.t = 0; T.mesh.visible = true;
 }

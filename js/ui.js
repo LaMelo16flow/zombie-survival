@@ -243,7 +243,7 @@ export function openInventory() {
   const slot = (kind, label, ic, list, cur, table, stats) => {
     const it = table[cur] || null, tier = it?.tier ?? 0, own = [...new Set([...(list || []), cur].filter(Boolean))];
     return `<div class="kit-slot t-${TIER[Math.min(3, tier)]}">
-      <div class="kit-slot-h"><span class="kit-ic">${icon(ic)}</span><div><small>${label}</small><b>${it ? it.name : 'Nothing'}</b>${it ? `<em>${TIER_NAME[Math.min(3, tier)]}</em>` : ''}</div></div>
+      <div class="kit-slot-h"><span class="kit-ic">${icon(ic)}</span><div><small>${label}</small><b>${it ? it.name : 'Nothing'}${it && kind !== 'armor' && (inv.upg || {})[cur] ? ` <span class="kit-stars">${'★'.repeat(inv.upg[cur])}</span>` : ''}</b>${it ? `<em>${TIER_NAME[Math.min(3, tier)]}</em>` : ''}</div></div>
       ${it ? stats(it) : '<p class="kit-dim">Find or craft one.</p>'}
       ${own.length > 1 ? `<div class="kit-chips">${own.map(k => `<button class="${k === cur ? 'on' : ''}" data-eq="${kind}:${k}">${(table[k] || {}).name || k}</button>`).join('')}</div>` : ''}
     </div>`;

@@ -7,9 +7,10 @@ import { isNight } from './daynight.js';
 import { toast, damageNumber } from './ui.js';
 import { burst, impact, shockwave, decal, puff } from './effects.js';
 import { sfx } from './audio.js';
-import { MELEE, GUNS } from './items.js';
+import { MELEE, GUNS, upgLevel, upgDmg } from './items.js';
 import { settleY } from './interiors.js';
 import { diff } from './difficulty.js';
+import { addInteractable, removeInteractable } from './interact.js';
 
 // Zombie kinds. Multipliers can be changed by story decisions (G.save.world.mods).
 const KINDS = {
@@ -148,12 +149,12 @@ function shoot() {
   if (!inv.gun) { toast('You have no ranged weapon yet.', 1.2); shootCd = 0.6; return; }
   const gun = GUNS[inv.gun] || GUNS.pistol, ammoKey = gun.ammo;
   if ((inv[ammoKey] || 0) <= 0) { toast(ammoKey === 'bolts' ? 'Out of bolts!' : 'Out of bullets!', 1.2); sfx.empty(); shootCd = 0.6; return; }
-  inv[ammoKey]--; inv.gun === 'crossbow' ? sfx.swing() : sfx.gun(inv.gun); shootCd = gun.cd;
+  inv[ammoKey]--; inv.gun === 'crossbow' ? sfx.swing() : sfx.gun(inv.gun); shootCd = gun.cd * (1 - 0.08 * upgLevel(inv, inv.gun));
   // face camera direction
   P.rot = P.camYaw + Math.PI; P.aimT = 0.4;
   const dir = new THREE.Vector3(); G.camera.getWorldDirection(dir);
   const origin = G.camera.position;
-  const dmg = gun.dmg * (G.save.world.mods.playerDmg || 1) * (G.skillMul?.('ranged') || 1);
+  const dmg = gun.dmg * (G.save.world.mods.playerDmg || 1) * (G.skillMul?.('ranged') || 1) * upgDmg(inv, inv.gun);
   const targets = [...zombies, ...(G.hostileTargets?.() || []).map(n => ({ alive: true, pos: n.pos, k: {}, npc: n })), ...(G.extraTargets?.() || [])];
   // shotgun: a cone of pellets, each hits the nearest thing along its line
   const assist = aimAssist(targets, origin, dir), near = assist && Math.hypot(assist.pos.x - P.pos.x, assist.pos.z - P.pos.z) < 14;
@@ -170,9 +171,19 @@ function shoot() {
       if (perp < (zb.hitR ?? 0.7 * (zb.k.scale || 1))) { best = zb; bestT = t; }
     }
     if (!best) best = gun.pellets ? (near && Math.random() < 0.6 ? assist : null) : assist;   // most of a close spread lands on the target
-    if (best?.npc) best.npc.hurt(dmg); else if (best?.onHit) best.onHit(dmg); else if (best) hitZombie(best, dmg, P.pos.x, P.pos.z, gun.pellets ? 1.5 : 3);
+    // shotgun pellets hit harder up close and blow zombies back (each pellet adds to the shove)
+    const dist = best ? Math.hypot(best.pos.x - P.pos.x, best.pos.z - P.pos.z) : 0;
+    const pd = gun.pellets ? dmg * (dist < 5 ? 1.3 : dist > 12 ? 0.6 : 1) : dmg;
+    if (best?.npc) best.npc.hurt(pd); else if (best?.onHit) best.onHit(pd);
+    else if (best) {
+      const kx = best.kx, kz = best.kz;
+      hitZombie(best, pd, P.pos.x, P.pos.z, gun.pellets ? (dist < 6 ? 5 : 2.5) : 3);
+      if (gun.pellets && best.alive) { best.kx += kx * 0.8; best.kz += kz * 0.8; best.stagger = Math.max(best.stagger || 0, 0.5); }
+    }
+    if (inv.gun === 'crossbow') fireBolt(origin, d, best);
   }
-  impact(P.pos.x + Math.sin(P.rot) * 0.9, P.pos.y + 1.4, P.pos.z + Math.cos(P.rot) * 0.9, 0xffd060, 0.45);
+  impact(P.pos.x + Math.sin(P.rot) * 0.9, P.pos.y + 1.4, P.pos.z + Math.cos(P.rot) * 0.9, 0xffd060, gun.pellets ? 0.9 : inv.gun === 'crossbow' ? 0.15 : 0.45);
+  if (gun.pellets) { G.shake = Math.min(0.5, (G.shake || 0) + 0.12); G.fx?.puff(P.pos.x + Math.sin(P.rot) * 1.1, P.pos.y + 1.35, P.pos.z + Math.cos(P.rot) * 1.1, 0xd8d0c0, 5, 0.3, 1.2); }
   flashLight.intensity = 30; flashLight.position.set(P.pos.x + Math.sin(P.rot), P.pos.y + 1.5, P.pos.z + Math.cos(P.rot));
   G.emit?.('noise', { x: P.pos.x, z: P.pos.z, r: gun.noise });
 }
@@ -198,7 +209,7 @@ export const zombieSystem = {
       if (pressed('shoot') || (down('shoot') && shootCd <= 0)) shoot();
     }
     flashLight.intensity = Math.max(0, flashLight.intensity - dt * 300);
-    updateSpecials(dt);
+    updateSpecials(dt); updateBolts(dt);
     giveWeaponOnce(); updateCrosshair(dt);
 
     // Spawning around the player (not in safe zones)
@@ -413,6 +424,38 @@ function dropShield(zb) {
   drops.push({ o: sh, vy: 2.5, vx: (Math.random() - 0.5) * 2, vz: (Math.random() - 0.5) * 2, spin: (Math.random() - 0.5) * 8, t: 0 });
 }
 const SPIT_GEO = new THREE.SphereGeometry(0.16, 8, 6);
+
+/* Crossbow bolts fly (you see them) and stick where they land. Most can be picked back up: walk over and press E. */
+const BOLT_GEO = (() => { const g = new THREE.CylinderGeometry(0.014, 0.014, 0.55, 4); g.rotateX(Math.PI / 2); return g; })(), BOLT_MAT = new THREE.MeshBasicMaterial({ color: 0x6a4a2c });
+const flying = [], lying = [];
+function fireBolt(origin, d, hit) {
+  const P = G.player, from = new THREE.Vector3(P.pos.x + Math.sin(P.rot) * 0.6, P.pos.y + 1.4, P.pos.z + Math.cos(P.rot) * 0.6);
+  let to;
+  if (hit) to = new THREE.Vector3(hit.pos.x, hit.pos.y + 1.1 * (hit.k?.scale || 1), hit.pos.z);
+  else { to = origin.clone(); for (let t = 0; t < 60; t += 0.5) { to.copy(origin).addScaledVector(d, t); if (to.y <= heightAt(to.x, to.z) + 0.05 || blockedAt(to.x, to.z, 0.1)) break; } }
+  const mesh = new THREE.Mesh(BOLT_GEO, BOLT_MAT); mesh.position.copy(from); mesh.lookAt(to); G.scene.add(mesh);
+  flying.push({ mesh, from, to, t: 0, T: Math.max(0.05, from.distanceTo(to) / 70), hit, keep: Math.random() < (hit ? 0.75 : 0.9) });
+}
+function updateBolts(dt) {
+  for (let i = flying.length - 1; i >= 0; i--) {
+    const b = flying[i]; b.t += dt; const f = Math.min(1, b.t / b.T);
+    b.mesh.position.lerpVectors(b.from, b.to, f);
+    if (f < 1) continue;
+    flying.splice(i, 1);
+    if (!b.keep) { G.scene.remove(b.mesh); continue; }
+    // a bolt in a zombie falls to the ground at its feet; a miss sticks in the ground at an angle
+    const x = b.hit ? b.hit.pos.x + (Math.random() - 0.5) * 0.6 : b.to.x, z = b.hit ? b.hit.pos.z + (Math.random() - 0.5) * 0.6 : b.to.z;
+    b.mesh.position.set(x, heightAt(x, z) + 0.12, z); b.mesh.rotation.x += b.hit ? 1.2 : 0.35;
+    const near = lying.find(o => Math.hypot(o.x - x, o.z - z) < 2);
+    if (near) { near.n++; G.scene.remove(b.mesh); continue; }
+    const o = { x, z, n: 1, mesh: b.mesh, t: 0 };
+    o.inter = addInteractable({ getPos: () => o, r: 1.8, label: () => `Pick up ${o.n} bolt${o.n > 1 ? 's' : ''}`, action: () => {
+      G.save.inv.bolts = (G.save.inv.bolts || 0) + o.n; toast(`+${o.n} bolt${o.n > 1 ? 's' : ''}`, 1); sfx.pickup(); dropBolts(o); } });
+    lying.push(o);
+  }
+  for (const o of lying) if ((o.t += dt) > 600) dropBolts(o);
+}
+function dropBolts(o) { G.scene.remove(o.mesh); removeInteractable(o.inter); lying.splice(lying.indexOf(o), 1); }
 function updateSpecials(dt) {
   const P = G.player;
   for (let i = spits.length - 1; i >= 0; i--) {
@@ -453,6 +496,9 @@ function aimAssist(targets, origin, dir) {
     const dist = tmpV.length(); if (dist > 45 || dist < 1) continue;
     let yaw = Math.atan2(tmpV.x, tmpV.z) - aimYaw; yaw = Math.abs(Math.atan2(Math.sin(yaw), Math.cos(yaw)));
     if (Math.abs(Math.asin(tmpV.y / dist) - aimPitch) > 0.5) continue;
+    // point blank (within 6 m of you): the camera sits over your shoulder, so judge by where you face instead
+    const P = G.player.pos, px = zb.pos.x - P.x, pz = zb.pos.z - P.z, pd = Math.hypot(px, pz);
+    if (pd < 6) { let a = Math.atan2(px, pz) - aimYaw; a = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); if (a < 0.35) yaw = Math.min(yaw, a * cone / 0.35); }
     if (yaw < bs) { bs = yaw; best = zb; }
   }
   return best;

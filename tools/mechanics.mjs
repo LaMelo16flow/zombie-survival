@@ -508,6 +508,51 @@ section('newzombies', async () => {
   check(await js(() => !G.player.ankle), 'hitting the crawler frees your ankle');
 });
 
+
+// ---------------------------------------------------------------- v0.47 weapons
+section('weapons', async () => {
+  // sledgehammer: a heavy slam staggers everyone around and breaks a riot shield in one
+  await js(() => { T.reset({ melee: 'sledge' }); T.arena(); window.__ws = [T.zombie('walker', 1.8, -1), T.zombie('walker', 1.8, 1), T.zombie('walker', -2.2)]; for (const z of __ws) { z.hp = 900; z.atkCd = 99; } });
+  await step(0.3); await key('KeyH'); await step(0.75);
+  const st = await js(() => __ws.map(z => +(z.stagger || 0).toFixed(2)));
+  check(st.every(v => v > 0), 'sledgehammer slam staggers every zombie around you', st.join(', '));
+  await js(() => { T.reset({ melee: 'sledge' }); T.arena(); window.__r = T.zombie('armored', 1.8); __r.hp = 3000; __r.atkCd = 99; __r.bashCd = 99; });
+  await step(0.3); await key('KeyH'); await step(0.9);
+  check(await js(() => __r.guard <= 0), 'one sledgehammer slam breaks a riot shield');
+  // shotgun: close blast shoves harder than a far one
+  const shove = [];
+  for (const dist of [3, 11]) {
+    await js(dist => { T.reset({ gun: 'shotgun', ammo: 5 }); T.arena(); window.__z = T.zombie('brute', dist); __z.hp = 5000; __z.atkCd = 99; __z.chargeCd = 99; __z.k = { ...__z.k, speed: 0, chase: 0 }; }, dist);
+    await step(1.5); const z0 = await js(() => __z.pos.z); await key('KeyR'); await step(0.6);
+    shove.push(+(await js(() => __z.pos.z) - z0).toFixed(2));
+  }
+  check(shove[0] > shove[1] && shove[0] > 0.5, 'a close shotgun blast throws a zombie back, far less from 11 m', `3 m: ${shove[0]} m, 11 m: ${shove[1]} m`);
+  // crossbow: the bolt can be picked back up
+  await js(() => { T.reset({ gun: 'crossbow', bolts: 1 }); T.arena(); }); await step(1.2);
+  await key('KeyR'); await step(1.5);
+  check(await js(() => G.save.inv.bolts) === 0, 'firing the crossbow uses the bolt');
+  let got = false;
+  for (let i = 0; i < 3 && !got; i++) { const p = await useNear(/^Pick up \d+ bolt/, { maxD: 80 }); got = !!p && await js(() => G.save.inv.bolts) > 0; if (!p) { await js(() => { G.save.inv.bolts = 1; }); await step(1.2); await key('KeyR'); await step(1.5); } }
+  check(got, 'a fired bolt can be found and picked back up');
+  // workbench upgrade: +15% damage per level
+  const up = await js(async () => {
+    T.reset({ melee: 'bat', ownedMelee: ['bat'], scrap: 20, metal: 5, upg: {} }); G.nearStationOrig ||= G.nearStation; G.nearStation = st => st === 'bench';
+    G.openCrafting('bench'); document.querySelector('[data-t="Upgrades"]').click(); const b = document.querySelector('[data-up="bat"]'); const ok = b && !b.disabled; b?.click();
+    G.nearStation = G.nearStationOrig; return { ok, lvl: G.save.inv.upg.bat, scrap: G.save.inv.scrap };
+  });
+  check(up.ok && up.lvl === 1 && up.scrap < 20, 'a weapon can be upgraded at the workbench (costs scrap)', JSON.stringify(up));
+  await key('Escape');
+  await js(() => { T.reset({ melee: 'bat' }); T.arena(); window.__z = T.zombie('brute', 1.7); __z.hp = 3000; __z.atkCd = 99; G.player.combo = null; });
+  await step(0.3); let a = await js(() => __z.hp); await key('KeyF'); await step(0.5); const d1 = a - await js(() => __z.hp);
+  await js(() => { G.save.inv.upg = {}; G.player.combo = null; }); await step(1.5);
+  a = await js(() => __z.hp); await key('KeyF'); await step(0.5); const d0 = a - await js(() => __z.hp);
+  check(Math.abs(d1 / d0 - 1.15) < 0.03, 'a level 1 upgrade adds 15% damage', `${d0.toFixed(1)} → ${d1.toFixed(1)}`);
+  // spear thrust pushes zombies back
+  await js(() => { T.reset({ melee: 'spear' }); T.arena(); window.__z = T.zombie('walker', 2.4); __z.hp = 900; __z.atkCd = 99; G.player.combo = null; });
+  await step(0.2); const z0 = await js(() => __z.pos.z); await key('KeyF'); await step(0.6);
+  check(await js(() => __z.pos.z) - z0 > 0.5, 'a spear thrust pushes the zombie back', (await js(() => __z.pos.z) - z0).toFixed(2) + ' m');
+});
+
 // ---------------------------------------------------------------- run
 for (const [name, f] of Object.entries(sections)) {
   if (only && !only.includes(name)) continue;

@@ -37,15 +37,21 @@ export const MELEE = {
   spear:   { name: 'Bone spear', tier: 1, dmg: 30, range: 3.1, arc: 0.8, cd: 0.6 },
   machete: { name: 'Machete', tier: 2, dmg: 38, range: 2.5, arc: 1.3, cd: 0.55 },
   axe:     { name: 'Fire axe', tier: 2, dmg: 52, range: 2.5, arc: 1.4, cd: 0.8, chop: 2 },
+  sledge:  { name: 'Sledgehammer', tier: 2, dmg: 46, range: 2.5, arc: 1.7, cd: 0.95 },
   katana:  { name: 'Katana', tier: 3, dmg: 70, range: 2.8, arc: 1.7, cd: 0.5 }
 };
 // Ranged weapons
 export const GUNS = {
   crossbow: { name: 'Crossbow', tier: 1, dmg: 75, cd: 1.1, ammo: 'bolts', noise: 14 },
   pistol:   { name: 'Pistol', tier: 1, dmg: 34, cd: 0.35, ammo: 'ammo', noise: 60 },
-  shotgun:  { name: 'Shotgun', tier: 2, dmg: 22, cd: 0.9, ammo: 'ammo', noise: 70, pellets: 6 },
+  shotgun:  { name: 'Shotgun', tier: 2, dmg: 20, cd: 0.9, ammo: 'ammo', noise: 70, pellets: 8 },
   rifle:    { name: 'Rifle', tier: 3, dmg: 90, cd: 0.9, ammo: 'ammo', noise: 80 }
 };
+// Workbench upgrades: level 0–3 per weapon (saved in inv.upg). Each level: +15% damage; guns also fire 8% faster.
+export const UPG_MAX = 3;
+export const upgLevel = (inv, id) => Math.min(UPG_MAX, (inv.upg || {})[id] || 0);
+export const upgDmg = (inv, id) => 1 + 0.15 * upgLevel(inv, id);
+export const upgCost = lvl => (lvl >= 2 ? { scrap: 4 * lvl + 2, metal: lvl - 1 } : { scrap: 4 * lvl + 2 });   // cost to reach lvl
 // Armour: fraction of damage blocked
 export const ARMOR = {
   none:     { name: 'No armour', block: 0 },
