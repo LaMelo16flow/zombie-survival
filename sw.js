@@ -55,8 +55,6 @@ const FILES = [
   'js/weather.js',
   'js/world.js',
   'js/zombies.js',
-  'lib/BufferGeometryUtils.js',
-  'lib/GLTFLoader.js',
   'lib/three.module.min.js',
   'icons/apple-touch-icon.png',
   'icons/favicon-32.png',

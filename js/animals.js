@@ -8,7 +8,6 @@ import { toast, damageNumber } from './ui.js';
 import { burst, impact } from './effects.js';
 import { sfx } from './audio.js';
 import { isNight } from './daynight.js';
-import { GLTFLoader } from '../lib/GLTFLoader.js';
 
 /*
   HUNTING — deer and rabbits run away, boars charge if you get close, wolves hunt in packs at night.
@@ -47,21 +46,36 @@ function bodyGeo(kind) {
 const legCache = {};
 function legGeo(kind) { if (legCache[kind]) return legCache[kind]; const H = KINDS[kind].h; return (legCache[kind] = merge([paint(new THREE.CylinderGeometry(H * 0.13, H * 0.09, H * 0.75, 6).translate(0, -H * 0.37, 0), darker(KINDS[kind].color, 0.75))])); }
 
-// 3D models made with free Hugging Face Spaces (FLUX.1-schnell picture, then TRELLIS). Until a model
-// has loaded, or if it fails to load, the animal uses the shapes above.
+// 3D models made with free Hugging Face Spaces (FLUX.1-schnell picture, then TRELLIS). Each file holds the mesh and
+// its texture as base64, and the mesh is built here, so nothing is loaded from data: or blob: URLs (some hosts block
+// those). Animals spawned before their model arrives are switched over when it does; if a model can't load, the
+// shapes above stay.
 const TURN = { deer: -2.2, rabbit: 0, boar: 0, wolf: -Math.PI / 2 };   // turns each model so its head points forward (+z)
 const models = {};
-const loader = new GLTFLoader();
-for (const kind of Object.keys(TURN)) loader.load(`assets/models/${kind}.json`, gltf => {
-  const m = gltf.scene;
-  m.traverse(o => { if (o.isMesh) { if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); o.material = toon(0xffffff, { map: o.material.map, unique: true }); o.castShadow = true; } });
-  const box = new THREE.Box3().setFromObject(m), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
+const bytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+async function loadModel(kind) {
+  const j = await (await fetch(`assets/models/${kind}.json`)).json();
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(bytes(j.pos).buffer), 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(bytes(j.uv).buffer), 2));
+  geo.setIndex(new THREE.BufferAttribute(new Uint32Array(bytes(j.idx).buffer), 1));
+  geo.computeVertexNormals(); geo.computeBoundingBox();
+  const map = new THREE.Texture(await createImageBitmap(new Blob([bytes(j.tex)], { type: j.mime })));
+  map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.needsUpdate = true;
+  const mesh = new THREE.Mesh(geo, toon(0xffffff, { map, unique: true })); mesh.castShadow = true;
+  const box = geo.boundingBox, size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
   bodyGeo(kind).computeBoundingBox();
-  const k = bodyGeo(kind).boundingBox.max.y / size.y;   // same height as the shape-built animal
-  m.position.set(-mid.x, -box.min.y, -mid.z);
-  const turn = new THREE.Group(); turn.add(m); turn.rotation.y = TURN[kind]; turn.scale.setScalar(k);
+  mesh.position.set(-mid.x, -box.min.y, -mid.z);
+  const turn = new THREE.Group(); turn.add(mesh); turn.rotation.y = TURN[kind];
+  turn.scale.setScalar(bodyGeo(kind).boundingBox.max.y / size.y);   // same height as the shape-built animal
   models[kind] = turn;
-}, undefined, () => {});
+  for (const a of animals) if (a.kind === kind && a.legs.length) useModel(a);
+}
+for (const kind of Object.keys(TURN)) loadModel(kind).catch(() => {});
+function useModel(a) {
+  a.g.remove(a.body); for (const l of a.legs) a.g.remove(l);
+  a.body = new THREE.Group(); a.body.add(models[a.kind].clone()); a.g.add(a.body); a.legs = [];
+}
 
 export const animals = [];
 function spawn(kind, x, z) {

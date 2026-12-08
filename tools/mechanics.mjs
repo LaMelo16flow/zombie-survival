@@ -343,6 +343,7 @@ section('hunt', async () => {
   await js(() => { T.reset({ gun: 'crossbow', bolts: 3, rawmeat: 0 }); T.arena(); }); await step(1.5);   // let the camera settle after the jump
   const a = await js(() => { const P = G.player.pos; window.__d = G.spawnAnimal('deer', P.x, P.z + 9); __d.hp = 1; __d.k = { ...__d.k, scared: 0 }; __d.state = 'wander'; return !!__d; });
   check(a, 'a deer can be spawned');
+  check(await js(() => __d.legs.length === 0 && __d.body.children.length === 1), 'animals use the 3D models');
   await step(0.1); await key('KeyR'); await step(0.3);
   check(await js(() => !__d.alive), 'a crossbow bolt kills a deer');
   await js(() => { const P = G.player.pos; window.__d2 = G.spawnAnimal('deer', P.x, P.z + 5); });
