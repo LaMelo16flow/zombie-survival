@@ -5,6 +5,8 @@ Every decision changes where the story goes. Create your own faction, recruit su
 
 **Play:** Dead Ground is moving to itch.io (page coming soon). To build the upload: `python3 tools/build-itch.py` → `dist/deadground-<version>-itch.zip`, uploaded as an HTML game played in the browser.
 
+**Windows:** `python3 tools/build-windows.py` → `dist/DeadGround-<version>-windows.zip`. Unzip it and run `DeadGround.exe`; saves stay on the computer.
+
 **Install on iPhone:** open the game in Safari → Share → **Add to Home Screen**. It runs full screen and works offline after the first load (where the host allows it). (On Android/desktop Chrome, use the **Install the app** button on the title screen.)
 
 **Developers:** after adding or renaming game files, run `python3 tools-make-sw.py` so the offline cache includes them (the cache name follows the version in `js/state.js`). Before every push, run the automated playtest: `node tools/playtest.mjs` (instructions at the top of the file).
@@ -84,6 +86,7 @@ Full development notes for each version: [DEVLOG.md](DEVLOG.md)
 - **v0.44** — new menus: one frame for every menu with your level and XP, weapon cards with stat bars and tiers, recipe cards that show what's missing; menu keys open, switch and close tabs, Escape closes pause; bigger hospital horde
 - **v0.43** — combat: light combos with finishers, heavy attacks (HEAVY button / H), weapon move sets, specials (light-light-heavy), shove, plunge, roll counter, slow-motion finishers; zombies telegraph attacks, grab you (mash to escape), runners dodge, brutes charge, armoured zombies block with shields
 - **v0.46** — four difficulty levels (Story, Normal, Hard, Nightmare) with death penalties (get back up, last save, lose half your supplies, permadeath); phones: ground split into tiles (22% fewer triangles), closer shadows, floating joystick with a dead zone, no more stuck buttons, bigger text and rings
+- **v0.47** — spitter zombie; reworked screamer, riot and crawler; sledgehammer and workbench upgrades; better shotgun, crossbow and spear; Blackwater Prison and Harvest Hollow; walk-in mall and fort HQ; four place quests; Chapter 5 with two new endings; buildings, NPCs and 3D animals redone; minimap fixed; Windows app; gameplay play-test of every mechanic
 - **v0.45** — difficulty levels (Easy / Normal / Hard: damage, zombie health and numbers, hunger and thirst, loot, horde nights; pick it in the creator, change it in Settings), story choices fit a sideways phone with a "More choices" tag when needed, controls help fixed (Space jump, Ctrl roll, H heavy, Tab hub), itch.io build script, automated playtest
 
 ## Saving to GitHub

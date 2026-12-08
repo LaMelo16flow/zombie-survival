@@ -7,6 +7,66 @@ Every round follows the same loop: **playtest → pick the biggest problems → 
 
 ---
 
+## v0.47 — Spitters, sledgehammer, a prison and a farm town, Chapter 5, a Windows app
+
+**Why:** Melo asked for one big round: more content, better graphics and atmosphere, fixes for anything I noticed, and a play-test that uses every game mechanic and checks it against the rules. Partway through he added a Windows release, a minimap fix, and better buildings, NPCs and animals.
+
+**Zombies**
+- **Spitter (new):** keeps 7 to 12 m away and backs off if you get closer. Every 3 to 4 seconds it lobs acid at the spot where you're standing. The acid leaves a yellow-green puddle for 5 seconds that burns 7 health a second. A dodge roll doesn't protect you from it; walking out does.
+- **Screamer:** the scream now sends out a shockwave and shakes the screen. The 5 zombies it calls start 42 to 52 m away, behind the screamer, so you see them coming instead of watching them appear. After screaming it keeps its distance.
+- **Riot:** bashes you with its shield from 3 to 7 m (10 damage and a push). When you break its guard, the shield falls to the ground.
+- **Crawler:** hidden in the grass until you're within 8 m (not drawn, not on the minimap). If it reaches you it grabs your ankle for 2.4 seconds: you move at 30% speed and can't sprint or roll.
+- New **inmate** zombie in an orange jumpsuit, found at the prison.
+
+**Weapons**
+- **Sledgehammer (new):** made at the forge (5 metal, 2 wood). Slow, 46 damage, light swings knock zombies back. The heavy attack, Earthshaker, hits everything within 3.5 m and staggers it for a second.
+- **Workbench upgrades (new):** an Upgrades tab at the workbench. Each weapon goes up to 3 levels; each level adds 15% damage, and for guns 8% faster firing. Stars on the weapon cards show the level.
+- **Shotgun:** 8 pellets of 20 damage. Hits harder under 5 m and weaker past 12 m, pellets that hit the same zombie add up their knockback, and every hit staggers.
+- **Crossbow:** bolts now fly through the air, stick in the ground when they miss, and can be picked up again (75% of bolts survive a hit, 90% a miss).
+- **Spear:** thrusts reach 1.2 m further and push zombies back.
+
+**Places**
+- **Blackwater Prison (new):** walls with a front gate, guard towers, a two-floor cell block, a guard office, a mess hall and a yard. 14 inmates are waiting inside.
+- **Harvest Hollow (new):** a small farm town with five farmhouses you can walk into, a general store, two barns, a silo, fields and fences.
+- **Eastgate Mall:** now a two-floor building you can walk through, with two side shops and a sign. A screamer is in the crowd.
+- **Fort Kessler:** the HQ is a two-floor building with real rooms. Riot zombies guard the base.
+- **One side quest per place:** Ruth Calloway at Harvest Hollow, Officer Dana Price at the prison, Dev at the mall and Sgt. Mike Okoye at the fort. Each one has a mission and then a choice with three answers.
+
+**Story: Chapter 5, The Recovery Group**
+- Lt. Reyes arrives with a military recovery group. You can help them (this starts Operation Blackwater), stay independent, or treat them as a threat.
+- Later they declare a quarantine: comply, resist, or offer a treaty.
+- Two new endings: **Under the Flag** and **Free Kessler County** (hold out with a base and at least 3 people until the day they set).
+
+**Graphics and atmosphere**
+- The grass has patches of different colour instead of one flat green.
+- Cloud shadows drift across the ground and trees (High graphics only).
+- Pollen floats in the air during the day (not on Low).
+
+**Buildings, NPCs and animals**
+- **Buildings** have a style for each place: farmhouses with porches, brick in the city, concrete at the military base and the prison, shops with awnings. They look abandoned now, with grime, vines, graffiti, smashed windows, rubble, weeds and boards that have fallen off. All of that is merged into one mesh per building, so it costs very little to draw.
+- **Base pieces you build** have more detail: stakes and nails on walls, hinges on doors, a headboard on the bed, tools on the workbench, iron bands and a lock on chests, embers in the campfire, sprouts in the garden, moss on stone walls.
+- **NPCs:** young, adult and old people, slim and heavy builds, beards, grey hair, and new hairstyles (afro, mohawk, braids, bald). Each faction dresses its own way: Haven in greens and beanies, the Wolves in dark leather with red bandanas, the Order in pale coats with hoods. Idle NPCs shift their weight, cross their arms, stretch and look around, they gesture while talking, and some sit down in the evening.
+- **Animals:** the deer, rabbit, boar and wolf are 3D models now. I made a picture of each one with FLUX.1-schnell, turned it into a model with TRELLIS (both free Hugging Face Spaces, Apache-2.0 and MIT), removed the ground shadow that came with them, cut them down to about 140 KB each and lightened the boar so it isn't a black shape. They don't have leg bones, so they rock and bounce as they run. If a model can't load, the old animal shapes are used. Files: `assets/models/deer.glb`, `rabbit.glb`, `boar.glb`, `wolf.glb`.
+
+**Bugs found by the play-test, now fixed**
+- Exploders never exploded when they reached you.
+- At the default camera angle, guns missed zombies that were straight ahead. Aim assist now works on the horizontal angle, with some leeway up and down.
+- Point-blank shotgun shots missed because the over-the-shoulder camera is off to one side. Under 6 m, the shot now goes where you're facing.
+- Blocked hits showed "NaN" instead of BLOCKED or GUARD BREAK.
+- **Minimap:** it was mirrored left to right and the arrow pointed backwards. The arrow's tip now points where you're going.
+
+**Windows app (new)**
+- `python3 tools/build-windows.py` makes `dist/DeadGround-0.47-windows.zip`. Unzip it and run `DeadGround.exe`. It's the same game in its own window (F11 for full screen).
+- Saves stay on the computer, in `%APPDATA%\Dead Ground`. I checked that a save is still there after closing and reopening the app.
+- The .exe still has the default Electron icon: setting our icon from Linux needs Wine, which isn't installed here.
+
+**Tested**
+- New `tools/mechanics.mjs` plays the game and checks over 110 rules: moving and the minimap, melee, riot shields, blocking and rolling, guns, the special zombies, hunger and thirst, crafting and upgrades, driving, loot, hunting, swimming, climbing, building a base, XP, factions, missions, horde nights, the new places and Chapter 5. All pass.
+- `tools/playtest.mjs` (menus and screens): all checks pass, no console errors.
+- The Windows app opens to the title screen with no errors (tested as a Linux build of the same app).
+
+---
+
 ## v0.46 — Four difficulty levels, death penalties, faster and easier on phones
 
 **Why:** Melo picked four levels (Story, Normal, Hard, Nightmare) and wanted difficulty to change zombie damage and health, zombie numbers, hunger, thirst and loot, and what happens when you die. For phones he listed lag, controls that feel bad, and text and buttons that are too small, and asked me to test and improve all of it.

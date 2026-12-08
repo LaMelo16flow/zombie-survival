@@ -1,5 +1,5 @@
 // The one shared game state. Everything that must be saved lives in G.save.
-export const VERSION = '0.46';
+export const VERSION = '0.47';
 
 export const G = {
   scene: null, camera: null, renderer: null,
