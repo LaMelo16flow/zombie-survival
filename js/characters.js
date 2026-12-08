@@ -30,10 +30,11 @@ const cap = (r, len, seg = 3, rad = 10) => new THREE.CapsuleGeometry(r, len, LOW
 const box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
 
 export const HIP = 0.9;                       // hip height (the body pivot)
-export const HAIR_STYLES = ['short', 'spiky', 'curly', 'long', 'ponytail', 'bun', 'buzz'];
+export const HAIR_STYLES = ['short', 'spiky', 'curly', 'long', 'ponytail', 'bun', 'buzz', 'afro', 'mohawk', 'braids', 'bald'];
+export const BEARDS = ['none', 'stubble', 'full', 'goatee', 'mustache'];
 export const HAIR_COLORS = [0x1c1a22, 0x3b2a20, 0x6b4226, 0xd9b26a, 0xb8442f, 0x2d3f73, 0xe8e4e0, 0x4a7a5a];
 export const OUTFITS = ['jacket', 'hoodie', 'vest', 'tee', 'coat'];
-export const HEADWEAR = ['none', 'cap', 'beanie', 'helmet'];
+export const HEADWEAR = ['none', 'cap', 'beanie', 'helmet', 'hood'];
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const darker = (hex, k) => new THREE.Color(hex).multiplyScalar(k).getHex();
 const lighter = (hex, k) => new THREE.Color(hex).lerp(new THREE.Color(0xffffff), k).getHex();
@@ -104,6 +105,15 @@ function mouthGeo() { const m = sph(0.027, 12, 8); m.scale(1, 0.5, 0.35); const 
 // covered: under a cap or beanie: only what shows below it (back, long hair, ponytail)
 function hairGeo(style, color, zombie, covered = false) {
   const parts = [], r = HR + 0.012;
+  if (style === 'bald') {   // just a little stubble around the sides and back
+    const c = new THREE.SphereGeometry(HR + 0.003, 16, 10, Math.PI * 0.75, Math.PI * 1.5, Math.PI * 0.42, Math.PI * 0.22); c.translate(0, HC, -0.004); parts.push(P(c, color));
+    return parts;
+  }
+  if (style === 'afro' && !covered) {   // a big round cloud of hair, open at the face
+    const a = new THREE.SphereGeometry(HR + 0.06, 18, 12, Math.PI / 2 + 0.95, Math.PI * 2 - 1.9, 0, Math.PI * 0.62); a.scale(1.06, 1, 1.04); a.translate(0, HC + 0.035, -0.02); parts.push(P(a, color));
+    const top = sph(HR + 0.045, 16, 10); top.scale(1.02, 0.62, 0.9); top.translate(0, HC + 0.12, 0.0); parts.push(P(top, color));
+    return parts;
+  }
   const capTop = (len = 0.5) => { const c = new THREE.SphereGeometry(r, lo(14, 10), lo(10, 6), 0, Math.PI * 2, 0, Math.PI * len); c.scale(0.97, 1.1, 1.03); c.translate(0, HC + 0.004, -0.006); return c; };
   const back = (to = 0.8) => { const c = new THREE.SphereGeometry(r, lo(12, 8), lo(8, 5), Math.PI, Math.PI, Math.PI * 0.4, Math.PI * (to - 0.4)); c.scale(0.97, 1.1, 1.05); c.translate(0, HC, -0.006); return c; };
   const sides = (low = 0) => { for (const x of [-1, 1]) { const s = sph(0.04, 8, 6); s.scale(0.5, 1.2, 1.1); s.translate(x * (HR - 0.005), HC + 0.035 - low, -0.02); parts.push(P(s, color)); } };
@@ -131,8 +141,24 @@ function hairGeo(style, color, zombie, covered = false) {
     if (!covered) { const f = sph(0.065, 12, 8); f.scale(1.6, 0.45, 0.9); f.rotateX(0.45); f.translate(0.02, HC + 0.105, 0.075); parts.push(P(f, color)); }
   } else if (style === 'bun') {
     const b = sph(0.055, 10, 8); b.translate(0, HC + 0.13, -0.08); parts.push(P(b, color));
+  } else if (style === 'mohawk') {   // shaved sides, a crest front to back
+    for (let i = 0; i < 7; i++) { const a = -0.45 + i * 0.27, c = new THREE.ConeGeometry(0.03, 0.1, 5); c.rotateX(a * 0.8 - 0.3); c.translate(0, HC + Math.cos(a) * (HR + 0.03), Math.sin(a) * (HR + 0.03)); parts.push(P(c, color)); }
+  } else if (style === 'braids') {   // two braids over the shoulders
+    for (const x of [-1, 1]) for (let i = 0; i < 5; i++) { const b = sph(0.026 - i * 0.002, 8, 6); b.scale(1, 1.25, 1); b.translate(x * 0.105, HC - 0.04 - i * 0.045, 0.02 - i * 0.006); parts.push(P(b, color)); }
+    if (!covered) { const f = sph(0.06, 12, 8); f.scale(1.7, 0.4, 0.9); f.rotateX(0.5); f.translate(0, HC + 0.105, 0.075); parts.push(P(f, color)); }
   }
   if (zombie) for (let i = 0; i < 4; i++) { const c = new THREE.ConeGeometry(0.02, 0.07, 4); c.rotateX(rnd(-1, 1)); c.rotateZ(rnd(-1.4, 1.4)); c.translate(rnd(-0.1, 0.1), HC + rnd(0.05, 0.13), rnd(-0.1, 0.04)); parts.push(P(c, color)); }
+  return parts;
+}
+function beardGeo(kind, color, skin) {
+  if (!kind || kind === 'none') return [];
+  const parts = [], fuzz = new THREE.Color(skin).lerp(new THREE.Color(color), 0.55).getHex();
+  const jaw = (gap, col, puff = 0.004) => { const j = new THREE.SphereGeometry(HR + puff, 16, 10, Math.PI / 2 - gap, gap * 2, Math.PI * 0.56, Math.PI * 0.32); j.scale(0.94, 1.08, 1); j.translate(0, HC - 0.012, 0.004); parts.push(P(j, col)); };
+  const stache = () => { for (const x of [-1, 1]) { const m = cap(0.009, 0.026, 2, 6); m.rotateZ(Math.PI / 2 + x * 0.35); m.translate(x * 0.017, HC - 0.052, HR + 0.006); parts.push(P(m, color)); } };
+  if (kind === 'stubble') jaw(1.25, fuzz);
+  if (kind === 'full') { jaw(1.35, color, 0.012); const c = sph(0.05, 10, 8); c.scale(1.15, 0.95, 0.8); c.translate(0, HC - 0.115, HR - 0.035); parts.push(P(c, color)); stache(); }
+  if (kind === 'goatee') { const c = sph(0.028, 8, 6); c.scale(1, 1.3, 0.7); c.translate(0, HC - 0.11, HR - 0.012); parts.push(P(c, color)); stache(); }
+  if (kind === 'mustache') stache();
   return parts;
 }
 function headwearGeo(kind, color, band) {
@@ -145,6 +171,9 @@ function headwearGeo(kind, color, band) {
     const c = new THREE.SphereGeometry(HR + 0.024, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.52); c.scale(0.98, 1.18, 1.04); c.translate(0, HC + 0.005, -0.008); parts.push(P(c, color));
     const fold = cyl(HR + 0.03, HR + 0.03, 0.045, 18); fold.scale(0.98, 1, 1.04); fold.translate(0, HC + 0.015, -0.008); parts.push(P(fold, darker(color, 0.85)));
     const pom = sph(0.028, 8, 6); pom.translate(0, HC + 0.17, -0.01); parts.push(P(pom, lighter(color, 0.5)));
+  } else if (kind === 'hood') {   // a pulled-up hood, open at the face, draping onto the shoulders
+    const c = new THREE.SphereGeometry(HR + 0.05, 18, 12, Math.PI / 2 + 0.85, Math.PI * 2 - 1.7, 0, Math.PI * 0.8); c.scale(1.02, 1.1, 1.12); c.translate(0, HC + 0.015, -0.03); parts.push(P(c, color));
+    const d = cyl(0.11, 0.2, 0.16, 14, true); d.translate(0, HC - 0.17, -0.04); parts.push(P(d, darker(color, 0.9)));
   } else if (kind === 'helmet') {
     const c = new THREE.SphereGeometry(HR + 0.032, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.55); c.scale(1, 0.98, 1.06); c.translate(0, HC + 0.005, -0.01); parts.push(P(c, color));
     const rim = new THREE.TorusGeometry(HR + 0.03, 0.012, 6, 20); rim.rotateX(Math.PI / 2); rim.scale(1, 1.06, 1); rim.translate(0, HC - 0.012, -0.01); parts.push(P(rim, darker(color, 0.75)));
@@ -300,7 +329,7 @@ export function makeHuman(opts = {}) {
   const torso = mesh(cached(key && key + 't', () => merge(torsoGeo(o)))); body.add(torso);
   const head = new THREE.Group(); head.position.y = 0.6; head.scale.setScalar(1.14); torso.add(head);
   const hw = o.headwear && o.headwear !== 'none' ? o.headwear : null;
-  const headParts = [...headGeo(o), ...hairGeo(hw === 'helmet' ? 'buzz' : o.hairStyle, o.hair, o.zombie, hw === 'cap' || hw === 'beanie'), ...headwearGeo(hw, o.hatColor ?? (hw === 'helmet' ? 0x4a5238 : darker(o.shirt, 0.8)), o.hat)];
+  const headParts = [...headGeo(o), ...(o.zombie ? [] : beardGeo(o.beard, o.hair, o.skin)), ...hairGeo(hw === 'helmet' ? 'buzz' : o.hairStyle, o.hair, o.zombie, hw === 'cap' || hw === 'beanie' || hw === 'hood'), ...headwearGeo(hw, o.hatColor ?? (hw === 'helmet' ? 0x4a5238 : darker(o.shirt, 0.8)), o.hat)];
   head.add(mesh(cached(key && key + 'h', () => merge(headParts))));
   const face = {};
   if (o.zombie) {   // glowing eyes in the sunken sockets
@@ -325,6 +354,9 @@ export function makeHuman(opts = {}) {
   const shinR = mesh(sh); shinR.position.y = -0.42; legR.add(shinR);
 
   LOW = false;
+  if (o.body === 'heavy') { torso.scale.set(1.14, 1.02, 1.16); legL.scale.x = legR.scale.x = 1.1; }
+  if (o.age === 'young') g.scale.setScalar(0.92);
+  g.userData.age = o.age || 'adult';
   g.userData.parts = { body, torso, head, armL, armR, legL, legR, foreL, foreR, shinL, shinR, face };
   g.userData.anim = { turn: 0, lastRot: null, hurt: 0, breath: Math.random() * 6, look: 0, lookT: 0, wpn: null, blink: rnd(1, 4), talk: 0 };
   g.userData.phase = Math.random() * 10;
@@ -559,7 +591,33 @@ function poseHuman(h, dt, speed, o = {}) {
     p.foreL.rotation.x -= 0.24; p.foreR.rotation.x -= 0.2;
     p.armL.rotation.y = -0.12 * idle; p.armR.rotation.y = 0.12 * idle;
     p.head.rotation.z = -w * 0.06 * idle + Math.sin(A.breath * 0.31) * 0.02;
+    // v0.47: NPCs with free hands do something while they wait: hands on hips, arms crossed, a stretch, a look around
+    if (o.npc && !wpn && idle > 0.9 && !(A.talk > 0 || A.speaking)) {
+      A.idleT = (A.idleT ?? rnd(2, 6)) - dt;
+      if (A.idleT <= 0) { A.idleT = rnd(4, 9); A.idle = pick(['none', 'none', 'hips', 'cross', 'stretch', 'look']); A.idleK = 0; }
+      A.idleK = Math.min(1, (A.idleK || 0) + dt * 1.8);
+      const q = A.idleK * Math.min(1, A.idleT * 1.5);
+      if (A.idle === 'hips') { p.armL.rotation.z -= 0.55 * q; p.armR.rotation.z += 0.55 * q; p.foreL.rotation.x -= 1.4 * q; p.foreR.rotation.x -= 1.4 * q; p.foreL.rotation.y = -0.6 * q; p.foreR.rotation.y = 0.6 * q; }
+      if (A.idle === 'cross') { p.armL.rotation.x -= 0.45 * q; p.armR.rotation.x -= 0.45 * q; p.armL.rotation.y = 0.5 * q; p.armR.rotation.y = -0.5 * q; p.foreL.rotation.x -= 1.65 * q; p.foreR.rotation.x -= 1.55 * q; }
+      if (A.idle === 'stretch') { const t = Math.sin(Math.min(1, A.idleK * 0.8) * Math.PI); p.armL.rotation.x -= 2.6 * t; p.armR.rotation.x -= 2.6 * t; p.torso.rotation.x -= 0.15 * t; p.head.rotation.x -= 0.25 * t; }
+      if (A.idle === 'look') { p.head.rotation.y = Math.sin(A.breath * 0.8) * 0.9 * q; p.torso.rotation.y += Math.sin(A.breath * 0.8) * 0.2 * q; }
+    }
   }
+  // v0.47: hands move while talking
+  if (o.npc && (A.talk > 0 || A.speaking) && move < 0.15 && !wpn) {
+    const t = A.breath * 3.2, a = Math.sin(t) * 0.5 + 0.5, b = Math.sin(t * 0.7 + 2) * 0.5 + 0.5;
+    p.armR.rotation.x -= 0.35 + a * 0.35; p.foreR.rotation.x -= 0.9 + b * 0.4; p.foreR.rotation.y = 0.4 * a;
+    p.armL.rotation.x -= 0.15 + b * 0.25; p.foreL.rotation.x -= 0.6 + a * 0.4;
+  }
+  // v0.47: sitting (by a campfire)
+  if (o.sit) {
+    p.body.position.y = 0.42; p.torso.rotation.x = 0.12;
+    p.legL.rotation.x = -1.45; p.legR.rotation.x = -1.4; p.legL.rotation.z = -0.18; p.legR.rotation.z = 0.18;
+    p.shinL.rotation.x = 1.6; p.shinR.rotation.x = 1.55;
+    p.armL.rotation.x = -0.75; p.armR.rotation.x = -0.75; p.foreL.rotation.x = -0.6; p.foreR.rotation.x = -0.6;
+    p.armL.rotation.z = -0.2; p.armR.rotation.z = 0.2;
+  }
+  if (h.userData.age === 'old') { p.torso.rotation.x += 0.13; p.head.rotation.x -= 0.1; }
   // ---------- swimming: body forward, breaststroke arms, frog kick
   if (swim) {
     const st = Math.sin(ph * 0.7);

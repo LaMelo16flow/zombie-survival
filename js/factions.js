@@ -119,7 +119,7 @@ export function spawnMember(data) {
   const p = data.pid && person(data.pid);
   const fc = new THREE.Color(mine.color).getHex();   // they keep their own clothes and wear your colours as a bandana
   const L = p ? fillLook(p) : {};
-  const n = spawnNPC({ name: data.name, role: 'member', faction: null, shirt: L.shirt ?? fc, hat: fc, hairStyle: L.hairStyle, outfit: L.outfit, build: L.build, headwear: 'none', x: data.x, z: data.z, weapon: data.weapon, data, hp: 100 });
+  const n = spawnNPC({ name: data.name, role: 'member', faction: null, shirt: L.shirt ?? fc, hat: fc, hairStyle: L.hairStyle, hair: L.hair, age: L.age, body: L.body, beard: L.beard, outfit: L.outfit, build: L.build, headwear: 'none', x: data.x, z: data.z, weapon: data.weapon, data, hp: 100 });
   n.hp = data.hp; n.mode = data.mode;
   if (data.mode === 'guard') n.home = { x: data.hx ?? data.x, z: data.hz ?? data.z };
   attachMember(n);     // personality, bond and a way to talk to them

@@ -21,12 +21,40 @@ function tracer(a, b) {
 }
 
 // opts: { name, faction, role: 'guard'|'leader'|'wanderer'|'member', weapon, shirt, x, z, hp, data }
+// v0.47: each faction dresses its own way; everyone gets an age, a build, maybe a beard
+const FACTION_LOOK = {
+  haven:  { shirts: [0x4a7a6a, 0x5a8f5a, 0x3f6f7a, 0x6b8a4a], outfits: ['jacket', 'vest', 'hoodie'], head: () => Math.random() < 0.4 ? 'beanie' : 'none', hatColor: [0x3a6a5a, 0xc0a060] },
+  wolves: { shirts: [0x2a2622, 0x3a2a20, 0x222428, 0x4a3426], outfits: ['jacket', 'jacket', 'vest'], head: () => Math.random() < 0.3 ? 'cap' : 'none', hatColor: [0x2a2622], band: 0xc0392b },
+  order:  { shirts: [0xe8e2d4, 0xd8d0c0, 0xcfc6b2], outfits: ['coat', 'coat'], head: () => Math.random() < 0.7 ? 'hood' : 'none', hatColor: [0xd8d0c0, 0xcfc6b2] }
+};
+const GREYS = [0xc8c4bc, 0xe8e4e0, 0x9a968e];
+export function npcVariety(opts, build) {
+  const rp = a => a[Math.floor(Math.random() * a.length)], v = {};
+  v.age = opts.age ?? (Math.random() < 0.15 ? 'old' : Math.random() < 0.12 ? 'young' : 'adult');
+  v.body = opts.body ?? (Math.random() < 0.18 ? 'heavy' : 'normal');
+  v.beard = opts.beard ?? (build === 'm' && v.age !== 'young' && Math.random() < 0.5 ? rp(['stubble', 'stubble', 'full', 'goatee', 'mustache']) : 'none');
+  if (v.age === 'old' && opts.hair === undefined) v.hair = rp(GREYS);
+  if (!opts.hairStyle) v.hairStyle = build === 'f' ? rp(['long', 'ponytail', 'bun', 'curly', 'short', 'afro', 'braids']) : rp(['short', 'spiky', 'curly', 'buzz', 'afro', 'mohawk', v.age === 'old' ? 'bald' : 'short']);
+  return v;
+}
+// survivors and crew sit down by a fire in the evening when nothing is going on
+function sitting(n, dt) {
+  const h = G.save.world.hour, evening = h >= 19 || h < 6;
+  if (!evening || n.speed > 0.05 || n.attackT > 0 || (n.role !== 'wanderer' && !(n.role === 'member' && n.mode !== 'follow'))) { n.sitT = 0; return false; }
+  n.sitT = (n.sitT || 0) + dt;
+  return n.sitT > 0.5 && (n.sitsAt ??= Math.random() < 0.6);
+}
 export function spawnNPC(opts) {
   const rp = a => a[Math.floor(Math.random() * a.length)], r = opts.role;
+  const FL = opts.faction && r !== 'member' ? FACTION_LOOK[opts.faction] : null;
+  if (FL) { opts = { ...opts, shirt: opts.shirt && r === 'leader' ? opts.shirt : rp(FL.shirts), outfit: opts.outfit ?? (r === 'leader' ? 'coat' : rp(FL.outfits)) };
+    if (!opts.headwear && r !== 'leader') { opts.headwear = FL.head(); opts.hatColor = rp(FL.hatColor); } if (FL.band) opts.hat = FL.band; }
   const roleOutfit = r === 'leader' ? 'coat' : (r === 'guard' || r === 'sentry') ? rp(['vest', 'vest', 'jacket']) : r === 'raider' ? rp(['hoodie', 'jacket', 'vest']) : rp(['jacket', 'hoodie', 'tee', 'vest', 'coat']);
   const roleHead = (r === 'guard' || r === 'sentry') && Math.random() < 0.45 ? 'helmet' : r === 'raider' && Math.random() < 0.5 ? rp(['beanie', 'cap']) : 'none';
   const look = { skin: opts.skin ?? SKINS[Math.floor(Math.random() * SKINS.length)], shirt: opts.shirt ?? 0x777766, pants: opts.pants ?? rp([0x2a2c30, 0x2f3e55, 0x4a4035, 0x3a4a3a]), hat: opts.hat,
     outfit: opts.outfit ?? roleOutfit, headwear: opts.headwear ?? (opts.hat ? 'none' : roleHead), build: opts.build ?? (Math.random() < 0.4 ? 'f' : 'm'), shoes: opts.shoes ?? rp([0x2a2a30, 0x3a3030, 0x5a4a3a, 0xe8e4e0]) };
+  Object.assign(look, npcVariety(opts, look.build));
+  if (opts.hatColor !== undefined) look.hatColor = opts.hatColor;
   if (opts.hairStyle) look.hairStyle = opts.hairStyle;
   if (opts.hair !== undefined) look.hair = opts.hair;
   const mesh = makeHuman(look);
@@ -139,7 +167,7 @@ export const npcSystem = {
         else { n.wanderT -= dt; if (n.wanderT < 0) { n.wanderT = 2 + Math.random() * 3; n.lookA = (Math.random() - 0.5) * 2.4; } n.rot += Math.atan2(Math.sin((n.lookA || 0) - n.rot), Math.cos((n.lookA || 0) - n.rot)) * Math.min(1, dt * 2); }
         n.pos.set(n.perch.x, n.perch.y, n.perch.z); n.mesh.rotation.y = n.rot;
         if (dP < 90) setMood(n.mesh, isHostile(n) ? 'angry' : n.hp < n.maxHp * 0.35 ? 'scared' : null);
-        if (dP < 90) animateHuman(n.mesh, dt, 0, { aim: !!enemy, weapon: n.weapon, stagger: n.stagger > 0 ? n.stagger : 0 });
+        if (dP < 90) animateHuman(n.mesh, dt, 0, { aim: !!enemy, weapon: n.weapon, stagger: n.stagger > 0 ? n.stagger : 0, npc: true });
         continue;
       }
       if (n.stagger > 0) { /* flinch: lose a moment */ }
@@ -170,7 +198,7 @@ export const npcSystem = {
       settleY(n.pos, dt);
       n.mesh.rotation.y = n.rot;
       if (dP < 90) setMood(n.mesh, isHostile(n) ? 'angry' : (n.hp < n.maxHp * 0.35 || n.fleeing) ? 'scared' : null);
-      if (dP < 90) animateHuman(n.mesh, dt, n.speed, { attack: isRanged(n) ? 0 : n.attackT, aim: isRanged(n) && (n.attackT > 0 || n.cd > 0), stagger: n.stagger > 0 ? n.stagger : 0, weapon: n.weapon });
+      if (dP < 90) animateHuman(n.mesh, dt, n.speed, { attack: isRanged(n) ? 0 : n.attackT, aim: isRanged(n) && (n.attackT > 0 || n.cd > 0), stagger: n.stagger > 0 ? n.stagger : 0, weapon: n.weapon, npc: true, sit: sitting(n, dt) });
       if (n.role === 'member') { const m = n.data; m.x = n.pos.x; m.z = n.pos.z; m.hp = n.hp; }
     }
   }

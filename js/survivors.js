@@ -17,7 +17,7 @@ import { setTalk } from './characters.js';
 import { pressed } from './input.js';
 import { LOCATIONS } from './locations.js';
 import { addInteractable, removeInteractable } from './interact.js';
-import { spawnNPC, removeNPC, npcs } from './npc.js';
+import { spawnNPC, removeNPC, npcs, npcVariety } from './npc.js';
 import { heightAt, addCircle, addOBox, WATER, blockedAt, withTop } from './world.js';
 import { toast, showChoice, showHub, closeModal, esc } from './ui.js';
 import { toon } from './style.js';
@@ -193,6 +193,7 @@ export function applyPersonality(n, p) {
 export function fillLook(p) {
   const L = p.look || (p.look = {});
   if (!L.outfit) { L.outfit = pick(['jacket', 'hoodie', 'tee', 'vest', 'coat']); L.build = p.sex || 'm'; L.headwear = Math.random() < 0.3 ? pick(['cap', 'beanie']) : 'none'; }
+  if (!L.age) Object.assign(L, npcVariety(L, L.build || p.sex || 'm'));   // v0.47: age, build, beard, hair — saved, so they look the same next time
   return L;
 }
 function spawnPerson(p) {
