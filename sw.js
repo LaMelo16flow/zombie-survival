@@ -55,12 +55,18 @@ const FILES = [
   'js/weather.js',
   'js/world.js',
   'js/zombies.js',
+  'lib/BufferGeometryUtils.js',
+  'lib/GLTFLoader.js',
   'lib/three.module.min.js',
   'icons/apple-touch-icon.png',
   'icons/favicon-32.png',
   'icons/icon-192.png',
   'icons/icon-512.png',
-  'icons/maskable-512.png'
+  'icons/maskable-512.png',
+  'assets/models/boar.glb',
+  'assets/models/deer.glb',
+  'assets/models/rabbit.glb',
+  'assets/models/wolf.glb'
 ];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));

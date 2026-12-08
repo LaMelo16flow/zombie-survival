@@ -8,6 +8,7 @@ import { toast, damageNumber } from './ui.js';
 import { burst, impact } from './effects.js';
 import { sfx } from './audio.js';
 import { isNight } from './daynight.js';
+import { GLTFLoader } from '../lib/GLTFLoader.js';
 
 /*
   HUNTING — deer and rabbits run away, boars charge if you get close, wolves hunt in packs at night.
@@ -46,13 +47,37 @@ function bodyGeo(kind) {
 const legCache = {};
 function legGeo(kind) { if (legCache[kind]) return legCache[kind]; const H = KINDS[kind].h; return (legCache[kind] = merge([paint(new THREE.CylinderGeometry(H * 0.13, H * 0.09, H * 0.75, 6).translate(0, -H * 0.37, 0), darker(KINDS[kind].color, 0.75))])); }
 
+// 3D models made with free Hugging Face Spaces (FLUX.1-schnell picture, then TRELLIS). Until a model
+// has loaded, or if it fails to load, the animal uses the shapes above.
+const TURN = { deer: -2.2, rabbit: 0, boar: 0, wolf: -Math.PI / 2 };   // turns each model so its head points forward (+z)
+const models = {};
+const loader = new GLTFLoader();
+for (const kind of Object.keys(TURN)) loader.load(`assets/models/${kind}.glb`, gltf => {
+  const m = gltf.scene;
+  m.traverse(o => { if (o.isMesh) { if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); o.material = toon(0xffffff, { map: o.material.map, unique: true }); o.castShadow = true; } });
+  const box = new THREE.Box3().setFromObject(m), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
+  bodyGeo(kind).computeBoundingBox();
+  const k = bodyGeo(kind).boundingBox.max.y / size.y;   // same height as the shape-built animal
+  m.position.set(-mid.x, -box.min.y, -mid.z);
+  const turn = new THREE.Group(); turn.add(m); turn.rotation.y = TURN[kind]; turn.scale.setScalar(k);
+  models[kind] = turn;
+}, undefined, () => {});
+
 export const animals = [];
 function spawn(kind, x, z) {
   const k = KINDS[kind], g = new THREE.Group();
+  if (models[kind]) {
+    const body = new THREE.Group(); body.add(models[kind].clone()); g.add(body);
+    g.position.set(x, heightAt(x, z), z); G.scene.add(g);
+    return add(kind, k, g, [], body);
+  }
   const body = new THREE.Mesh(bodyGeo(kind), MAT); body.castShadow = true; g.add(body);
   const legs = [];
   for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) { const l = new THREE.Mesh(legGeo(kind), MAT); l.position.set(sx * k.h * 0.25, k.h * 0.8, sz * k.len * 0.3); g.add(l); legs.push(l); }
   g.position.set(x, heightAt(x, z), z); G.scene.add(g);
+  return add(kind, k, g, legs, body);
+}
+function add(kind, k, g, legs, body) {
   const a = { kind, k, g, pos: g.position, legs, body, hp: k.hp, alive: true, rot: Math.random() * 6, state: 'wander', t: 0, phase: Math.random() * 6, cd: 0, kx: 0, kz: 0 };
   a.onHit = dmg => hurt(a, dmg); a.aimY = k.h; a.hitR = Math.max(0.5, k.len * 0.45);
   animals.push(a);
@@ -146,8 +171,9 @@ export const animalSystem = {
       if (d < 100) {   // gallop
         a.phase += dt * (3 + speed * 2);
         const s = Math.sin(a.phase) * Math.min(1, speed / 2) * 0.7;
-        a.legs[0].rotation.x = s; a.legs[3].rotation.x = s; a.legs[1].rotation.x = -s; a.legs[2].rotation.x = -s;
-        a.body.position.y = Math.abs(Math.cos(a.phase)) * 0.06 * Math.min(1, speed / 3);
+        if (a.legs.length) { a.legs[0].rotation.x = s; a.legs[3].rotation.x = s; a.legs[1].rotation.x = -s; a.legs[2].rotation.x = -s; }
+        else a.body.rotation.x = Math.sin(a.phase * 2) * 0.07 * Math.min(1, speed / 3);   // models have no leg bones: they rock as they run
+        a.body.position.y = Math.abs(Math.cos(a.phase)) * (a.legs.length ? 0.06 : 0.12) * Math.min(1, speed / 3);
       }
       if (a.kind === 'wolf' && a.state === 'attack' && Math.random() < dt * 0.15) sfx.groan(a.pos.x, a.pos.z, 2.2);
     }
