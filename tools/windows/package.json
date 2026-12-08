@@ -1,0 +1,8 @@
+{
+  "name": "dead-ground",
+  "productName": "Dead Ground",
+  "version": "0.0.0",
+  "description": "Dead Ground, a zombie survival game",
+  "main": "main.js",
+  "author": "LaMelo16flow"
+}
