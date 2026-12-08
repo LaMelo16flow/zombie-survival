@@ -10,6 +10,7 @@ import { sfx } from './audio.js';
 import { isNight } from './daynight.js';
 import { GLTFLoader } from '../lib/GLTFLoader.js';
 import { clone as cloneSkinned } from '../lib/SkeletonUtils.js';
+import { mergeGeometries } from '../lib/BufferGeometryUtils.js';
 
 /*
   HUNTING — deer and foxes run away, stags charge if you get close, wolves hunt in packs at night.
@@ -56,7 +57,19 @@ async function loadModel(kind) {
   const j = await (await fetch(`assets/models/${kind}.json`)).json();
   const gltf = await new Promise((ok, no) => new GLTFLoader().parse(bytes(j.glb).buffer, '', ok, no));
   const root = gltf.scene;
-  root.traverse(o => { if (o.isMesh) { const m = o.material; o.material = toon(m.color.getHex(), { unique: true }); o.castShadow = true; o.frustumCulled = false; } });
+  // one draw call per animal: bake each part's colour into the vertices and merge the parts into one skinned mesh
+  const parts = []; root.traverse(o => { if (o.isSkinnedMesh) parts.push(o); });
+  if (parts.length > 1) {
+    const geos = parts.map(o => { const g = o.geometry.clone(), n = g.attributes.position.count, c = o.material.color, vc = g.attributes.color, col = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { const f = vc ? [vc.getX(i), vc.getY(i), vc.getZ(i)] : [1, 1, 1]; col[i * 3] = c.r * f[0]; col[i * 3 + 1] = c.g * f[1]; col[i * 3 + 2] = c.b * f[2]; }
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color', 'skinIndex', 'skinWeight'].includes(k)) g.deleteAttribute(k);
+      for (const k of ['position', 'normal', 'skinWeight']) { const a = g.attributes[k]; if (a && (a.normalized || !(a.array instanceof Float32Array))) { const f = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let j = 0; j < a.itemSize; j++) f[i * a.itemSize + j] = a.getComponent(i, j); g.setAttribute(k, new THREE.BufferAttribute(f, a.itemSize)); } }
+      return g; });
+    const merged = new THREE.SkinnedMesh(mergeGeometries(geos), toon(0xffffff, { vertexColors: true, unique: true }));
+    merged.bind(parts[0].skeleton, parts[0].bindMatrix); merged.castShadow = true; merged.frustumCulled = false;
+    parts[0].parent.add(merged); for (const o of parts) o.parent.remove(o);
+  } else root.traverse(o => { if (o.isMesh) { o.material = toon(o.material.color.getHex(), { unique: true }); o.castShadow = true; o.frustumCulled = false; } });
   const box = new THREE.Box3().setFromObject(root), size = box.getSize(new THREE.Vector3());
   const k = KINDS[kind].tall / size.y;
   const clips = {}; for (const [name, re] of Object.entries(CLIP)) clips[name] = gltf.animations.find(c => re.test(c.name));

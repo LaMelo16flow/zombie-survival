@@ -7,6 +7,48 @@ Every round follows the same loop: **playtest → pick the biggest problems → 
 
 ---
 
+## v0.48 — Animated animals, things you bump into, NPCs with a routine, supply drops
+
+**Why:** Melo said the animals, characters and AI didn't feel right for hunting, asked for collision with objects, buildings and furniture, and wanted the building decoration and cars reworked. His answers: animals should move their legs, be easier to hunt and have attack animations; walking and running looked stiff, fight moves looked weak, NPCs stood around too much and should sometimes sit; collision for furniture, walls, cars, trees, fences and rocks, for zombies and animals too; buildings with less clutter but more damage; more detailed cars. And overall: polish whatever makes the game boring.
+
+**Animals**
+- The Hugging Face models from v0.47 had no bones, so their legs couldn't move. They're replaced with Quaternius' "Ultimate Animated Animal Pack" (CC0, public domain): each animal walks, gallops, grazes, attacks, flinches and dies with its own animation. Licence note in `assets/models/LICENSE.txt`.
+- That pack has no boar and no rabbit, so Melo chose to swap them: the **fox** replaces the rabbit (small, fast, runs away) and the **stag** replaces the boar (big, and charges when you get close). Hunt missions from older saves still count the new animals.
+- **Easier to hunt:** a deer now notices you at 15 m instead of 24 m and runs at 7.5 instead of 9; a fox notices you at 9 m. The area that counts as a hit on an animal is a third bigger.
+- **Attacks you can see coming:** a stag paws and lowers its antlers for almost a second before it charges (and then runs 25% faster), a wolf crouches and growls for half a second, and every bite or ram plays the attack animation.
+- The models are stored as base64 inside JSON files and use plain colours, so they load on every host, including the playable page that blocked the v0.47 models.
+
+**Characters**
+- Walking has a longer stride, more knee bend and more arm swing, and the head nods with each step.
+- Every light hit that lands now freezes the action for a split second and shakes the camera a little. Before, only heavy hits and finishers did.
+- **NPCs have a routine** when nothing is going on: they stroll around their spot, work (bent over, hammering), sit down on a sofa, the edge of a bed or a camp bench, or stand and look around. Leaders stay put and quest givers stay close to home. Each faction camp now has three benches.
+
+**Collision**
+- Furniture on ground floors (shelves, desks, beds, sofas, fridges, lockers, crates) is solid for you, zombies and animals. You can still search it from the side.
+- New: picket fences, mailboxes, bins and the Harvest Hollow field fence are solid too. Walls, wrecked cars, trees, big rocks and palisades already were.
+
+**Buildings and cars**
+- **Less clutter:** the thin grime streaks, small weeds and pebble rubble are gone.
+- **More damage, easy to read from far away:** scorch marks climbing the front wall (4 in 10 buildings), holes knocked through side walls with the broken pieces piled below (about 1 in 3), front doors boarded up with crossed planks (more than half), ivy on a corner, more windows boarded with three planks, and caved-in roofs with the rafters showing (4 in 10 houses).
+- **Cars:** a grille, number plates, side mirrors, door lines and handles, seats you can see through the glass, and cracked or missing windshields. About 1 in 5 wrecks is burnt out: charred paint, no glass, bare rims sitting low.
+
+**More to do: world events**
+- **Supply drops:** roughly every two days, in daylight, a plane drops a crate on a parachute 120 to 320 m away. Red smoke rises from it and a red crate icon shows on the minimap. It lands hard, and the noise calls zombies within 70 m. Inside: military, medical and gun-shop supplies. It stays for a day and a half.
+- **Crows:** flocks sit in open ground. Walk within 8 m of them (14 m if you sprint) or fire a gun nearby and they burst into the air cawing, and zombies within 30 m come to look.
+
+**Tested**
+- `tools/mechanics.mjs` now checks 134 rules. New: furniture is solid and a chasing zombie and a running deer go around it, you can't walk through a tree, a wrecked car or a farm fence, a supply drop lands and gives supplies, crows take off when you come close and the noise sends a zombie to look, and new deer use the animated model. All pass.
+- `tools/playtest.mjs` (menus and screens): all 37 checks pass, no console errors.
+- The animals load and animate with strict page rules that block `data:` and `blob:` addresses, like the playable page.
+- I filmed the walk, run and attack side by side before and after, and looked at the camp to check that NPCs reach the benches and sit.
+- Each animal model is merged into one mesh, so an animal costs one draw call instead of seven.
+
+**Videos** (not stored in the repo because of their size)
+- **Trailer**, vertical 1080×1920, 18 s: the wild moves, people live, help falls.
+- **Dev log**, 1920×1080, 1 min 37 s, narrated by Alan Ace.
+
+---
+
 ## v0.47 — Spitters, sledgehammer, a prison and a farm town, Chapter 5, a Windows app
 
 **Why:** Melo asked for one big round: more content, better graphics and atmosphere, fixes for anything I noticed, and a play-test that uses every game mechanic and checks it against the rules. Partway through he added a Windows release, a minimap fix, and better buildings, NPCs and animals.
