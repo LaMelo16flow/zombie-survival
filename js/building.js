@@ -121,8 +121,42 @@ function model(type, open = false) {
   } else if (type === 'chest') {
     g.push(P(box(1.2, 0.6, 0.8, 0, 0.3), WOOD)); g.push(P(box(1.24, 0.15, 0.84, 0, 0.68), WOOD_D)); g.push(P(box(0.16, 0.2, 0.05, 0, 0.5, 0.42), METAL));
   }
+  detail(type, g, open);   // v0.47: extra detail (still one mesh)
   const m = new THREE.Mesh(merge(g), MAT); m.castShadow = true; m.receiveShadow = true;
   return m;
+}
+// v0.47: base pieces get the small things that make them look handmade
+function detail(type, g, open) {
+  const cone = (r, h, x, y, z, col, seg = 5) => { const c = new THREE.ConeGeometry(r, h, seg); c.translate(x, y, z); g.push(P(c, col)); };
+  if (type === 'wall') {
+    for (let i = 0; i < 6; i++) cone(0.09, 0.45, -1.25 + i * 0.5, 2.62, 0, WOOD_D);                    // sharpened stakes along the top
+    g.push(P(box(0.8, 0.6, 0.04, 0.6, 0.9, 0.16), 0x8a939c)); g.push(P(box(0.55, 0.45, 0.04, -0.7, 1.7, 0.16), 0x9a7a5a));   // scrap patches
+    for (const [x, y] of [[0.3, 1.15], [0.9, 1.15], [0.3, 0.65], [0.9, 0.65], [-0.95, 1.9], [-0.45, 1.5]]) g.push(P(box(0.05, 0.05, 0.05, x, y, 0.19), 0x3a3f44));   // nails
+  } else if (type === 'door' && !open) {
+    for (const y of [0.5, 1.9]) g.push(P(box(0.35, 0.08, 0.05, -1.05, y, 0.12), 0x3a3f44));          // hinges
+    g.push(P(box(0.06, 0.25, 0.08, 0.95, 1.1, 0.15), 0x3a3f44));                                       // handle
+  } else if (type === 'bed') {
+    g.push(P(box(1.24, 0.75, 0.12, 0, 0.6, -1.08), WOOD_D));                                         // headboard
+    for (const x of [-0.55, 0.55]) for (const z of [-1.0, 1.0]) g.push(P(box(0.1, 0.25, 0.1, x, 0.08, z), WOOD_D));   // legs
+    g.push(P(box(1.12, 0.1, 0.35, 0, 0.7, -0.25), 0x3a5a8a));                                         // blanket fold
+  } else if (type === 'bench') {
+    g.push(P(box(2, 1.0, 0.06, 0, 1.6, -0.47), WOOD));                                                // pegboard
+    g.push(P(box(0.06, 0.4, 0.06, -0.6, 1.6, -0.42), METAL), P(box(0.25, 0.08, 0.08, -0.6, 1.8, -0.42), METAL));   // hammer
+    g.push(P(box(0.6, 0.15, 0.03, 0.3, 1.5, -0.42), 0xb0b6bc), P(box(0.18, 0.12, 0.05, 0.05, 1.5, -0.42), 0x6a4a2c));   // saw
+    g.push(P(box(1.0, 0.04, 0.22, 0.4, 1.05, -0.1), 0xc08a50)); g.push(P(box(0.3, 0.25, 0.25, 0.8, 1.12, 0.3), 0x5a6068));   // plank, vise
+  } else if (type === 'chest') {
+    for (const x of [-0.45, 0.45]) g.push(P(box(0.08, 0.62, 0.86, x, 0.33, 0), METAL));               // iron bands
+    g.push(P(box(0.12, 0.14, 0.06, 0, 0.42, 0.44), 0xc9a43a));                                         // padlock
+  } else if (type === 'fire') {
+    const e = new THREE.IcosahedronGeometry(0.28, 0); e.scale(1.2, 0.35, 1.2); e.translate(0, 0.06, 0); g.push(P(e, 0xff7a2a));   // glowing embers
+    for (let i = 0; i < 3; i++) g.push(P(box(0.12, 0.12, 0.9, 0, 0.32, 0).rotateZ(0.5).rotateY(i * 2.1 + 0.5), 0x5a3a24));   // logs leaning in
+  } else if (type === 'torch') {
+    g.push(P(box(0.22, 0.25, 0.22, 0, 1.85), 0xd8c08e)); g.push(P(box(0.3, 0.05, 0.05, 0, 1.6, 0.08), 0x3a3f44));   // cloth wrap, bracket
+  } else if (type === 'garden') {
+    for (let i = 0; i < 9; i++) { const x = -0.7 + (i % 3) * 0.7, z = -0.7 + Math.floor(i / 3) * 0.7; cone(0.12, 0.35, x, 0.45, z, 0x5a9a3a, 4); }   // sprouts
+  } else if (type === 'stonewall') {
+    for (let i = 0; i < 3; i++) g.push(P(box(0.5, 0.2, 0.08, -0.9 + i * 0.9, 2.45, 0.32), 0x6a8a3a));   // moss
+  }
 }
 
 /* ---------- Placed pieces ---------- */

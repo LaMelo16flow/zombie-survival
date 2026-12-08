@@ -69,7 +69,9 @@ const M = c => mats[c] || (mats[c] = toon(c));
 export const buildings = [];   // {x,z,hw,hd,roof} — roofs hide when you walk inside
 
 // Hollow building with a door gap in the front (+z) wall.
-function building(scene, x, z, w, d, h, color, roofColor = 0xc0574a) {
+const DECO = toon(0xffffff, { vertexColors: true, unique: true });
+// style: 'house' | 'farm' (porch, shutters) | 'brick' (cornice, lintels) | 'concrete' (stencils, stains) | 'shop' (awning, display window)
+function building(scene, x, z, w, d, h, color, roofColor = 0xc0574a, style = 'house') {
   const y = heightAt(x, z), T = 0.3, door = 2.2;
   const g = new THREE.Group(); g.position.set(x, y, z);
   const wall = (wx, wz, ww, wd) => {
@@ -100,13 +102,50 @@ function building(scene, x, z, w, d, h, color, roofColor = 0xc0574a) {
     add(1.3, 1.3, 0.1, 0, 0, 0, trimCol); add(1.1, 1.1, 0.12, 0, 0, 0.01, 0x2f4256); add(0.08, 1.1, 0.14, 0, 0, 0.02, trimCol); add(1.1, 0.08, 0.14, 0, 0, 0.02, trimCol);
     add(0.3, 0.5, 0.13, -0.3, 0.2, 0.02, 0x7d9bb5); add(1.5, 0.1, 0.28, 0, -0.68, 0.1, trimCol);
     if (rnd() < 0.3) { add(1.45, 0.2, 0.06, 0, 0.18, 0.1, 0x8a6a44, 0.35); add(1.45, 0.2, 0.06, 0, -0.2, 0.1, 0x7a5a38, -0.3); }
-    else if (rnd() < 0.35) { add(0.42, 1.3, 0.06, -0.88, 0, 0.04, shadeHex(roofColor, 0.9)); add(0.42, 1.3, 0.06, 0.88, 0, 0.04, shadeHex(roofColor, 0.9)); }   // shutters
+    else if (rnd() < (style === 'farm' ? 0.9 : 0.35)) { add(0.42, 1.3, 0.06, -0.88, 0, 0.04, shadeHex(roofColor, 0.9)); add(0.42, 1.3, 0.06, 0.88, 0, 0.04, shadeHex(roofColor, 0.9)); }   // shutters
+    else if (rnd() < 0.3) { add(1.12, 1.12, 0.13, 0, 0, 0.012, 0x14181c); add(0.5, 0.06, 0.14, 0.22, 0.32, 0.03, 0x7d9bb5, 0.7); }   // smashed: dark, one shard left
   };
   const rows = []; for (let wy = 1.65; wy < h - 0.9; wy += 2.9) rows.push(wy);
   for (const wy of rows) {
     for (let wx = -w / 2 + 2; wx <= w / 2 - 2 + 0.01; wx += Math.max(2.6, (w - 4) / Math.max(1, Math.round((w - 4) / 3.2)))) { win(wx, wy, -d / 2 - T / 2 - 0.04, Math.PI); if (Math.abs(wx) > door / 2 + 1.1) win(wx, wy, d / 2 + T / 2 + 0.04, 0); }
     for (let wz = -d / 2 + 2; wz <= d / 2 - 2 + 0.01; wz += Math.max(2.8, (d - 4) / Math.max(1, Math.round((d - 4) / 3.4)))) { win(-w / 2 - T / 2 - 0.04, wy, wz, -Math.PI / 2); win(w / 2 + T / 2 + 0.04, wy, wz, Math.PI / 2); }
   }
+  // ---- v0.47: a style per place and an abandoned look, all merged into one mesh (one draw call per building)
+  const deco = [], dbox = (bw, bh, bd, bx, by, bz, col, ry = 0, rz = 0, rx = 0) => { const b = new THREE.BoxGeometry(bw, bh, bd); b.rotateX(rx); b.rotateZ(rz); b.rotateY(ry); b.translate(bx, by, bz); deco.push(paint(b, col)); };
+  const dball = (r, bx, by, bz, col, sx = 1, sy = 1, sz = 1) => { const b = new THREE.IcosahedronGeometry(r, 0); b.scale(sx, sy, sz); b.translate(bx, by, bz); deco.push(paint(b, col)); };
+  const fz = d / 2 + T / 2 + 0.05;
+  if (style === 'farm') {   // a front porch with posts, a rail and its own little roof
+    dbox(w * 0.8, 0.22, 2.3, 0, 0.3, d / 2 + 1.25, 0x8a6a44);
+    for (const px of [-w * 0.38, -w * 0.13, w * 0.13, w * 0.38]) dbox(0.16, 2.5, 0.16, px, 1.55, d / 2 + 2.25, 0xe8e2d4);
+    dbox(w * 0.84, 0.14, 2.7, 0, 2.86, d / 2 + 1.3, roofColor, 0, 0, -0.12);
+    for (const sx of [-1, 1]) dbox(w * 0.22, 0.08, 0.08, sx * w * 0.27, 1.05, d / 2 + 2.25, 0xe8e2d4);
+  }
+  if (style === 'brick') {  // cornice along the top, darker lintels over the windows, a painted ad on one side
+    dbox(w + 0.5, 0.35, d + 0.5, 0, h - 0.15, 0, shadeHex(color, 0.78));
+    dbox(w * 0.6, 1.6, 0.06, 0, h * 0.55, -d / 2 - T / 2 - 0.06, shadeHex(color, 1.25));
+    dbox(w * 0.5, 0.35, 0.07, 0, h * 0.55 + 0.35, -d / 2 - T / 2 - 0.07, 0xf4efe4); dbox(w * 0.35, 0.25, 0.07, 0, h * 0.55 - 0.3, -d / 2 - T / 2 - 0.07, 0xc0392b);
+  }
+  if (style === 'concrete') {   // stencilled number, rust stains, a sandbag wall at the door
+    dbox(1.4, 0.9, 0.06, -w * 0.28, h * 0.62, fz, 0xf4efe4); dbox(0.9, 0.5, 0.07, -w * 0.28, h * 0.62, fz + 0.01, shadeHex(color, 0.55));
+    for (let i = 0; i < 3; i++) dbox(0.25, h * 0.5, 0.05, -w / 2 + 1.5 + i * w * 0.35, h * 0.55, -d / 2 - T / 2 - 0.05, 0x6a4a30);
+    for (let i = 0; i < 5; i++) dball(0.32, -1.9 + (i % 3) * 0.55 + (i > 2 ? 0.28 : 0), 0.22 + (i > 2 ? 0.34 : 0), d / 2 + 1.1, 0xb8a37a, 1.4, 0.6, 0.9);
+  }
+  if (style === 'shop') {   // a striped awning over the front and a big display window
+    const ac = [0xc0392b, 0xf4efe4]; for (let i = 0; i < 8; i++) dbox(w / 8, 0.1, 1.6, -w / 2 + (i + 0.5) * w / 8, 2.95, d / 2 + 0.75, ac[i % 2], 0, 0, -0.35);
+    dbox(Math.min(3.4, w * 0.3), 1.5, 0.1, w * 0.28, 1.35, fz, 0x2f4256); dbox(Math.min(3.4, w * 0.3) + 0.2, 0.12, 0.2, w * 0.28, 0.55, fz + 0.05, 0xe8e2d4);
+  }
+  // abandoned: grime streaks, vines up a corner, graffiti, rubble, weeds, a fallen board
+  for (let i = 0; i < 3; i++) if (rnd() < 0.6) { const sx = -w / 2 + 1 + rnd() * (w - 2); dbox(0.35 + rnd() * 0.3, 1.2 + rnd() * 1.2, 0.04, sx, h * 0.45, -d / 2 - T / 2 - 0.03, shadeHex(color, 0.72)); }
+  if (rnd() < 0.55) { const cx = (rnd() < 0.5 ? -1 : 1) * w / 2, cz = (rnd() < 0.5 ? -1 : 1) * d / 2; for (let i = 0; i < 6; i++) dball(0.35 + rnd() * 0.2, cx + (rnd() - 0.5) * 0.5, 0.4 + i * h / 6, cz + (rnd() - 0.5) * 0.5, [0x3f6f3a, 0x4a7a3a, 0x5a8a3f][i % 3], 1.2, 0.9, 1.2); }
+  if (rnd() < 0.45) {   // graffiti tag on a side wall
+    const gx = (rnd() < 0.5 ? -1 : 1) * (w / 2 + T / 2 + 0.05), gc = [0xe84a8a, 0x3ac0e8, 0xf0c030, 0x7ad35a][Math.floor(rnd() * 4)], gz = (rnd() - 0.5) * (d - 3);
+    for (let i = 0; i < 4; i++) dbox(0.05, 0.12, 0.8 + rnd() * 0.6, gx, 1.0 + i * 0.22 + rnd() * 0.1, gz + (rnd() - 0.5) * 0.6, i % 2 ? gc : 0x15121c, 0, 0, 0, (rnd() - 0.5) * 0.9);
+  }
+  for (let i = 0, n = Math.floor(rnd() * 5); i < n; i++) { const a = rnd() * 6.28; dball(0.18 + rnd() * 0.22, Math.sin(a) * (w / 2 + 0.6), 0.1, Math.cos(a) * (d / 2 + 0.6), [0x8a867c, 0x9a958c, 0x6a5a4a][i % 3], 1.3, 0.6, 1); }
+  for (let i = 0; i < 6; i++) if (rnd() < 0.6) { const c = new THREE.ConeGeometry(0.12, 0.5 + rnd() * 0.4, 4); const side = Math.floor(rnd() * 4), t = rnd() - 0.5;
+    c.translate(side < 2 ? t * w : (side === 2 ? -1 : 1) * (w / 2 + 0.25), 0.3, side < 2 ? (side ? 1 : -1) * (d / 2 + 0.25) : t * d); deco.push(paint(c, 0x6a8a3a)); }
+  if (rnd() < 0.3) dbox(1.8, 0.2, 0.08, w * 0.3, 0.12, fz + 0.5, 0x7a5a38, rnd(), 0, Math.PI / 2 - 0.1);
+  if (deco.length) { const dm = new THREE.Mesh(merge(deco), DECO); dm.castShadow = true; dm.receiveShadow = true; g.add(dm); }
   const home = h <= 4.2 && Math.max(w, d) <= 14;
   let roof, roofTop = h + 0.6;
   if (home) {   // gable roof along x, with gable ends, overhang and a chimney
@@ -224,7 +263,7 @@ export function buildLocations(root) {
         break;
       }
       case 'gas': {
-        building(scene, L.x, L.z - 8, 10, 7, 3.4, 0xd8d0c0);
+        building(scene, L.x, L.z - 8, 10, 7, 3.4, 0xd8d0c0, 0xc0574a, 'shop');
         const can = new THREE.Mesh(new THREE.BoxGeometry(14, 0.4, 8), M(0xc0392b)); can.position.set(L.x, heightAt(L.x, L.z) + 4.5, L.z + 5); scene.add(can);
         for (const dx of [-6, 6]) prop(scene, new THREE.CylinderGeometry(0.25, 0.25, 4.5, 6), 0xdddddd, L.x + dx, L.z + 5, 2.25, 0.3);
         prop(scene, new THREE.BoxGeometry(1, 1.6, 0.8), 0x2c3e50, L.x - 2, L.z + 5, 0.8, 0.6);
@@ -234,7 +273,7 @@ export function buildLocations(root) {
         break;
       }
       case 'farm': {
-        building(scene, L.x - 10, L.z, 8, 7, 3.2, 0xe8e0cc);
+        building(scene, L.x - 10, L.z, 8, 7, 3.2, 0xe8e0cc, 0xc0574a, 'farm');
         building(scene, L.x + 12, L.z - 4, 12, 10, 5.5, 0x8b2a1f, 0x444444);   // barn
         crate(scene, id(), L.x - 10, L.z - 1, 'farm'); crate(scene, id(), L.x + 12, L.z - 6, 'farm'); crate(scene, id(), L.x + 15, L.z - 2, 'farm');
         for (let i = 0; i < 18; i++) prop(scene, new THREE.CylinderGeometry(0.8, 0.8, 1.2, 10), 0xd4b25a, L.x - 18 + (i % 6) * 4, L.z + 14 + Math.floor(i / 6) * 4, 0.6, 0.8, 0).rotation.z = Math.PI / 2;
@@ -249,7 +288,7 @@ export function buildLocations(root) {
         break;
       }
       case 'military': {
-        for (const [dx, dz] of [[-15, -15], [15, -15], [-15, 12]]) { building(scene, L.x + dx, L.z + dz, 12, 7, 3.6, 0x5d6b47, 0x3d4630); crate(scene, id(), L.x + dx - 2, L.z + dz - 1, 'military'); crate(scene, id(), L.x + dx + 3, L.z + dz - 1, 'military'); }
+        for (const [dx, dz] of [[-15, -15], [15, -15], [-15, 12]]) { building(scene, L.x + dx, L.z + dz, 12, 7, 3.6, 0x5d6b47, 0x3d4630, 'concrete'); crate(scene, id(), L.x + dx - 2, L.z + dz - 1, 'military'); crate(scene, id(), L.x + dx + 3, L.z + dz - 1, 'military'); }
         for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; if (i === 4) continue; prop(scene, new THREE.BoxGeometry(8, 3, 0.5), 0x707070, L.x + Math.sin(a) * L.r * 0.95, L.z + Math.cos(a) * L.r * 0.95, 1.5, 0, a + Math.PI / 2); }
         prop(scene, new THREE.BoxGeometry(3, 2, 6), 0x3d4a2a, L.x + 14, L.z + 12, 1, 2.2);
         // v0.47: the HQ, a walk-in two-storey block with the armoury upstairs
@@ -265,7 +304,7 @@ export function buildLocations(root) {
           { floor: 0, side: 'back', kind: 'fridge', loot: 'house_kitchen', dx: -9, dz: -2.4 }, { floor: 0, side: 'back', kind: 'shelf', loot: 'mall', dx: -4, dz: -2.6 },
           { floor: 1, side: 'front', kind: 'locker', loot: 'mall', dx: -8 }, { floor: 1, side: 'front', kind: 'shelf', loot: 'mall', dx: -3 },
           { floor: 1, side: 'back', kind: 'crate', loot: 'mall', dx: -6 }, { floor: 1, side: 'back', kind: 'desk', loot: 'mall', dx: -2, dz: -2.4 }] });
-        for (const [dx, col] of [[-21, 0xa8c8e8], [21, 0xe8a598]]) { building(scene, L.x + dx, L.z - 6, 10, 12, 4, col, 0x4a4f57); crate(scene, id(), L.x + dx, L.z - 9, 'mall'); }
+        for (const [dx, col] of [[-21, 0xa8c8e8], [21, 0xe8a598]]) { building(scene, L.x + dx, L.z - 6, 10, 12, 4, col, 0x4a4f57, 'shop'); crate(scene, id(), L.x + dx, L.z - 9, 'mall'); }
         const ms = new THREE.Mesh(new THREE.BoxGeometry(12, 1.4, 0.2), M(0xc0392b)); ms.position.set(L.x, heightAt(L.x, L.z) + 8.6, L.z + 3.15); scene.add(ms);
         const ms2 = new THREE.Mesh(new THREE.BoxGeometry(10, 0.5, 0.22), M(0xf4efe4)); ms2.position.set(L.x, heightAt(L.x, L.z) + 8.6, L.z + 3.2); scene.add(ms2);
         for (let i = 0; i < 6; i++) car(scene, L.x - 15 + i * 6, L.z + 16 + (i % 2) * 6, (i % 2) * Math.PI + 0.1, [0x7a2020, 0x204a7a, 0x777777, 0x2f5a2f, 0xb08a20, 0x222222][i]);
@@ -286,9 +325,9 @@ export function buildLocations(root) {
           { floor: 0, side: 'back', kind: 'locker', loot: 'prison', dx: -9, dz: -2.4 }, { floor: 0, side: 'back', kind: 'bed', loot: 'prison', dx: -4, dz: -1 },
           { floor: 1, side: 'front', kind: 'desk', loot: 'prison', dx: -7 }, { floor: 1, side: 'back', kind: 'locker', loot: 'prison', dx: -9, dz: -2.4 },
           { floor: 1, side: 'back', kind: 'crate', loot: 'prison', dx: -4 }] });
-        building(scene, L.x + 22, L.z + 18, 10, 8, 3.4, 0xc9c3b4, 0x4a4f57);   // guard office by the gate
+        building(scene, L.x + 22, L.z + 18, 10, 8, 3.4, 0xc9c3b4, 0x4a4f57, 'concrete');   // guard office by the gate
         crate(scene, id(), L.x + 21, L.z + 16, 'prison'); crate(scene, id(), L.x + 24, L.z + 16, 'prison');
-        building(scene, L.x - 22, L.z + 16, 12, 9, 3.4, 0xc9c3b4, 0x4a4f57);   // mess hall
+        building(scene, L.x - 22, L.z + 16, 12, 9, 3.4, 0xc9c3b4, 0x4a4f57, 'concrete');   // mess hall
         crate(scene, id(), L.x - 22, L.z + 14, 'prison');
         for (let i = 0; i < 4; i++) prop(scene, new THREE.BoxGeometry(2.4, 0.5, 0.6), 0x7a6a5a, L.x - 8 + i * 5, L.z + 10, 0.25, 0.4);   // yard benches
         prop(scene, new THREE.CylinderGeometry(0.08, 0.08, 3.4, 6), 0x555555, L.x + 10, L.z + 2, 1.7, 0.2);
@@ -303,10 +342,10 @@ export function buildLocations(root) {
         const homes = [[-26, -24], [-6, -30], [16, -26], [-30, 4], [30, 0]];
         for (const [dx, dz] of homes) {
           const w = 9 + r() * 2, d = 8 + r() * 1.5, col = [0xf4efe4, 0xf2d6a2, 0xe8d8c0, 0xdfe6ea][Math.floor(r() * 4)];
-          building(scene, L.x + dx, L.z + dz, w, d, 3.2, col, [0x8b2a1f, 0x4a6fa5, 0x5a8f5a, 0x6b5a3a][Math.floor(r() * 4)]);
+          building(scene, L.x + dx, L.z + dz, w, d, 3.2, col, [0x8b2a1f, 0x4a6fa5, 0x5a8f5a, 0x6b5a3a][Math.floor(r() * 4)], 'farm');
           houseInterior(scene, L.id + dx + '_' + dz, L.x + dx, L.z + dz, w, d, 3.2, col);
         }
-        building(scene, L.x - 2, L.z + 4, 14, 10, 4, 0xe2c79a, 0x5a3a2a);   // general store
+        building(scene, L.x - 2, L.z + 4, 14, 10, 4, 0xe2c79a, 0x5a3a2a, 'shop');   // general store
         const y0 = heightAt(L.x - 2, L.z + 4) + 0.06;
         for (const [fx, fz, k] of [[-7, 1, 'shelf'], [-3, 1, 'shelf'], [2, 1, 'shelf'], [3.5, 6.5, 'fridge'], [-7, 6, 'desk']]) furniture(scene, k, L.x - 2 + fx, y0, L.z + 4 + fz - 4, 0, 'village', L.id + 'store');
         const st = new THREE.Mesh(new THREE.BoxGeometry(7, 0.9, 0.15), M(0x2f5a2f)); st.position.set(L.x - 2, heightAt(L.x - 2, L.z + 4) + 3.25, L.z + 9.2); scene.add(st);
@@ -352,12 +391,12 @@ export function buildLocations(root) {
           { floor: 0, side: 'front', kind: 'shelf', loot: 'city', dx: -7 }, { floor: 0, side: 'back', kind: 'shelf', loot: 'city', dx: -3, dz: -2.6 },
           { floor: 0, side: 'back', kind: 'fridge', loot: 'house_kitchen', dx: -9, dz: -2 }, { floor: 1, side: 'front', kind: 'desk', loot: 'city', dx: -5 },
           { floor: 1, side: 'back', kind: 'locker', loot: 'city', dx: -7, dz: -2.5 }, { floor: 1, side: 'back', kind: 'crate', loot: 'city', dx: -2 }] });
-        for (const [dx, dz] of [[-26, 16], [26, 16], [-26, -22], [26, -22]]) { building(scene, L.x + dx, L.z + dz, 11, 9, 4, [0xa8c8e8, 0xe8a598, 0xf2d6a2, 0x9aa3ad][Math.abs(dx + dz) % 4], 0x4a4f57); crate(scene, id(), L.x + dx - 2, L.z + dz - 1, 'city'); }
+        for (const [dx, dz] of [[-26, 16], [26, 16], [-26, -22], [26, -22]]) { building(scene, L.x + dx, L.z + dz, 11, 9, 4, [0xa8c8e8, 0xe8a598, 0xf2d6a2, 0x9aa3ad][Math.abs(dx + dz) % 4], 0x4a4f57, 'brick'); crate(scene, id(), L.x + dx - 2, L.z + dz - 1, 'city'); }
         for (let i = 0; i < 7; i++) car(scene, L.x - 35 + i * 11, L.z + 30 + (i % 2) * 5, (i % 3) * 1.3, [0x7a2020, 0x204a7a, 0x777777, 0x2f5a2f, 0xb08a20, 0x222222, 0xe8e4e0][i]);
         break;
       }
       case 'gunshop': {
-        building(scene, L.x, L.z, 12, 9, 3.6, 0x5a4a3a, 0x2a2622);
+        building(scene, L.x, L.z, 12, 9, 3.6, 0x5a4a3a, 0x2a2622, 'shop');
         for (let i = 0; i < 3; i++) crate(scene, id(), L.x - 4 + i * 4, L.z - 2, 'gunshop');
         const sign = new THREE.Mesh(new THREE.BoxGeometry(6, 0.9, 0.15), M(0xc0392b)); sign.position.set(L.x, heightAt(L.x, L.z) + 3.2, L.z + 4.6); scene.add(sign);
         break;
