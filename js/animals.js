@@ -52,7 +52,7 @@ function legGeo(kind) { if (legCache[kind]) return legCache[kind]; const H = KIN
 const TURN = { deer: -2.2, rabbit: 0, boar: 0, wolf: -Math.PI / 2 };   // turns each model so its head points forward (+z)
 const models = {};
 const loader = new GLTFLoader();
-for (const kind of Object.keys(TURN)) loader.load(`assets/models/${kind}.glb`, gltf => {
+for (const kind of Object.keys(TURN)) loader.load(`assets/models/${kind}.json`, gltf => {
   const m = gltf.scene;
   m.traverse(o => { if (o.isMesh) { if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); o.material = toon(0xffffff, { map: o.material.map, unique: true }); o.castShadow = true; } });
   const box = new THREE.Box3().setFromObject(m), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());

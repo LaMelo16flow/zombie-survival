@@ -63,10 +63,10 @@ const FILES = [
   'icons/icon-192.png',
   'icons/icon-512.png',
   'icons/maskable-512.png',
-  'assets/models/boar.glb',
-  'assets/models/deer.glb',
-  'assets/models/rabbit.glb',
-  'assets/models/wolf.glb'
+  'assets/models/boar.json',
+  'assets/models/deer.json',
+  'assets/models/rabbit.json',
+  'assets/models/wolf.json'
 ];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));
