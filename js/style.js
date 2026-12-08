@@ -26,6 +26,36 @@ export function toon(color = 0xffffff, opts = {}) {
   return m;
 }
 
+/* ---------- Ground look (v0.47): soft colour patches and drifting cloud shadows ----------
+   Only the terrain uses it. uPatch 0/1 turns the patches on, uCloud 0…1 is how many cloud shadows (0 = none).
+   Both are cheap noise in the shader; Low quality turns both off, Medium keeps the patches only. */
+export const groundFx = { uniforms: { uTime: { value: 0 }, uCloud: { value: 0 }, uPatch: { value: 1 }, uWind: { value: new THREE.Vector2(1, 0.35) } } };
+const NOISE = `uniform float uTime, uCloud, uPatch; uniform vec2 uWind;
+  float gh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float gn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(gh(i), gh(i + vec2(1, 0)), f.x), mix(gh(i + vec2(0, 1)), gh(i + vec2(1, 1)), f.x), f.y); }
+  float cloudShade(vec2 xz){ if (uCloud <= 0.0) return 1.0; vec2 c = xz * 0.02 + uWind * uTime * 0.03;
+    float n = gn(c) * 0.62 + gn(c * 2.1 + 5.0) * 0.38; return 1.0 - uCloud * 0.38 * smoothstep(0.44, 0.64, n); }
+`;
+const CLOUD_OUT = `outgoingLight *= cloudShade(vGW.xz);
+        #include <opaque_fragment>`;
+export function groundMaterial() {
+  const m = toon(0xffffff, { vertexColors: true, unique: true });
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, groundFx.uniforms);
+    sh.vertexShader = 'varying vec3 vGW;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n  vGW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = 'varying vec3 vGW;\n' + NOISE + sh.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        if (uPatch > 0.5) { vec2 q = vGW.xz;
+          float a = gn(q * 0.035) * 0.6 + gn(q * 0.11) * 0.4, b = gn(q * 0.016 + 17.0);
+          diffuseColor.rgb *= mix(vec3(0.84, 0.91, 0.82), vec3(1.1, 1.07, 0.96), a);            // lighter and darker grass
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.16, 1.05, 0.72), smoothstep(0.58, 0.82, b) * 0.75); }   // dry, yellower patches`)
+      .replace('#include <opaque_fragment>', CLOUD_OUT);
+  };
+  m.customProgramCacheKey = () => 'ground47';
+  return m;
+}
+
 /* ---------- Outline post-process ---------- */
 export class Outline {
   constructor(renderer) {
@@ -188,7 +218,14 @@ export const wind = { time: { value: 0 }, strength: { value: 1 } };
 export function windMaterial(mat, bendStart = 1.5, amount = 0.035) {
   mat.onBeforeCompile = sh => {
     sh.uniforms.uWindT = wind.time; sh.uniforms.uWindS = wind.strength;
-    sh.vertexShader = 'uniform float uWindT; uniform float uWindS;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    Object.assign(sh.uniforms, groundFx.uniforms);
+    sh.fragmentShader = 'varying vec3 vGW;\n' + NOISE + sh.fragmentShader.replace('#include <opaque_fragment>', CLOUD_OUT);
+    sh.vertexShader = 'uniform float uWindT; uniform float uWindS; varying vec3 vGW;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      { vec4 wp = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          wp = instanceMatrix * wp;
+        #endif
+        vGW = (modelMatrix * wp).xyz; }`).replace('#include <begin_vertex>', `#include <begin_vertex>
       {
         vec2 ip = vec2(0.0);
         #ifdef USE_INSTANCING

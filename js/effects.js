@@ -1,6 +1,7 @@
 import * as THREE from '../lib/three.module.min.js';
 import { G } from './state.js';
 import { heightAt, WATER } from './world.js';
+import { quality } from './settings.js';
 
 // Anime hit effects: blood/dust bursts, white impact stars, camera shake.
 const MAX = 400;
@@ -56,6 +57,9 @@ export function shockwave(x, y, z, color = 0xffffff, R = 12, dur = 0.7) {
   let w = waves.find(o => o.t >= o.dur); if (!w) return;
   w.mesh.position.set(x, y + 0.15, z); w.mesh.material.color.set(color); w.R = R; w.dur = dur; w.t = 0; w.mesh.visible = true;
 }
+// sunlit pollen floating around you on clear days (v0.47); off on Low quality
+let motes, motePos, moteVel;
+const MOTES = 70, MBOX = 26;
 export const shake = amt => { G.shake = Math.min(0.5, (G.shake || 0) + amt); };
 
 export const effectsSystem = {
@@ -78,6 +82,11 @@ export const effectsSystem = {
     // rain splashes: little rings that open on the ground around you
     rings = new THREE.InstancedMesh(new THREE.RingGeometry(0.7, 1, 12).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xdfeaff, transparent: true, opacity: 0.45, depthWrite: false }), 90);
     rings.count = 0; rings.frustumCulled = false; G.scene.add(rings);
+    { const g = new THREE.BufferGeometry(); motePos = new Float32Array(MOTES * 3); moteVel = new Float32Array(MOTES * 3);
+      for (let i = 0; i < MOTES; i++) { for (let k = 0; k < 3; k++) { motePos[i * 3 + k] = Math.random() * MBOX; moteVel[i * 3 + k] = (Math.random() - 0.5) * 0.25; } motePos[i * 3 + 1] *= 0.25; }
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MOTES * 3), 3));
+      motes = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xfff2c4, size: 0.07, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+      motes.frustumCulled = false; G.scene.add(motes); }
     for (let i = 0; i < 4; i++) {
       const mesh = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
       mesh.visible = false; mesh.frustumCulled = false; G.scene.add(mesh); waves.push({ mesh, t: 1, dur: 1, R: 1 });
@@ -128,6 +137,22 @@ export const effectsSystem = {
     for (let i = ringPool.length - 1; i >= 0; i--) { const o = ringPool[i]; o.t += dt; if (o.t > 0.35) { ringPool.splice(i, 1); continue; }
       const sc = 0.05 + o.t * 0.7; m.compose(p.set(o.x, Math.max(o.y, WATER + 0.06), o.z), q.identity(), s.set(sc, 1, sc)); rings.setMatrixAt(k++, m); }
     rings.count = k; rings.instanceMatrix.needsUpdate = true;
+    if (motes) {
+      const h = G.save?.world?.hour ?? 12, W = G.weather || {}, day = h > 7 && h < 18.5 ? 1 : 0;
+      const want = day * (1 - (W.rain || 0)) * (1 - (W.fog || 0)) * (quality() === 'low' ? 0 : 1) * 0.85;
+      motes.material.opacity += (want - motes.material.opacity) * Math.min(1, dt);
+      motes.visible = motes.material.opacity > 0.02;
+      if (motes.visible) {
+        const c = G.camera.position, wind = (W.wind || 0.2) * 0.6, gy = heightAt(c.x, c.z), disp = motes.geometry.attributes.position.array;
+        const wrap = (v, o) => o + ((v - o) % MBOX + MBOX) % MBOX;
+        for (let i = 0; i < MOTES; i++) {
+          const j = i * 3; moteVel[j + 1] += (Math.random() - 0.5) * dt * 0.2; moteVel[j + 1] *= 0.98;
+          motePos[j] += (moteVel[j] + wind) * dt; motePos[j + 1] = ((motePos[j + 1] + moteVel[j + 1] * dt) % 6 + 6) % 6; motePos[j + 2] += moteVel[j + 2] * dt;
+          disp[j] = wrap(motePos[j], c.x - MBOX / 2); disp[j + 1] = gy + 0.2 + motePos[j + 1]; disp[j + 2] = wrap(motePos[j + 2], c.z - MBOX / 2);   // always a box of specks around you, fixed in the world
+        }
+        motes.geometry.attributes.position.needsUpdate = true;
+      }
+    }
     for (const w of waves) if (w.t < w.dur) {
       w.t += dt; const f = Math.min(1, w.t / w.dur), r = 0.5 + w.R * (1 - Math.pow(1 - f, 2.2));
       w.mesh.scale.set(r, 1, r); w.mesh.material.opacity = 0.75 * (1 - f); if (f >= 1) w.mesh.visible = false;

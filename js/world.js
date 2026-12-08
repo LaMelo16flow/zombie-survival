@@ -1,6 +1,6 @@
 import * as THREE from '../lib/three.module.min.js';
 import { rng, fbm, clamp } from './util.js';
-import { toon, merge, windMaterial } from './style.js';
+import { toon, merge, windMaterial, groundMaterial } from './style.js';
 
 let _t = 0; const G_time = () => _t; export const tickWorld = t => { _t = t; };
 export const G_grass = [];
@@ -220,7 +220,7 @@ export function buildTerrain(scene) {
   geo.computeVertexNormals();
   // One mesh can't be culled, so the ground is cut into TILES×TILES meshes that share the same vertices
   // (same normals, no seams); three.js then skips the tiles that are out of view.
-  const TILES = 8, per = SEG / TILES, row = SEG + 1, mat = toon(0xffffff, { vertexColors: true }), group = new THREE.Group();
+  const TILES = 8, per = SEG / TILES, row = SEG + 1, mat = groundMaterial(), group = new THREE.Group();
   for (let ty = 0; ty < TILES; ty++) for (let tx = 0; tx < TILES; tx++) {
     const idx = [];
     for (let y = ty * per; y < (ty + 1) * per; y++) for (let x = tx * per; x < (tx + 1) * per; x++) {

@@ -199,12 +199,13 @@ function drawMinimap() {
   c.clearRect(0, 0, W, W);
   c.save(); c.beginPath(); c.arc(R, R, R, 0, 7); c.clip();
   const cs0 = Math.cos(yaw), sn0 = Math.sin(yaw);
-  c.setTransform(k * cs0, -k * sn0, -k * sn0, -k * cs0, R - k * (cs0 * P.pos.x - sn0 * P.pos.z), R + k * (sn0 * P.pos.x + cs0 * P.pos.z));
+  // screen right = the camera's right (in this world that is (-cos, +sin) of the look direction); up = where the camera looks
+  c.setTransform(-k * cs0, -k * sn0, k * sn0, -k * cs0, R + k * (cs0 * P.pos.x - sn0 * P.pos.z), R + k * (sn0 * P.pos.x + cs0 * P.pos.z));
   c.drawImage(mapImage(), -WORLD_SIZE / 2, -WORLD_SIZE / 2, WORLD_SIZE, WORLD_SIZE);
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.fillStyle = 'rgba(21,18,28,.25)'; c.fillRect(0, 0, W, W);
   const put = (x, z) => { const dx = x - P.pos.x, dz = z - P.pos.z; const cs = Math.cos(yaw), sn = Math.sin(yaw);
-    return [R + (dx * cs - dz * sn) * k, R - (dx * sn + dz * cs) * k]; };
+    return [R + (dz * sn - dx * cs) * k, R - (dx * sn + dz * cs) * k]; };
   for (const L of LOCATIONS) {
     const [x, y] = put(L.x, L.z); if (Math.hypot(x - R, y - R) > R + L.r * k) continue;
     c.fillStyle = G.save.world.discovered.includes(L.id) ? (G.locationColor ? G.locationColor(L) : '#ffc94a') + '88' : 'rgba(255,255,255,.12)';
@@ -220,7 +221,8 @@ function drawMinimap() {
   for (const a of G.animalList?.() || []) if (a.alive) dot(a.pos.x, a.pos.z, a.kind === 'wolf' || a.kind === 'boar' ? '#c9372c' : '#e8d7a0', 3);
   c.restore();
   // you
-  c.save(); c.translate(R, R); c.rotate(P.rot - yaw + Math.PI);
+  const arrow = Math.atan2(Math.sin(yaw - P.rot), Math.cos(yaw - P.rot)); G.minimapArrow = arrow;   // the tip points where you face/move (0 = up = where the camera looks)
+  c.save(); c.translate(R, R); c.rotate(arrow);
   c.fillStyle = '#fff8ec'; c.strokeStyle = '#15121c'; c.lineWidth = 3;
   c.beginPath(); c.moveTo(0, -11); c.lineTo(8, 8); c.lineTo(0, 4); c.lineTo(-8, 8); c.closePath(); c.stroke(); c.fill(); c.restore();
   // north marker

@@ -1,5 +1,7 @@
 import * as THREE from '../lib/three.module.min.js';
 import { G } from './state.js';
+import { groundFx } from './style.js';
+import { quality } from './settings.js';
 import { clamp, lerp } from './util.js';
 
 // One in-game day = 12 real minutes. Night is 20:00 → 06:00.
@@ -27,6 +29,11 @@ export const dayNight = {
     G.scene.add(flash, flash.target);
   },
   update(dt) {
+    // ground look: cloud shadows drift with the wind (High only), colour patches (Medium and High)
+    const q = quality(), W1 = G.weather || { overcast: 0, wind: 0.2 }, U = groundFx.uniforms;
+    U.uTime.value += dt * (0.6 + (W1.wind || 0) * 2.5);
+    U.uCloud.value = q === 'high' ? 0.45 + (W1.overcast || 0) * 0.55 : 0;
+    U.uPatch.value = q === 'low' ? 0 : 1;
     const w = G.save.world;
     w.hour += dt * HOURS_PER_SEC;
     if (w.hour >= 24) { w.hour -= 24; w.day++; G.emit?.('newDay', w.day); }

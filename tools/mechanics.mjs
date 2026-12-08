@@ -125,6 +125,11 @@ section('move', async () => {
   await page.keyboard.down('Space'); for (let i = 0; i < 12; i++) { await step(1 / 30); top = Math.max(top, (await js(() => T.pos())).y); } await page.keyboard.up('Space'); await step(1.5);
   check(top - y0 > 0.5, 'Space jumps', (top - y0).toFixed(2) + ' m');
   check(Math.abs((await js(() => T.pos())).y - y0) < 0.2, 'you land back on the ground');
+  // minimap: the arrow's tip points the way you walk (up when walking forward, down when walking back)
+  await js(() => T.arena()); await page.keyboard.down('KeyW'); await step(0.6); const fw = await js(() => G.minimapArrow); await page.keyboard.up('KeyW');
+  await page.keyboard.down('KeyS'); await step(0.8); const bw = await js(() => G.minimapArrow); await page.keyboard.up('KeyS');
+  await page.keyboard.down('KeyD'); await step(0.8); const rt = await js(() => G.minimapArrow); await page.keyboard.up('KeyD'); await step(0.2);
+  check(Math.abs(fw) < 0.3 && Math.abs(Math.abs(bw) - Math.PI) < 0.3 && Math.abs(rt - Math.PI / 2) < 0.4, 'minimap arrow points where you walk', `forward ${fw?.toFixed(2)}, back ${bw?.toFixed(2)}, right ${rt?.toFixed(2)}`);
 });
 
 // ---------------------------------------------------------------- melee
