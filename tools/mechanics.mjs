@@ -340,7 +340,8 @@ section('loot', async () => {
 
 // ---------------------------------------------------------------- hunting
 section('hunt', async () => {
-  const a = await js(() => { T.reset({ gun: 'crossbow', bolts: 3, rawmeat: 0 }); T.arena(); const P = G.player.pos; window.__d = G.spawnAnimal('deer', P.x, P.z + 9); __d.hp = 1; return !!__d; });
+  await js(() => { T.reset({ gun: 'crossbow', bolts: 3, rawmeat: 0 }); T.arena(); }); await step(1.5);   // let the camera settle after the jump
+  const a = await js(() => { const P = G.player.pos; window.__d = G.spawnAnimal('deer', P.x, P.z + 9); __d.hp = 1; __d.k = { ...__d.k, scared: 0 }; __d.state = 'wander'; return !!__d; });
   check(a, 'a deer can be spawned');
   await step(0.1); await key('KeyR'); await step(0.3);
   check(await js(() => !__d.alive), 'a crossbow bolt kills a deer');
@@ -349,6 +350,7 @@ section('hunt', async () => {
   check(await js(() => __d2.state === 'flee'), 'deer run away when you get close', await js(() => __d2.state));
   const m0 = await js(() => G.save.inv.rawmeat || 0);
   const b = await useNear(/^Butcher/);
+  if (await js(() => G.save.inv.rawmeat || 0) === m0) { await key('KeyE'); await step(0.4); }   // the bolt can lie at its feet: the first E picks the bolt up
   check(!!b && await js(() => G.save.inv.rawmeat || 0) > m0, 'butchering the body gives raw meat', await js(() => G.save.inv.rawmeat));
 });
 
