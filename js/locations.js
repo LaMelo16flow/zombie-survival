@@ -7,7 +7,7 @@ import { toast, banner } from './ui.js';
 import { sfx } from './audio.js';
 import { rng } from './util.js';
 import { toon, paint, merge } from './style.js';
-import { houseInterior, multiStory, updateInteriors, furniture } from './interiors.js';
+import { houseInterior, multiStory, updateInteriors, furniture, addSeat } from './interiors.js';
 import { registerDoor } from './defenses.js';
 import { addSpinner } from './props.js';
 import { scaleCount, diff } from './difficulty.js';
@@ -101,7 +101,7 @@ function building(scene, x, z, w, d, h, color, roofColor = 0xc0574a, style = 'ho
     const add = (bw, bh, bd, px, py, pz, col, rz = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), M(col)); m.position.set(px, py, pz); m.rotation.z = rz; W2.add(m); };
     add(1.3, 1.3, 0.1, 0, 0, 0, trimCol); add(1.1, 1.1, 0.12, 0, 0, 0.01, 0x2f4256); add(0.08, 1.1, 0.14, 0, 0, 0.02, trimCol); add(1.1, 0.08, 0.14, 0, 0, 0.02, trimCol);
     add(0.3, 0.5, 0.13, -0.3, 0.2, 0.02, 0x7d9bb5); add(1.5, 0.1, 0.28, 0, -0.68, 0.1, trimCol);
-    if (rnd() < 0.3) { add(1.45, 0.2, 0.06, 0, 0.18, 0.1, 0x8a6a44, 0.35); add(1.45, 0.2, 0.06, 0, -0.2, 0.1, 0x7a5a38, -0.3); }
+    if (rnd() < 0.42) { add(1.45, 0.2, 0.06, 0, 0.3, 0.1, 0x8a6a44, 0.12); add(1.45, 0.2, 0.06, 0, -0.05, 0.1, 0x7a5a38, -0.08); add(1.45, 0.2, 0.06, 0, -0.38, 0.1, 0x8a6a44, 0.05); }
     else if (rnd() < (style === 'farm' ? 0.9 : 0.35)) { add(0.42, 1.3, 0.06, -0.88, 0, 0.04, shadeHex(roofColor, 0.9)); add(0.42, 1.3, 0.06, 0.88, 0, 0.04, shadeHex(roofColor, 0.9)); }   // shutters
     else if (rnd() < 0.3) { add(1.12, 1.12, 0.13, 0, 0, 0.012, 0x14181c); add(0.5, 0.06, 0.14, 0.22, 0.32, 0.03, 0x7d9bb5, 0.7); }   // smashed: dark, one shard left
   };
@@ -134,17 +134,22 @@ function building(scene, x, z, w, d, h, color, roofColor = 0xc0574a, style = 'ho
     const ac = [0xc0392b, 0xf4efe4]; for (let i = 0; i < 8; i++) dbox(w / 8, 0.1, 1.6, -w / 2 + (i + 0.5) * w / 8, 2.95, d / 2 + 0.75, ac[i % 2], 0, 0, -0.35);
     dbox(Math.min(3.4, w * 0.3), 1.5, 0.1, w * 0.28, 1.35, fz, 0x2f4256); dbox(Math.min(3.4, w * 0.3) + 0.2, 0.12, 0.2, w * 0.28, 0.55, fz + 0.05, 0xe8e2d4);
   }
-  // abandoned: grime streaks, vines up a corner, graffiti, rubble, weeds, a fallen board
-  for (let i = 0; i < 3; i++) if (rnd() < 0.6) { const sx = -w / 2 + 1 + rnd() * (w - 2); dbox(0.35 + rnd() * 0.3, 1.2 + rnd() * 1.2, 0.04, sx, h * 0.45, -d / 2 - T / 2 - 0.03, shadeHex(color, 0.72)); }
-  if (rnd() < 0.55) { const cx = (rnd() < 0.5 ? -1 : 1) * w / 2, cz = (rnd() < 0.5 ? -1 : 1) * d / 2; for (let i = 0; i < 6; i++) dball(0.35 + rnd() * 0.2, cx + (rnd() - 0.5) * 0.5, 0.4 + i * h / 6, cz + (rnd() - 0.5) * 0.5, [0x3f6f3a, 0x4a7a3a, 0x5a8a3f][i % 3], 1.2, 0.9, 1.2); }
-  if (rnd() < 0.45) {   // graffiti tag on a side wall
-    const gx = (rnd() < 0.5 ? -1 : 1) * (w / 2 + T / 2 + 0.05), gc = [0xe84a8a, 0x3ac0e8, 0xf0c030, 0x7ad35a][Math.floor(rnd() * 4)], gz = (rnd() - 0.5) * (d - 3);
-    for (let i = 0; i < 4; i++) dbox(0.05, 0.12, 0.8 + rnd() * 0.6, gx, 1.0 + i * 0.22 + rnd() * 0.1, gz + (rnd() - 0.5) * 0.6, i % 2 ? gc : 0x15121c, 0, 0, 0, (rnd() - 0.5) * 0.9);
+  // v0.48 abandoned look: less small clutter, bigger damage you can read from a distance
+  const soot = 0x221d1b;
+  if (rnd() < 0.4) {   // fire damage: a black scorch climbing out of a front-side window area, charred door frame
+    const sx = (rnd() < 0.5 ? -1 : 1) * Math.min(w / 2 - 1.6, 2.2);
+    dbox(2.2, 2.2, 0.05, sx, h * 0.55, fz + 0.02, soot); dbox(1.4, 1.2, 0.05, sx + 0.2, h * 0.55 + 1.5, fz + 0.03, shadeHex(soot, 1.3));
+    dbox(0.7, h * 0.5, 0.05, sx - 0.4, h * 0.75, fz + 0.025, shadeHex(soot, 1.15), 0, 0.15);
   }
-  for (let i = 0, n = Math.floor(rnd() * 5); i < n; i++) { const a = rnd() * 6.28; dball(0.18 + rnd() * 0.22, Math.sin(a) * (w / 2 + 0.6), 0.1, Math.cos(a) * (d / 2 + 0.6), [0x8a867c, 0x9a958c, 0x6a5a4a][i % 3], 1.3, 0.6, 1); }
-  for (let i = 0; i < 6; i++) if (rnd() < 0.6) { const c = new THREE.ConeGeometry(0.12, 0.5 + rnd() * 0.4, 4); const side = Math.floor(rnd() * 4), t = rnd() - 0.5;
-    c.translate(side < 2 ? t * w : (side === 2 ? -1 : 1) * (w / 2 + 0.25), 0.3, side < 2 ? (side ? 1 : -1) * (d / 2 + 0.25) : t * d); deco.push(paint(c, 0x6a8a3a)); }
-  if (rnd() < 0.3) dbox(1.8, 0.2, 0.08, w * 0.3, 0.12, fz + 0.5, 0x7a5a38, rnd(), 0, Math.PI / 2 - 0.1);
+  if (rnd() < 0.35) {   // a hole knocked through a side wall, with the broken pieces piled under it
+    const sx = (rnd() < 0.5 ? -1 : 1) * (w / 2 + T / 2 + 0.05), hz = (rnd() - 0.5) * (d - 3), hy = 1.0 + rnd() * 0.6;
+    dbox(0.06, 1.3, 1.6, sx, hy, hz, 0x0e0c0b, 0.0, 0.0, 0.25); dbox(0.07, 0.4, 1.0, sx, hy + 0.75, hz + 0.3, shadeHex(color, 0.6), 0, 0, -0.4);
+    for (let k = 0; k < 4; k++) dbox(0.4 + rnd() * 0.4, 0.22, 0.3 + rnd() * 0.3, sx + Math.sign(sx) * (0.4 + rnd() * 0.6), 0.12, hz + (rnd() - 0.5) * 1.4, k % 2 ? color : shadeHex(color, 0.7), rnd() * 3, rnd() * 0.4);
+  }
+  if (rnd() < 0.55) {   // the front door is boarded up with two crossed planks
+    dbox(door * 0.95, 0.24, 0.07, 0, 1.25, fz + 0.12, 0x8a6a44, 0, 0.55); dbox(door * 0.95, 0.24, 0.07, 0, 1.25, fz + 0.14, 0x7a5a38, 0, -0.55);
+  }
+  if (rnd() < 0.5) { const cx = (rnd() < 0.5 ? -1 : 1) * w / 2, cz = (rnd() < 0.5 ? -1 : 1) * d / 2; for (let i = 0; i < 4; i++) dball(0.45, cx, 0.5 + i * h / 4.5, cz, i % 2 ? 0x4f7a32 : 0x3f6a2a, 1, 1.3, 1); }   // ivy on one corner
   if (deco.length) { const dm = new THREE.Mesh(merge(deco), DECO); dm.castShadow = true; dm.receiveShadow = true; g.add(dm); }
   const home = h <= 4.2 && Math.max(w, d) <= 14;
   let roof, roofTop = h + 0.6;
@@ -159,6 +164,12 @@ function building(scene, x, z, w, d, h, color, roofColor = 0xc0574a, style = 'ho
       const vent = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.5, 0.7), M(trimCol)); vent.position.set(sx * (w / 2 + 0.08), rh * 0.45, 0); roof.add(vent); }
     if (rnd() < 0.8) { const ch = new THREE.Mesh(new THREE.BoxGeometry(0.7, rh + 1.1, 0.7), M(0x8a5a48)); ch.position.set(w * 0.25, (rh + 1.1) / 2 + 0.2, -d * 0.18); ch.castShadow = true; roof.add(ch);
       const cap = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.14, 0.85), M(0x5a4a40)); cap.position.set(w * 0.25, rh + 1.35, -d * 0.18); roof.add(cap); }
+    if (rnd() < 0.4) {   // v0.48: a caved-in patch of roof with the rafters showing
+      const sz = rnd() < 0.5 ? 1 : -1, hole = new THREE.Group(); hole.position.set((rnd() - 0.5) * w * 0.5, rh / 2 + 0.05, sz * half / 2); hole.rotation.x = sz * a; roof.add(hole);
+      const hw = Math.min(2.4, w * 0.3), hl = len * 0.45, dark = new THREE.Mesh(new THREE.BoxGeometry(hw, 0.05, hl), M(0x0e0c0b)); dark.position.y = 0.12; hole.add(dark);
+      for (let k = -1; k <= 1; k++) { const rf = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, hl + 0.3), M(0x5a4030)); rf.position.set(k * hw * 0.35, 0.18, 0); hole.add(rf); }
+      for (let k = 0; k < 3; k++) { const sh = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.4), M(shadeHex(roofColor, 0.85))); sh.position.set((rnd() - 0.5) * hw, 0.2, (k - 1) * hl * 0.4); sh.rotation.set(rnd() * 0.5, rnd(), rnd() * 0.5); hole.add(sh); }
+    }
     roofTop = h + rh + 0.5;
   } else {      // flat roof with a parapet, vents and an AC box
     roof = new THREE.Group(); roof.userData.keep = true; roof.position.y = h; g.add(roof);
@@ -188,7 +199,9 @@ function prop(scene, geo, color, x, z, yOff = 0, collR = 0, rotY = 0) {
 function car(scene, x, z, rot, color) {
   const g = new THREE.Group(), rr = rng(Math.round(x * 7 + z * 13));
   const B = (bw, bh, bd, px, py, pz, col, rx = 0, rz = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), M(col)); m.position.set(px, py, pz); m.rotation.set(rx, 0, rz); g.add(m); return m; };
-  const dark = shadeHex(color, 0.7), glass = 0x2b3b4a;
+  const burnt = rr() < 0.22;   // v0.48: some wrecks burnt out: charred paint, no glass, bare rims
+  if (burnt) color = [0x2a2522, 0x3a3029, 0x4a3a2e][Math.floor(rr() * 3)];
+  const dark = shadeHex(color, 0.7), glass = burnt ? 0x0e0c0b : 0x2b3b4a;
   B(1.9, 0.5, 4.2, 0, 0.62, 0, color);                                   // body
   B(1.84, 0.2, 1.25, 0, 0.94, 1.42, color, -0.1);                         // hood
   B(1.84, 0.24, 0.95, 0, 0.95, -1.62, color, 0.06);                       // trunk
@@ -199,12 +212,22 @@ function car(scene, x, z, rot, color) {
   for (const sx of [-1, 1]) { B(0.36, 0.16, 0.06, sx * 0.65, 0.72, 2.11, 0xf2ead2); B(0.34, 0.14, 0.06, sx * 0.68, 0.74, -2.11, 0xc0392b); }
   const flat = Math.floor(rr() * 5);
   for (let i = 0; i < 4; i++) { const sx = i % 2 ? 1 : -1, sz = i < 2 ? 1.35 : -1.35, low = i === flat ? 0.12 : 0;
-    const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.3, 14), M(0x1e1e22)); wh.rotation.z = Math.PI / 2; wh.position.set(sx * 0.86, 0.38 - low, sz); g.add(wh);
+    const wh = new THREE.Mesh(new THREE.CylinderGeometry(burnt ? 0.3 : 0.38, burnt ? 0.3 : 0.38, burnt ? 0.12 : 0.3, 14), M(burnt ? 0x5a4a40 : 0x1e1e22)); wh.rotation.z = Math.PI / 2; wh.position.set(sx * 0.86, 0.38 - low, sz); g.add(wh);
     const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.32, 10), M(0x8a8f94)); hub.rotation.z = Math.PI / 2; hub.position.set(sx * 0.87, 0.38 - low, sz); g.add(hub); }
   for (let i = 0; i < 3; i++) B(0.3 + rr() * 0.4, 0.04, 0.3 + rr() * 0.4, (rr() - 0.5) * 1.2, 1.06 + (i === 2 ? 0.46 : 0), 1.2 - rr() * 3, 0x6a3a22);   // rust
+  // v0.48 detail: grille, plates, mirrors, door lines and handles, seats behind the glass, a cracked or missing windshield
+  B(1.2, 0.22, 0.05, 0, 0.72, 2.13, 0x2a2e32); for (let k = -2; k <= 2; k++) B(0.04, 0.18, 0.06, k * 0.22, 0.72, 2.14, 0x6a7076);
+  B(0.5, 0.14, 0.03, 0, 0.42, 2.23, 0xf2ead2); B(0.5, 0.14, 0.03, 0, 0.42, -2.23, 0xf2ead2);
+  for (const sx of [-1, 1]) { B(0.16, 0.12, 0.08, sx * 1.02, 1.0, 0.75, color); B(0.12, 0.1, 0.02, sx * 1.02, 1.0, 0.8, 0x9fb3c4);
+    B(0.02, 0.46, 0.02, sx * 0.955, 0.62, 0.2, dark); B(0.02, 0.46, 0.02, sx * 0.955, 0.62, -0.9, dark); B(0.02, 0.05, 0.16, sx * 0.96, 0.76, 0.0, 0xbfc6cd); B(0.02, 0.05, 0.16, sx * 0.96, 0.76, -1.1, 0xbfc6cd); }
+  for (const sz of [0.25, -0.75]) B(1.4, 0.5, 0.18, 0, 1.0, sz, burnt ? 0x15110f : 0x4a3e36);   // seat backs
+  const ws = rr();
+  if (!burnt && ws < 0.4) for (let k = 0; k < 3; k++) B(0.9 - k * 0.2, 0.025, 0.03, (rr() - 0.5) * 0.4, 1.2 + k * 0.08, 0.72, 0xdfe8ef, 0.5, rr() * 3);   // cracks
+  else if (!burnt && ws < 0.6) B(1.5, 0.5, 0.06, 0, 1.18, 0.73, 0x0e0c0b, 0.5);   // windshield gone
+  if (burnt) { B(1.94, 0.04, 2.0, 0, 0.88, 1.1, 0x15110f); for (let k = 0; k < 4; k++) B(0.5 + rr() * 0.5, 0.03, 0.4 + rr() * 0.6, (rr() - 0.5) * 1.3, 0.9, (rr() - 0.5) * 3, 0x6a3a22); }
   if (rr() < 0.4) B(0.06, 0.5, 0.9, 0.98, 0.7, 0.2, dark, 0, 0.5);       // a door hanging open
   if (flat < 4) g.rotation.z = (flat % 2 ? 1 : -1) * 0.03;
-  g.position.set(x, heightAt(x, z), z); g.rotation.y = rot;
+  g.position.set(x, heightAt(x, z) - (burnt ? 0.08 : 0), z); g.rotation.y = rot;
   g.traverse(o => o.castShadow = true); scene.add(g);
   const top = heightAt(x, z) + 1.8;   // wrecks: you can climb on the roof
   withTop(addOBox(x, z, 2.0, 4.3, rot), top);
@@ -358,6 +381,7 @@ export function buildLocations(root) {
           for (let i = 0; i < 12; i++) prop(scene, new THREE.ConeGeometry(0.35, 0.9, 5), row % 2 ? 0x8fbf3a : 0xd4b25a, L.x - 21 + i * 2.8, fz, 0.6);
         }
         for (let i = 0; i < 14; i++) prop(scene, new THREE.BoxGeometry(3.2, 0.12, 0.12), 0x8a6a44, L.x - 26 + i * 3.6, L.z + 36, 0.8);   // fence rails
+        withTop(addOBox(L.x - 26 + 6.5 * 3.6, L.z + 36, 50.4, 0.3, 0), heightAt(L.x, L.z + 36) + 1.1);
         for (let i = 0; i < 4; i++) car(scene, L.x + 8 + i * 6, L.z + 14, 1.5 + (i % 2) * 0.2, [0x8a3b3b, 0x4a6fa5, 0xb0a070, 0x2f5a2f][i]);
         break;
       }
@@ -515,9 +539,11 @@ function townDress(scene, L, r, homes) {
       const cx = hx + side * (1.6 + fl / 2);
       add(new THREE.BoxGeometry(fl, 0.08, 0.06), 0xf2eee4, cx, 0.45, fz); add(new THREE.BoxGeometry(fl, 0.08, 0.06), 0xf2eee4, cx, 0.8, fz);
       for (let k = 0; k <= 11; k++) { const p = add(new THREE.BoxGeometry(0.09, 1.0, 0.05), 0xf6f2e8, cx - fl / 2 + k * fl / 11, 0.5, fz + 0.03); if (r() < 0.08) p.rotation.z = 0.5; }
+      withTop(addOBox(cx, fz, fl, 0.3, 0), heightAt(cx, fz) + 1.0);
     }
     add(new THREE.CylinderGeometry(0.05, 0.05, 1.1, 6), 0x5a4a3a, hx + 2.1, 0.55, fz + 0.6);
     add(new THREE.BoxGeometry(0.28, 0.3, 0.5), [0x2f5f9a, 0x9a2f2f, 0x2f6a3a][Math.floor(r() * 3)], hx + 2.1, 1.2, fz + 0.6);
+    addCircle(hx + 2.1, fz + 0.6, 0.2); withTop(addCircle(hx - 3.4, fz - 1.4, 0.36), heightAt(hx - 3.4, fz - 1.4) + 0.95);
     const bin = add(new THREE.CylinderGeometry(0.32, 0.28, 0.95, 10), 0x4a5a48, hx - 3.4, 0.48, fz - 1.4); if (r() < 0.4) { bin.rotation.z = Math.PI / 2; bin.position.y = heightAt(hx - 3.4, fz - 1.4) + 0.3; }
   }
   // barrels and tyres around the street
@@ -542,6 +568,15 @@ function palisade(scene, L, color) {
     g.push(paint(new THREE.BoxGeometry(seg, 0.18, 0.12).translate(0, 2.2, 0.24), 0x5a4030), paint(new THREE.BoxGeometry(seg, 0.18, 0.12).translate(0, 0.8, 0.24), 0x5a4030));
     const m = new THREE.Mesh(merge(g), BATCH_MAT); m.position.set(x, heightAt(x, z), z); m.rotation.y = a; m.castShadow = true; scene.add(m);
     withTop(addOBox(x, z, seg, 0.6, a), heightAt(x, z) + 3.3);
+  }
+  // v0.48: two benches around the middle of the camp, where people sit when they have nothing to do
+  for (const [dx, dz] of [[-5, 3], [7, -3], [-1, -6]]) {
+    const x = L.x + dx, z = L.z + dz, rot = Math.atan2(-dx, -dz), g = [];
+    g.push(paint(new THREE.BoxGeometry(2.2, 0.12, 0.5).translate(0, 0.45, 0), 0x8a6a44));
+    for (const sx of [-0.85, 0.85]) g.push(paint(new THREE.BoxGeometry(0.14, 0.42, 0.42).translate(sx, 0.2, 0), 0x6b4f33));
+    const m = new THREE.Mesh(merge(g), BATCH_MAT); m.position.set(x, heightAt(x, z), z); m.rotation.y = rot; m.castShadow = true; scene.add(m);
+    withTop(addOBox(x, z, 2.2, 0.5, rot), heightAt(x, z) + 0.51);
+    for (const lx of [-0.5, 0.5]) addSeat(x + lx * Math.cos(rot), heightAt(x, z), z - lx * Math.sin(rot), rot);
   }
 }
 

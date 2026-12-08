@@ -95,6 +95,7 @@ function landHits() {
   if (hits) {
     streak += hits; streakT = 2.2;
     if (m.heavy || m.fin || m.spin) { G.hitstop = Math.max(G.hitstop || 0, 0.08); shake(0.12); }
+    else { G.hitstop = Math.max(G.hitstop || 0, 0.035); shake(0.05); }   // v0.48: light hits land too
     const nearLeft = zombies.filter(z => z.alive && Math.hypot(z.pos.x - P.pos.x, z.pos.z - P.pos.z) < 8).length;
     if (kills && (m.fin || m.heavy || m === COUNTER || m.spin) && (killedStaggered || nearLeft === 0)) finisher(m.name || 'Finisher');
     else if (m.name && (m.fin || m.heavy || m.spin || m === COUNTER)) popText(m.name);

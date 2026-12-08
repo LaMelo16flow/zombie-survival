@@ -590,6 +590,58 @@ section('places', async () => {
   }
 });
 
+// ---------- collision: things you, zombies and animals can't walk through ----------
+section('collision', async () => {
+  // walk straight at a point for 2.5 s from 3.5 m away; returns how far past the point you got (negative = stopped before it)
+  const walkInto = async (x, z) => {
+    await js(([x, z]) => { T.reset(); const P = G.player; P.pos.set(x, __W.heightAt(x, z - 3.5), z - 3.5); P.rot = 0; P.camYaw = Math.PI; P.vy = 0; }, [x, z]);
+    await step(0.3); await page.keyboard.down('KeyW'); await step(2.5); await page.keyboard.up('KeyW'); await step(0.2);
+    return js(z => +(G.player.pos.z - z).toFixed(2), z);
+  };
+  const furn = await js(() => { for (const it of __I.interactables) { let lab; try { lab = typeof it.label === 'function' ? it.label() : it.label; } catch { continue; }
+    if (/^(Search the (shelves|desk)|Open the (fridge|locker)|Check the sofa|Search under the bed)/.test(lab || '') && it.y !== undefined && it.y - __W.heightAt(it.x, it.z) < 1) return { x: it.x, z: it.z, lab }; } return null; });
+  check(!!furn, 'found furniture to test', furn?.lab);
+  if (furn) {
+    check(await js(f => __W.blockedAt(f.x, f.z, 0.3), furn), `${furn.lab.toLowerCase()}: it is solid`);
+    // a zombie chasing you never ends up inside it
+    const inside = await js(async f => { T.reset(); G.player.pos.set(f.x, __W.heightAt(f.x, f.z + 3), f.z + 3); const z = __Z.spawnZombie(f.x, f.z - 3, 'walker', { state: 'chase' }); z.atkCd = 99; window.__fz = z; return 0; }, furn);
+    let worst = 0; for (let i = 0; i < 12; i++) { await step(0.25); worst = Math.max(worst, await js(f => { const p = { x: __fz.pos.x, z: __fz.pos.z }; __W.collide(p, 0.05); return Math.hypot(p.x - __fz.pos.x, p.z - __fz.pos.z); }, furn)); }
+    check(worst < 0.05, 'a zombie chasing you goes around furniture, not through it', worst.toFixed(2));
+  }
+  const tree = await js(() => __W.spots.tree.find(t => Math.hypot(t.x - G.player.pos.x, t.z - G.player.pos.z) < 400 && !__W.blockedAt(t.x, t.z - 3.5, 0.5)) || __W.spots.tree[0]);
+  check(await walkInto(tree.x, tree.z) < 0, 'you can\'t walk through a tree');
+  const L = await js(() => { const l = G.locations?.find?.(l => l.id === 'hollow'); return l ? { x: l.x, z: l.z } : { x: -545, z: 150 }; });
+  check(await walkInto(L.x + 8, L.z + 14) < 0, 'you can\'t walk through a wrecked car');
+  check(await walkInto(L.x - 10, L.z + 36) < 0, 'you can\'t walk through a farm fence');
+  const deer = await js(f => { T.reset(); const a = G.spawnAnimal('deer', f.x, f.z - 3); a.state = 'flee'; a.rot = 0; a.k = { ...a.k, run: 9 }; window.__dd = a; G.player.pos.set(f.x, __W.heightAt(f.x, f.z - 8), f.z - 8); return true; }, furn || L);
+  let dw = 0; for (let i = 0; i < 8; i++) { await step(0.2); dw = Math.max(dw, await js(() => { const p = { x: __dd.pos.x, z: __dd.pos.z }; __W.collide(p, 0.05); return Math.hypot(p.x - __dd.pos.x, p.z - __dd.pos.z); })); }
+  check(dw < 0.05, 'a running deer doesn\'t pass through furniture', dw.toFixed(2));
+});
+
+// ---------- world events: supply drops and crows ----------
+section('events', async () => {
+  await js(() => { T.reset(); T.arena(); });
+  const d = await js(() => { const P = G.player.pos; const dr = G.startDrop({ x: P.x + 6, z: P.z + 6 }); return !!dr && !!G.dropTarget; });
+  check(d, 'a supply drop starts and shows on the minimap');
+  await step(13);
+  const z0 = await js(() => ({ ammo: G.save.inv.ammo || 0, meds: G.save.inv.meds || 0 }));
+  const u = await useNear(/^Open the supply crate/, { maxD: 30 });
+  const z1 = await js(() => ({ ammo: G.save.inv.ammo || 0, meds: G.save.inv.meds || 0, gone: !G.dropTarget }));
+  check(!!u && (z1.ammo > z0.ammo || z1.meds > z0.meds) && z1.gone, 'the crate lands, opens and gives supplies', `ammo ${z0.ammo} → ${z1.ammo}`);
+  // crows: walking up to a flock (or firing near it) scares it into the air, and that noise calls zombies around it
+  await js(() => { T.reset(); T.arena(); const P = G.player.pos;
+    for (const f of G.flocks) G.scene.remove(f.mesh); G.flocks.length = 0;
+    window.__z = __Z.spawnZombie(P.x, P.z + 34, 'walker', { state: 'idle' }); __z.state = 'idle'; __z.k = { ...__z.k, speed: 0, chase: 0 }; });
+  const up = await js(async () => {
+    const P = G.player.pos, ev = await import('./js/events.js'), before = G.flocks.length;
+    for (let i = 0; i < 200 && G.flocks.length === before; i++) ev.eventsSystem.update(0.5);   // let the system place a flock…
+    const f = G.flocks.at(-1); f.x = P.x; f.z = P.z + 16; for (const b of f.birds) { b.x = f.x; b.z = f.z; } f.up = 0;   // …then move it 16 m ahead
+    __z.state = 'idle'; G.player.pos.z += 9; ev.eventsSystem.update(0.05); return f.up > 0;   // walk up to 7 m from it
+  });
+  check(up, 'walking up to a flock of crows scares them into the air');
+  check(await js(() => __z.state === 'search'), 'the crows give you away: a zombie near them comes to look', await js(() => __z.state));
+});
+
 section('chapter5', async () => {
   await js(() => { for (const id of ['wake', 'hospital', 'armory', 'war', 'revenge', 'signal', 'lab', 'cure', 'lastSignal', 'siege']) G.save.story.done[id] ||= 1; });
   await js(() => { T.reset(); const f = G.save.story.flags; f.stay = true; f.stayDay = G.save.world.day; G.save.world.day += 2; G.save.world.hour = 10; delete G.save.story.done.recovery; delete G.save.story.done.quarantine; });

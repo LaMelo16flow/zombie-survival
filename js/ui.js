@@ -219,6 +219,8 @@ function drawMinimap() {
     const mx = R + (sx - R) * k2, my = R + (sy - R) * k2; c.fillStyle = '#ffc94a'; c.strokeStyle = '#15121c'; c.lineWidth = 2; c.beginPath();
     for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 - Math.PI / 2, rr = i % 2 ? 3.5 : 8; c.lineTo(mx + Math.cos(a) * rr, my + Math.sin(a) * rr); } c.closePath(); c.fill(); c.stroke(); }
   for (const a of G.animalList?.() || []) if (a.alive) dot(a.pos.x, a.pos.z, a.kind === 'wolf' || a.kind === 'boar' ? '#c9372c' : '#e8d7a0', 3);
+  if (G.dropTarget) { const [sx, sy] = put(G.dropTarget.x, G.dropTarget.z), dd = Math.hypot(sx - R, sy - R), k2 = dd > R - 10 ? (R - 10) / dd : 1;   // v0.48: supply crate
+    const mx = R + (sx - R) * k2, my = R + (sy - R) * k2; c.fillStyle = '#d8473a'; c.strokeStyle = '#15121c'; c.lineWidth = 2; c.fillRect(mx - 6, my - 6, 12, 12); c.strokeRect(mx - 6, my - 6, 12, 12); c.fillStyle = '#f4efe4'; c.fillRect(mx - 1.5, my - 4, 3, 8); c.fillRect(mx - 4, my - 1.5, 8, 3); }
   c.restore();
   // you
   const arrow = Math.atan2(Math.sin(yaw - P.rot), Math.cos(yaw - P.rot)); G.minimapArrow = arrow;   // the tip points where you face/move (0 = up = where the camera looks)

@@ -15,8 +15,8 @@ import { isNight } from './daynight.js';
   Cook meat at a campfire, tan hides into leather on a tanning rack, smoke jerky in a smokehouse.
 */
 const KINDS = {
-  rabbit: { name: 'Rabbit', hp: 15, speed: 2, run: 8.5, scared: 12, len: 0.6, h: 0.35, color: 0xb9a07a, loot: { rawmeat: 1, hide: 1 } },
-  deer:   { name: 'Deer', hp: 60, speed: 1.6, run: 9, scared: 24, len: 1.6, h: 1.0, color: 0xb27a45, loot: { rawmeat: 3, hide: 2, bone: 1 } },
+  rabbit: { name: 'Rabbit', hp: 15, speed: 2, run: 7, scared: 8, len: 0.6, h: 0.35, color: 0xb9a07a, loot: { rawmeat: 1, hide: 1 } },
+  deer:   { name: 'Deer', hp: 60, speed: 1.6, run: 7.5, scared: 15, len: 1.6, h: 1.0, color: 0xb27a45, loot: { rawmeat: 3, hide: 2, bone: 1 } },
   boar:   { name: 'Boar', hp: 90, speed: 1.4, run: 7, angry: 9, len: 1.3, h: 0.7, color: 0x5a4636, dmg: 16, loot: { rawmeat: 4, hide: 2, bone: 2 } },
   wolf:   { name: 'Wolf', hp: 50, speed: 1.8, run: 8, hunt: 26, len: 1.3, h: 0.75, color: 0x7d8590, dmg: 11, loot: { rawmeat: 1, hide: 1, bone: 1 } }
 };
@@ -93,7 +93,7 @@ function spawn(kind, x, z) {
 }
 function add(kind, k, g, legs, body) {
   const a = { kind, k, g, pos: g.position, legs, body, hp: k.hp, alive: true, rot: Math.random() * 6, state: 'wander', t: 0, phase: Math.random() * 6, cd: 0, kx: 0, kz: 0 };
-  a.onHit = dmg => hurt(a, dmg); a.aimY = k.h; a.hitR = Math.max(0.5, k.len * 0.45);
+  a.onHit = dmg => hurt(a, dmg); a.aimY = k.h; a.hitR = Math.max(0.6, k.len * 0.6);
   animals.push(a);
   return a;
 }
@@ -166,9 +166,14 @@ export const animalSystem = {
         const range = a.kind === 'wolf' ? k.hunt * (isNight() ? 1.4 : 1) : k.angry;
         if (d < range && !G.dead && !G.driving) a.state = 'attack';
         if (a.state === 'attack') {
-          if (a.hp < k.hp * 0.3 || d > range * 2.5) a.state = a.hp < k.hp * 0.3 ? 'flee' : 'wander';
+          if (a.hp < k.hp * 0.3 || d > range * 2.5) { a.state = a.hp < k.hp * 0.3 ? 'flee' : 'wander'; a.warned = false; }
           face = Math.atan2(dx, dz); speed = d > 1.6 ? k.run : 0;
-          if (d < 1.8 && a.cd <= 0 && !G.player.elevated) { a.cd = 1.2; P.hurt(k.dmg, a.kind, a); if (a.kind === 'boar') { G.player.pos.x += dx / d * 1.5; G.player.pos.z += dz / d * 1.5; } }
+          // v0.48: a warning before the first attack (the boar scrapes and lowers its head, the wolf crouches and growls),
+          // then the boar charges faster; every bite or gore is a visible lunge
+          if (!a.warned) { a.warned = true; a.windT = a.kind === 'boar' ? 0.9 : 0.5; if (d < 40) sfx.groan(a.pos.x, a.pos.z, a.kind === 'boar' ? 1.4 : 2.2); }
+          if (a.windT > 0) { a.windT -= dt; speed = 0; }
+          else if (a.kind === 'boar' && d > 2.5) speed = k.run * 1.25;
+          if (d < 1.8 && a.cd <= 0 && !G.player.elevated && !(a.windT > 0)) { a.cd = 1.2; a.atkT = 0.35; P.hurt(k.dmg, a.kind, a); if (a.kind === 'boar') { G.player.pos.x += dx / d * 1.5; G.player.pos.z += dz / d * 1.5; } }
         }
         if (a.state === 'flee') { face = Math.atan2(-dx, -dz); speed = k.run; if (d > 60) a.state = 'wander'; }
       }
@@ -188,6 +193,10 @@ export const animalSystem = {
         if (a.legs.length) { a.legs[0].rotation.x = s; a.legs[3].rotation.x = s; a.legs[1].rotation.x = -s; a.legs[2].rotation.x = -s; }
         else a.body.rotation.x = Math.sin(a.phase * 2) * 0.07 * Math.min(1, speed / 3);   // models have no leg bones: they rock as they run
         a.body.position.y = Math.abs(Math.cos(a.phase)) * (a.legs.length ? 0.06 : 0.12) * Math.min(1, speed / 3);
+        if (a.windT > 0) { a.body.rotation.x = 0.18; a.body.position.y = -0.04; }                       // head down, ready
+        if (a.atkT > 0) { a.atkT -= dt; const t = Math.sin((1 - a.atkT / 0.35) * Math.PI);           // lunge: dip, then throw the head forward
+          a.body.rotation.x = 0.35 * t; a.body.position.z = 0.35 * t; if (a.kind === 'wolf') a.body.position.y += 0.25 * t; }
+        else a.body.position.z = 0;
       }
       if (a.kind === 'wolf' && a.state === 'attack' && Math.random() < dt * 0.15) sfx.groan(a.pos.x, a.pos.z, 2.2);
     }

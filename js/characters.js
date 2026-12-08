@@ -542,18 +542,18 @@ function poseHuman(h, dt, speed, o = {}) {
   }
 
   // ---------- legs: walk / run cycle
-  const swing = lerp(0.48, 0.95, run) * move;
+  const swing = lerp(0.62, 0.98, run) * move;
   p.legL.rotation.x = s * swing; p.legR.rotation.x = -s * swing;
-  const kneeAmt = lerp(0.75, 1.5, run) * move;
+  const kneeAmt = lerp(1.0, 1.55, run) * move;
   p.shinL.rotation.x = Math.max(0, -c) * kneeAmt + Math.max(0, s) * 0.12 * move;      // knee bends while the leg swings forward
   p.shinR.rotation.x = Math.max(0, c) * kneeAmt + Math.max(0, -s) * 0.12 * move;
   // pelvis: bob twice per step, sway toward the standing leg, rotate with the stride
-  p.body.position.y = HIP - 0.035 * move + Math.abs(c) * lerp(0.04, 0.09, run) * move;
+  p.body.position.y = HIP - 0.045 * move + Math.abs(c) * lerp(0.055, 0.1, run) * move;
   p.body.position.x = s * 0.025 * move * (1 - run);
   p.body.rotation.y = s * 0.12 * move;
   // torso: counter-rotate shoulders, lean forward with speed, lean into turns
   p.torso.rotation.y = -s * lerp(0.14, 0.22, run) * move;
-  p.torso.rotation.x = lerp(0.03, 0.26, run) * move;
+  p.torso.rotation.x = lerp(0.07, 0.28, run) * move;
   p.body.rotation.z = Math.max(-0.22, Math.min(0.22, -A.turn * 0.05 * (0.3 + speed)));
   // speeding up leans forward, stopping leans back; the head looks into turns first
   const acc = dt > 0 ? (speed - (A.spd ?? speed)) / dt : 0; A.spd = speed;
@@ -561,13 +561,14 @@ function poseHuman(h, dt, speed, o = {}) {
   p.torso.rotation.x += Math.max(-0.12, Math.min(0.14, A.acc * 0.035));
   p.head.rotation.y += Math.max(-0.35, Math.min(0.35, A.turn * 0.09));
   p.head.rotation.x -= p.torso.rotation.x * 0.5;                       // keep eyes on the horizon when leaning
+  p.head.rotation.x += Math.abs(c) * 0.05 * move; p.head.rotation.z = -s * 0.04 * move;   // v0.48: the head nods with each step
   // a little extra bounce in the shoulders and a real elbow pump when sprinting
   p.torso.rotation.z += s * 0.04 * move * (1 - run * 0.5);
   // arms: swing opposite the legs, elbows bend more when running
-  const aSwing = lerp(0.45, 0.95, run) * move;
+  const aSwing = lerp(0.62, 0.98, run) * move;
   p.armL.rotation.x = -s * aSwing; p.armR.rotation.x = s * aSwing;
-  p.foreL.rotation.x = -lerp(0.2, 1.25, run) - Math.max(0, s) * 0.3 * move;
-  p.foreR.rotation.x = -lerp(0.2, 1.25, run) - Math.max(0, -s) * 0.3 * move;
+  p.foreL.rotation.x = -lerp(0.38, 1.25, run) - Math.max(0, s) * 0.35 * move;
+  p.foreR.rotation.x = -lerp(0.38, 1.25, run) - Math.max(0, -s) * 0.35 * move;
   p.armL.rotation.z = -0.1 - run * 0.1; p.armR.rotation.z = 0.1 + run * 0.1;          // arms clear the hips
   // ---------- idle life: breathing, weight shift, glancing
   if (move < 0.15) {
@@ -616,6 +617,14 @@ function poseHuman(h, dt, speed, o = {}) {
     p.shinL.rotation.x = 1.6; p.shinR.rotation.x = 1.55;
     p.armL.rotation.x = -0.75; p.armR.rotation.x = -0.75; p.foreL.rotation.x = -0.6; p.foreR.rotation.x = -0.6;
     p.armL.rotation.z = -0.2; p.armR.rotation.z = 0.2;
+  }
+  // v0.48: working (hammering at something low in front): bent over, one arm beating up and down
+  if (o.work && !o.sit) {
+    const hit = Math.max(0, Math.sin(A.breath * 3.2));
+    p.torso.rotation.x += 0.45; p.head.rotation.x -= 0.15; p.body.position.y -= 0.06;
+    p.shinL.rotation.x += 0.35; p.shinR.rotation.x += 0.35; p.legL.rotation.x -= 0.25; p.legR.rotation.x -= 0.15;
+    p.armR.rotation.x = -1.2 - hit * 1.1; p.foreR.rotation.x = -0.9 + hit * 0.5;
+    p.armL.rotation.x = -0.9; p.foreL.rotation.x = -0.7; p.armL.rotation.z = 0.15;
   }
   if (h.userData.age === 'old') { p.torso.rotation.x += 0.13; p.head.rotation.x -= 0.1; }
   // ---------- swimming: body forward, breaststroke arms, frog kick

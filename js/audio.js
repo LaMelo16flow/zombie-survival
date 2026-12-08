@@ -96,7 +96,12 @@ export const sfx = {
   spit(x, z) { if (!ctx) return; const p = place(x, z, 45); if (!p.vol) return; noise(0.22, { type: 'bandpass', freq: 600, q: 2, gain: 0.5 * p.vol, pan: p.pan, sweep: 2.2 }); tone(260, 0.16, { type: 'triangle', gain: 0.18 * p.vol, slide: 0.4, pan: p.pan }); },
   hiss(x, z) { if (!ctx) return; const p = place(x, z, 30); if (!p.vol) return; noise(0.6, { type: 'highpass', freq: 3200, gain: 0.22 * p.vol, pan: p.pan }); },
   roar() { if (!ctx) return; const t = now(); tone(55, 1.4, { type: 'sawtooth', gain: 0.6, slide: 0.6, t }); noise(1.2, { type: 'lowpass', freq: 400, gain: 0.7, t, sweep: 0.5 }); },
-  horn() { if (!ctx) return; tone(392, 0.35, { type: 'square', gain: 0.12 }); tone(494, 0.35, { type: 'square', gain: 0.1 }); }
+  horn() { if (!ctx) return; tone(392, 0.35, { type: 'square', gain: 0.12 }); tone(494, 0.35, { type: 'square', gain: 0.1 }); },
+  // v0.48: a flock of crows taking off (harsh caws plus wing flutter) and a plane passing over
+  crows(x, z) { if (!ctx) return; const p = place(x, z, 70); if (!p.vol) return; const t = now();
+    for (let i = 0; i < 5; i++) { const ti = t + i * 0.13 + Math.random() * 0.08; tone(560 + Math.random() * 160, 0.16, { type: 'sawtooth', gain: 0.12 * p.vol, slide: 0.7, t: ti, pan: p.pan }); noise(0.12, { type: 'bandpass', freq: 1400, q: 1.5, gain: 0.12 * p.vol, t: ti, pan: p.pan }); }
+    noise(0.9, { type: 'bandpass', freq: 500, q: 0.8, gain: 0.2 * p.vol, t, pan: p.pan, sweep: 1.5 }); },
+  plane() { if (!ctx) return; const t = now(); tone(92, 6, { type: 'sawtooth', gain: 0.07, a: 1.8, t, slide: 0.92, bus: ambBus }); noise(6, { type: 'lowpass', freq: 380, gain: 0.25, a: 2, t, bus: ambBus }); }
 };
 
 /* ---------- Engine (one running engine at a time) ---------- */

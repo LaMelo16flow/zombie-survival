@@ -1,6 +1,6 @@
 import * as THREE from '../lib/three.module.min.js';
 import { G } from './state.js';
-import { heightAt, addBox, topAt } from './world.js';
+import { heightAt, addBox, addOBox, withTop, topAt } from './world.js';
 import { addInteractable } from './interact.js';
 import { toon, paint, merge } from './style.js';
 import { toast } from './ui.js';
@@ -51,9 +51,19 @@ const FURN = {
 };
 const geoCache = {};
 let fid = 0;
+// v0.48: places where NPCs can sit (sofas, bed edges, benches): world position, height, the way they face
+export const seats = [];
+export function addSeat(x, y, z, rot) { const st = { x, y, z, rot, by: null }; seats.push(st); return st; }
+const SEAT_SPOTS = { sofa: [[-0.5, 0.15, 0], [0.5, 0.15, 0]], bed: [[0.45, 0, Math.PI / 2]] };   // local x, z, turn
 export function furniture(scene, kind, x, y, z, rotY, loot, idBase) {
   const F = FURN[kind], m = new THREE.Mesh(geoCache[kind] || (geoCache[kind] = F.geo()), VC);
   m.position.set(x, y, z); m.rotation.y = rotY; m.castShadow = m.receiveShadow = true; scene.add(m);
+  const bb = m.geometry.boundingBox || (m.geometry.computeBoundingBox(), m.geometry.boundingBox);   // solid: people, zombies and animals walk around it
+  if (y - heightAt(x, z) < 1) {   // ground floor only: colliders have no bottom, so one upstairs would block the room below
+    const cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2, c = Math.cos(rotY), s = Math.sin(rotY);
+    withTop(addOBox(x + cx * c + cz * s, z - cx * s + cz * c, bb.max.x - bb.min.x, bb.max.z - bb.min.z, rotY), y + bb.max.y);
+  }
+  if (y - heightAt(x, z) < 1) for (const [lx, lz, turn] of SEAT_SPOTS[kind] || []) { const c = Math.cos(rotY), sn = Math.sin(rotY); addSeat(x + lx * c + lz * sn, y, z - lx * sn + lz * c, rotY + turn); }
   const id = idBase + ':f' + (fid++);
   const looted = () => { const t = G.save.world.looted[id]; return t !== undefined && G.save.world.day - t < 3; };
   addInteractable({ x, z, y, r: 1.9, label: () => looted() ? 'Already searched' : F.label, action: () => {

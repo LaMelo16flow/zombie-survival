@@ -4,7 +4,7 @@ import { heightAt, collide } from './world.js';
 import { makeHuman, animateHuman, giveWeapon, setMood } from './characters.js';
 import { zombies, hitZombie } from './zombies.js';
 import { burst } from './effects.js';
-import { settleY } from './interiors.js';
+import { settleY, seats } from './interiors.js';
 
 // Human characters that are not the player: faction guards, leaders, wandering survivors, your members.
 export const npcs = [];
@@ -136,6 +136,36 @@ function moveToward(n, x, z, speed, dt) {
   n.speed = speed / 8;
 }
 
+// v0.48: what NPCs do when nothing is going on — stroll around their spot, work (hammer, dig, carry), sit on a
+// sofa, bed or bench nearby, or just stand and look around. Leaders mostly stay put; quest givers keep close to home.
+function freeSeat(n, r) {
+  let best = null, bd = r;
+  for (const st of seats) { if (st.by && st.by !== n) continue; const d = Math.hypot(st.x - n.home.x, st.z - n.home.z); if (d < bd) { bd = d; best = st; } }
+  return best;
+}
+function standUp(n) { if (n.seat) { n.seat.by = null; n.seat = null; } }
+function routine(n, dt) {
+  const T = n.task;
+  if (!T || (T.t -= dt) <= 0) {
+    standUp(n);
+    const leader = n.role === 'leader', roam = n.role === 'escort' ? 4 : n.role === 'guard' ? 12 : 9, r = Math.random();
+    const seat = !leader && r < 0.35 ? freeSeat(n, 24) : null;
+    if (seat) { n.task = { kind: 'sit', seat, t: 12 + Math.random() * 18 }; }
+    else if (!leader && r < 0.55) { const a = Math.random() * 6.28, d = 2 + Math.random() * roam; n.task = { kind: 'walk', x: n.home.x + Math.sin(a) * d, z: n.home.z + Math.cos(a) * d, t: 12 }; }
+    else if (!leader && !n.weapon && r < 0.75) n.task = { kind: 'work', t: 6 + Math.random() * 8, rot: Math.random() * 6.28 };
+    else n.task = { kind: 'idle', t: 3 + Math.random() * 6 };
+    return;
+  }
+  if (T.kind === 'walk') { const d = Math.hypot(T.x - n.pos.x, T.z - n.pos.z); if (d > 0.6) moveToward(n, T.x, T.z, 1.7, dt); else T.t = Math.min(T.t, 0.5); }
+  else if (T.kind === 'work') { n.rot += Math.atan2(Math.sin(T.rot - n.rot), Math.cos(T.rot - n.rot)) * Math.min(1, dt * 4); n.working = true; }
+  else if (T.kind === 'sit') {
+    const st = T.seat, d = Math.hypot(st.x - n.pos.x, st.z - n.pos.z);
+    if (st.by && st.by !== n) { T.t = 0; return; }
+    if (d > 1.6 && !n.seat) moveToward(n, st.x + Math.sin(st.rot) * 0.9, st.z + Math.cos(st.rot) * 0.9, 1.8, dt);
+    else { st.by = n; n.seat = st; }
+  }
+}
+
 export const npcSystem = {
   update(dt) {
     const P = G.player;
@@ -189,16 +219,17 @@ export const npcSystem = {
       } else {
         // idle near home, face player when close
         const dh = Math.hypot(n.home.x - n.pos.x, n.home.z - n.pos.z);
-        if (dh > 4) moveToward(n, n.home.x, n.home.z, 2, dt);
+        if (dh > (n.role === 'escort' ? 7 : 16)) { standUp(n); n.task = null; moveToward(n, n.home.x, n.home.z, 3, dt); }
         else if (dP < 6) { const a = Math.atan2(P.pos.x - n.pos.x, P.pos.z - n.pos.z); n.rot += Math.atan2(Math.sin(a - n.rot), Math.cos(a - n.rot)) * Math.min(1, dt * 4); }
-        else { n.wanderT -= dt; if (n.wanderT < 0) { n.wanderT = 3 + Math.random() * 6; n.rot += (Math.random() - 0.5) * 3; n.walk = Math.random() < 0.5; } if (n.walk && n.role !== 'leader') moveToward(n, n.pos.x + Math.sin(n.rot), n.pos.z + Math.cos(n.rot), 1.2, dt); }
+        else routine(n, dt);
       }
       if (follower && dP > 60) { n.pos.x = P.pos.x - 2; n.pos.z = P.pos.z - 2; }   // catch up
-      collide(n.pos, 0.4);
-      settleY(n.pos, dt);
+      if (n.seat && n.task?.kind === 'sit' && !th && !follower) { n.pos.set(n.seat.x, n.seat.y, n.seat.z); n.rot = n.seat.rot; n.speed = 0; }
+      else { if (n.seat) standUp(n); collide(n.pos, 0.4); settleY(n.pos, dt); }
       n.mesh.rotation.y = n.rot;
       if (dP < 90) setMood(n.mesh, isHostile(n) ? 'angry' : (n.hp < n.maxHp * 0.35 || n.fleeing) ? 'scared' : null);
-      if (dP < 90) animateHuman(n.mesh, dt, n.speed, { attack: isRanged(n) ? 0 : n.attackT, aim: isRanged(n) && (n.attackT > 0 || n.cd > 0), stagger: n.stagger > 0 ? n.stagger : 0, weapon: n.weapon, npc: true, sit: sitting(n, dt) });
+      if (dP < 90) animateHuman(n.mesh, dt, n.speed, { attack: isRanged(n) ? 0 : n.attackT, aim: isRanged(n) && (n.attackT > 0 || n.cd > 0), stagger: n.stagger > 0 ? n.stagger : 0, weapon: n.weapon, npc: true, sit: !!n.seat || sitting(n, dt), work: n.working && n.speed < 0.05 ? 1 : 0 });
+      n.working = false;
       if (n.role === 'member') { const m = n.data; m.x = n.pos.x; m.z = n.pos.z; m.hp = n.hp; }
     }
   }
