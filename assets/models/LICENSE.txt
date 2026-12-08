@@ -1,0 +1,3 @@
+Animal models: Quaternius, "Ultimate Animated Animal Pack", CC0 1.0 (public domain).
+https://quaternius.com/packs/ultimateanimatedanimals.html
+The game keeps the Idle, Walk, Gallop, Attack, Death, Idle_HitReact1 and Eating clips of the Deer, Stag, Wolf and Fox models.

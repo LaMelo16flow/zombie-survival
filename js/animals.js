@@ -8,17 +8,19 @@ import { toast, damageNumber } from './ui.js';
 import { burst, impact } from './effects.js';
 import { sfx } from './audio.js';
 import { isNight } from './daynight.js';
+import { GLTFLoader } from '../lib/GLTFLoader.js';
+import { clone as cloneSkinned } from '../lib/SkeletonUtils.js';
 
 /*
-  HUNTING — deer and rabbits run away, boars charge if you get close, wolves hunt in packs at night.
+  HUNTING — deer and foxes run away, stags charge if you get close, wolves hunt in packs at night.
   Kill one, then press E / USE on the body to butcher it for raw meat, hide and bone.
   Cook meat at a campfire, tan hides into leather on a tanning rack, smoke jerky in a smokehouse.
 */
 const KINDS = {
-  rabbit: { name: 'Rabbit', hp: 15, speed: 2, run: 7, scared: 8, len: 0.6, h: 0.35, color: 0xb9a07a, loot: { rawmeat: 1, hide: 1 } },
-  deer:   { name: 'Deer', hp: 60, speed: 1.6, run: 7.5, scared: 15, len: 1.6, h: 1.0, color: 0xb27a45, loot: { rawmeat: 3, hide: 2, bone: 1 } },
-  boar:   { name: 'Boar', hp: 90, speed: 1.4, run: 7, angry: 9, len: 1.3, h: 0.7, color: 0x5a4636, dmg: 16, loot: { rawmeat: 4, hide: 2, bone: 2 } },
-  wolf:   { name: 'Wolf', hp: 50, speed: 1.8, run: 8, hunt: 26, len: 1.3, h: 0.75, color: 0x7d8590, dmg: 11, loot: { rawmeat: 1, hide: 1, bone: 1 } }
+  fox:    { name: 'Fox', hp: 20, speed: 2, run: 7, scared: 9, len: 0.8, h: 0.4, color: 0xd2692a, tall: 0.62, loot: { rawmeat: 1, hide: 1 } },
+  deer:   { name: 'Deer', hp: 60, speed: 1.6, run: 7.5, scared: 15, len: 1.6, h: 1.0, color: 0xb27a45, tall: 1.7, loot: { rawmeat: 3, hide: 2, bone: 1 } },
+  stag:   { name: 'Stag', hp: 110, speed: 1.5, run: 7.5, angry: 10, len: 1.8, h: 1.1, color: 0x8a6a44, dmg: 16, tall: 2.3, loot: { rawmeat: 5, hide: 3, bone: 2 } },
+  wolf:   { name: 'Wolf', hp: 50, speed: 1.8, run: 8, hunt: 26, len: 1.3, h: 0.75, color: 0x7d8590, dmg: 11, tall: 1.05, loot: { rawmeat: 1, hide: 1, bone: 1 } }
 };
 const MAT = toon(0xffffff, { vertexColors: true });
 const S = (r, sx, sy, sz, x, y, z, c) => paint(new THREE.SphereGeometry(r, 10, 8).scale(sx, sy, sz).translate(x, y, z), c);
@@ -29,61 +31,62 @@ const darker = (c, k) => new THREE.Color(c).multiplyScalar(k).getHex();
 const geoCache = {};
 function bodyGeo(kind) {
   if (geoCache[kind]) return geoCache[kind];
-  const k = KINDS[kind], c = k.color, L = k.len, H = k.h, g = [];
+  const k = KINDS[kind], c = k.color, L = k.len, H = k.h, g = [], shape = { fox: 'wolf', stag: 'deer' }[kind] || kind;
   g.push(S(0.5, L, H * 0.8, H * 0.8, 0, H * 0.95, 0, c));                         // body
   const hy = H * 1.3, hz = L * 0.55;
   g.push(S(0.5, H * 0.55, H * 0.5, H * 0.75, 0, hy, hz, c));                      // head
   g.push(S(0.08, 1, 1, 1, -H * 0.12, hy + H * 0.08, hz + H * 0.3, 0x15121c), S(0.08, 1, 1, 1, H * 0.12, hy + H * 0.08, hz + H * 0.3, 0x15121c)); // eyes
-  if (kind === 'rabbit') { g.push(S(0.5, 0.1, 0.45, 0.06, -0.06, hy + 0.3, hz - 0.05, c), S(0.5, 0.1, 0.45, 0.06, 0.06, hy + 0.3, hz - 0.05, c), S(0.5, 0.15, 0.15, 0.15, 0, H + 0.15, -L * 0.5, 0xffffff)); }
-  if (kind === 'deer') { g.push(S(0.5, 0.25, 0.1, 0.1, 0, H + 0.1, -L * 0.52, 0xffffff));
+  if (shape === 'deer') { g.push(S(0.5, 0.25, 0.1, 0.1, 0, H + 0.1, -L * 0.52, 0xffffff));
     for (const s of [-1, 1]) { g.push(Bx(0.05, 0.5, 0.05, s * 0.12, hy + 0.45, hz - 0.05, 0x6b4a2b), Bx(0.05, 0.25, 0.05, s * 0.22, hy + 0.6, hz, 0x6b4a2b).rotateZ(0)); g.push(Cn(0.06, 0.2, s * 0.15, hy + 0.3, hz - 0.1, 0, darker(c, 0.8))); } }
-  if (kind === 'boar') { g.push(Cn(0.04, 0.2, -0.13, hy - 0.1, hz + 0.35, -1.2, 0xf4efe4), Cn(0.04, 0.2, 0.13, hy - 0.1, hz + 0.35, -1.2, 0xf4efe4), S(0.5, 0.25, 0.2, 0.1, 0, hy - 0.05, hz + 0.38, 0x8a6a5a));
-    for (let i = 0; i < 5; i++) g.push(Cn(0.06, 0.2, 0, H + 0.45, -0.3 + i * 0.15, 0, darker(c, 0.6))); }
-  if (kind === 'wolf') { g.push(Cn(0.08, 0.2, -0.12, hy + 0.25, hz - 0.05, 0, c), Cn(0.08, 0.2, 0.12, hy + 0.25, hz - 0.05, 0, c), S(0.5, 0.2, 0.18, 0.4, 0, hy - 0.05, hz + 0.3, darker(c, 1.2)));
+  if (shape === 'wolf') { g.push(Cn(0.08, 0.2, -0.12, hy + 0.25, hz - 0.05, 0, c), Cn(0.08, 0.2, 0.12, hy + 0.25, hz - 0.05, 0, c), S(0.5, 0.2, 0.18, 0.4, 0, hy - 0.05, hz + 0.3, darker(c, 1.2)));
     g.push(S(0.5, 0.18, 0.18, 0.6, 0, H + 0.2, -L * 0.65, c)); }
   return (geoCache[kind] = merge(g));
 }
 const legCache = {};
 function legGeo(kind) { if (legCache[kind]) return legCache[kind]; const H = KINDS[kind].h; return (legCache[kind] = merge([paint(new THREE.CylinderGeometry(H * 0.13, H * 0.09, H * 0.75, 6).translate(0, -H * 0.37, 0), darker(KINDS[kind].color, 0.75))])); }
 
-// 3D models made with free Hugging Face Spaces (FLUX.1-schnell picture, then TRELLIS). Each file holds the mesh and
-// its texture as base64, and the mesh is built here, so nothing is loaded from data: or blob: URLs (some hosts block
-// those). Animals spawned before their model arrives are switched over when it does; if a model can't load, the
-// shapes above stay.
-const TURN = { deer: -2.2, rabbit: 0, boar: 0, wolf: -Math.PI / 2 };   // turns each model so its head points forward (+z)
+// v0.48: animated 3D models — Quaternius "Ultimate Animated Animal Pack" (CC0, public domain): they walk, gallop,
+// eat, attack, flinch and die. Each file holds the GLB as base64 so it loads on any host (no data: or blob: URLs:
+// the models use plain colours, no textures). Animals that spawned before their model arrived switch over when it
+// does; if a model can't load, the shape-built animals above stay.
 const models = {};
 const bytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+const CLIP = { idle: /^Idle$/, walk: /^Walk$/, run: /^Gallop$/, attack: /^Attack/, death: /^Death$/, hit: /^Idle_HitReact1$/, eat: /^Eating$/ };
 async function loadModel(kind) {
   const j = await (await fetch(`assets/models/${kind}.json`)).json();
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(bytes(j.pos).buffer), 3));
-  geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(bytes(j.uv).buffer), 2));
-  geo.setIndex(new THREE.BufferAttribute(new Uint32Array(bytes(j.idx).buffer), 1));
-  geo.computeVertexNormals(); geo.computeBoundingBox();
-  const map = new THREE.Texture(await createImageBitmap(new Blob([bytes(j.tex)], { type: j.mime })));
-  map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.needsUpdate = true;
-  const mesh = new THREE.Mesh(geo, toon(0xffffff, { map, unique: true })); mesh.castShadow = true;
-  const box = geo.boundingBox, size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
-  bodyGeo(kind).computeBoundingBox();
-  mesh.position.set(-mid.x, -box.min.y, -mid.z);
-  const turn = new THREE.Group(); turn.add(mesh); turn.rotation.y = TURN[kind];
-  turn.scale.setScalar(bodyGeo(kind).boundingBox.max.y / size.y);   // same height as the shape-built animal
-  models[kind] = turn;
+  const gltf = await new Promise((ok, no) => new GLTFLoader().parse(bytes(j.glb).buffer, '', ok, no));
+  const root = gltf.scene;
+  root.traverse(o => { if (o.isMesh) { const m = o.material; o.material = toon(m.color.getHex(), { unique: true }); o.castShadow = true; o.frustumCulled = false; } });
+  const box = new THREE.Box3().setFromObject(root), size = box.getSize(new THREE.Vector3());
+  const k = KINDS[kind].tall / size.y;
+  const clips = {}; for (const [name, re] of Object.entries(CLIP)) clips[name] = gltf.animations.find(c => re.test(c.name));
+  models[kind] = { root, scale: k, lift: -box.min.y * k, clips };
   for (const a of animals) if (a.kind === kind && a.legs.length) useModel(a);
 }
-for (const kind of Object.keys(TURN)) loadModel(kind).catch(() => {});
+for (const kind of Object.keys(KINDS)) loadModel(kind).catch(e => console.warn('animal model', kind, e));
 function useModel(a) {
+  const M = models[a.kind];
   a.g.remove(a.body); for (const l of a.legs) a.g.remove(l);
-  a.body = new THREE.Group(); a.body.add(models[a.kind].clone()); a.g.add(a.body); a.legs = [];
+  const inst = cloneSkinned(M.root); inst.scale.setScalar(M.scale); inst.position.y = M.lift;
+  a.body = new THREE.Group(); a.body.add(inst); a.g.add(a.body); a.legs = [];
+  a.mixer = new THREE.AnimationMixer(inst); a.acts = {};
+  for (const [name, clip] of Object.entries(M.clips)) if (clip) { const act = a.mixer.clipAction(clip); if (name === 'attack' || name === 'death' || name === 'hit') { act.setLoop(THREE.LoopOnce); act.clampWhenFinished = true; } a.acts[name] = act; }
+  a.act = null; play(a, 'idle');
+}
+// cross-fade to a clip; one-shot clips (attack, hit, death) restart each time
+function play(a, name, speed = 1) {
+  const act = a.acts?.[name]; if (!act) return;
+  act.timeScale = speed;
+  if (a.act === act && !(name === 'attack' || name === 'hit')) return;
+  act.reset().play(); if (a.act && a.act !== act) a.act.crossFadeTo(act, name === 'death' ? 0.15 : 0.25, false); a.act = act;
 }
 
 export const animals = [];
 function spawn(kind, x, z) {
   const k = KINDS[kind], g = new THREE.Group();
   if (models[kind]) {
-    const body = new THREE.Group(); body.add(models[kind].clone()); g.add(body);
     g.position.set(x, heightAt(x, z), z); G.scene.add(g);
-    return add(kind, k, g, [], body);
+    const a = add(kind, k, g, [], new THREE.Group()); g.add(a.body); useModel(a); return a;
   }
   const body = new THREE.Mesh(bodyGeo(kind), MAT); body.castShadow = true; g.add(body);
   const legs = [];
@@ -101,12 +104,14 @@ function hurt(a, dmg) {
   if (!a.alive) return;
   a.hp -= dmg; damageNumber(a.pos.x, a.pos.y + a.k.h + 0.6, a.pos.z, dmg);
   burst(a.pos.x, a.pos.y + a.k.h, a.pos.z, 0x9a1018, 6, 3); impact(a.pos.x, a.pos.y + a.k.h, a.pos.z, 0xffffff, 0.4); sfx.hit();
-  a.state = a.kind === 'boar' || a.kind === 'wolf' ? 'attack' : 'flee';
+  a.state = a.kind === 'stag' || a.kind === 'wolf' ? 'attack' : 'flee';
+  if (a.hp > dmg && a.mixer && a.kind !== 'deer' && a.kind !== 'fox') { play(a, 'hit', 1.6); a.hitT = 0.35; }
   for (const o of animals) if (o.kind === a.kind && o.alive && Math.hypot(o.pos.x - a.pos.x, o.pos.z - a.pos.z) < 20) o.state = a.state;   // herd reacts
   if (a.hp <= 0) die(a);
 }
 function die(a) {
-  a.alive = false; a.g.rotation.z = Math.PI / 2; a.g.position.y += a.k.h * 0.3;
+  a.alive = false;
+  if (a.mixer) play(a, 'death', 1.3); else { a.g.rotation.z = Math.PI / 2; a.g.position.y += a.k.h * 0.3; }
   G.emit('animalKilled', a);
   a.inter = addInteractable({ getPos: () => a.pos, r: 2.4, label: () => `Butcher the ${a.k.name.toLowerCase()}`, action: () => {
     const inv = G.save.inv, got = [], bonus = G.skillMul?.('hunt') || 1;
@@ -120,12 +125,12 @@ function die(a) {
 
 function pickKind(x, z) {
   const r = Math.random(), b = G.biomeAt ? G.biomeAt(x, z) : {};
-  if (b.snow > 0.5) return r < 0.45 ? 'wolf' : r < 0.75 ? 'deer' : 'rabbit';
-  if (b.swamp > 0.5) return r < 0.5 ? 'boar' : r < 0.75 ? 'rabbit' : 'deer';
+  if (b.snow > 0.5) return r < 0.45 ? 'wolf' : r < 0.75 ? 'deer' : 'fox';
+  if (b.swamp > 0.5) return r < 0.5 ? 'stag' : r < 0.75 ? 'fox' : 'deer';
   if (isNight() && r < 0.3) return 'wolf';
-  if (r < 0.35) return 'rabbit';
+  if (r < 0.35) return 'fox';
   if (r < 0.7) return 'deer';
-  if (r < 0.88) return 'boar';
+  if (r < 0.88) return 'stag';
   return 'wolf';
 }
 
@@ -146,7 +151,7 @@ export const animalSystem = {
         const ang = Math.random() * 6.28, d = 70 + Math.random() * 60;
         const x = P.pos.x + Math.sin(ang) * d, z = P.pos.z + Math.cos(ang) * d;
         if (Math.abs(x) < HALF - 30 && Math.abs(z) < HALF - 30 && heightAt(x, z) > WATER + 1 && heightAt(x, z) < 70 && !nearLocation(x, z, 25) && !(G.biomeAt && G.biomeAt(x, z).city > 0.4)) {
-          const kind = pickKind(x, z), n = kind === 'wolf' ? 3 : kind === 'deer' ? 2 + Math.floor(Math.random() * 2) : kind === 'rabbit' ? 2 : 1;
+          const kind = pickKind(x, z), n = kind === 'wolf' ? 3 : kind === 'deer' ? 2 + Math.floor(Math.random() * 2) : kind === 'fox' ? 1 : 1;
           for (let i = 0; i < n; i++) spawn(kind, x + (Math.random() - 0.5) * 6, z + (Math.random() - 0.5) * 6);
         }
       }
@@ -156,10 +161,10 @@ export const animalSystem = {
       const a = animals[i], k = a.k;
       const dx = P.pos.x - a.pos.x, dz = P.pos.z - a.pos.z, d = Math.hypot(dx, dz);
       if (d > 190) { if (a.inter) removeInteractable(a.inter); G.scene.remove(a.g); animals.splice(i, 1); continue; }
-      if (!a.alive) continue;
+      if (!a.alive) { if (a.mixer && d < 100) a.mixer.update(dt); continue; }
       a.cd -= dt; a.t -= dt;
       let speed = 0, face = null;
-      if (a.kind === 'rabbit' || a.kind === 'deer') {
+      if (a.kind === 'fox' || a.kind === 'deer') {
         if (d < k.scared * loud * (G.player.elevated ? 0.4 : 1)) a.state = 'flee';
         if (a.state === 'flee') { face = Math.atan2(-dx, -dz); speed = k.run; if (d > k.scared * 2.5) a.state = 'wander'; }
       } else {
@@ -168,17 +173,17 @@ export const animalSystem = {
         if (a.state === 'attack') {
           if (a.hp < k.hp * 0.3 || d > range * 2.5) { a.state = a.hp < k.hp * 0.3 ? 'flee' : 'wander'; a.warned = false; }
           face = Math.atan2(dx, dz); speed = d > 1.6 ? k.run : 0;
-          // v0.48: a warning before the first attack (the boar scrapes and lowers its head, the wolf crouches and growls),
-          // then the boar charges faster; every bite or gore is a visible lunge
-          if (!a.warned) { a.warned = true; a.windT = a.kind === 'boar' ? 0.9 : 0.5; if (d < 40) sfx.groan(a.pos.x, a.pos.z, a.kind === 'boar' ? 1.4 : 2.2); }
+          // v0.48: a warning before the first attack (the stag paws and lowers its antlers, the wolf crouches and growls),
+          // then the stag charges faster; every bite or gore is a visible lunge
+          if (!a.warned) { a.warned = true; a.windT = a.kind === 'stag' ? 0.9 : 0.5; if (d < 40) sfx.groan(a.pos.x, a.pos.z, a.kind === 'stag' ? 1.1 : 2.2); }
           if (a.windT > 0) { a.windT -= dt; speed = 0; }
-          else if (a.kind === 'boar' && d > 2.5) speed = k.run * 1.25;
-          if (d < 1.8 && a.cd <= 0 && !G.player.elevated && !(a.windT > 0)) { a.cd = 1.2; a.atkT = 0.35; P.hurt(k.dmg, a.kind, a); if (a.kind === 'boar') { G.player.pos.x += dx / d * 1.5; G.player.pos.z += dz / d * 1.5; } }
+          else if (a.kind === 'stag' && d > 2.5) speed = k.run * 1.25;
+          if (d < 1.8 && a.cd <= 0 && !G.player.elevated && !(a.windT > 0)) { a.cd = 1.2; a.atkT = a.mixer ? 0.6 : 0.35; P.hurt(k.dmg, a.kind, a); if (a.kind === 'stag') { G.player.pos.x += dx / d * 1.5; G.player.pos.z += dz / d * 1.5; } }
         }
         if (a.state === 'flee') { face = Math.atan2(-dx, -dz); speed = k.run; if (d > 60) a.state = 'wander'; }
       }
       if (a.state === 'wander') {
-        if (a.t <= 0) { a.t = 2 + Math.random() * 5; a.rot += (Math.random() - 0.5) * 2.5; a.walk = Math.random() < 0.55; }
+        if (a.t <= 0) { a.t = 2 + Math.random() * 5; a.rot += (Math.random() - 0.5) * 2.5; a.walk = Math.random() < 0.55; a.graze = !a.walk && Math.random() < 0.6; }
         speed = a.walk ? k.speed : 0;
       }
       if (face !== null) { let r = face - a.rot; r = Math.atan2(Math.sin(r), Math.cos(r)); a.rot += r * Math.min(1, dt * 6); }
@@ -187,7 +192,16 @@ export const animalSystem = {
       collide(a.pos, k.len * 0.35);
       a.pos.y = heightAt(a.pos.x, a.pos.z);
       a.g.rotation.y = a.rot;
-      if (d < 100) {   // gallop
+      if (d < 100 && a.mixer) {   // v0.48: animated model — pick the clip from what the animal is doing
+        if (a.hitT > 0) a.hitT -= dt;
+        if (a.atkT > 0) { a.atkT -= dt; if (!a.atkPlayed) { play(a, 'attack', 1.4); a.atkPlayed = true; } }
+        else { a.atkPlayed = false;
+          if (a.hitT > 0) {}
+          else if (speed > k.speed * 1.4) play(a, 'run', Math.max(0.7, speed / (k.run * 0.8)));
+          else if (speed > 0.1) play(a, 'walk', Math.max(0.6, speed / k.speed));
+          else play(a, a.state === 'wander' && a.graze ? 'eat' : 'idle'); }
+        a.mixer.update(dt);
+      } else if (d < 100) {   // shape-built animal: swing the legs
         a.phase += dt * (3 + speed * 2);
         const s = Math.sin(a.phase) * Math.min(1, speed / 2) * 0.7;
         if (a.legs.length) { a.legs[0].rotation.x = s; a.legs[3].rotation.x = s; a.legs[1].rotation.x = -s; a.legs[2].rotation.x = -s; }

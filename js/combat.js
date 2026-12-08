@@ -31,7 +31,7 @@ export function roll() {
 export function defend(dmg, from, src) {
   const P = G.player;
   if (P.iframes > 0 && from !== 'starving' && from !== 'cold' && from !== 'acid') return 0;   // rolled through it (not through an acid puddle)
-  if (P.blocking && src && src.pos && ['zombie', 'boss', 'raider', 'wolf', 'boar'].includes(from)) {
+  if (P.blocking && src && src.pos && ['zombie', 'boss', 'raider', 'wolf', 'stag'].includes(from)) {
     let a = Math.atan2(src.pos.x - P.pos.x, src.pos.z - P.pos.z) - P.rot; a = Math.atan2(Math.sin(a), Math.cos(a));
     if (Math.abs(a) < 1.25) {                                                        // the hit comes from the front
       const st = G.save.stats;

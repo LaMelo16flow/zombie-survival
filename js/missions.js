@@ -196,7 +196,7 @@ export const missionSystem = {
     panel = document.createElement('div'); panel.id = 'mission'; document.getElementById('hud').appendChild(panel);
     addTouchButton('QUESTS', 'missions', true);
     G.on('zombieKilled', zb => { for (const m of M().active) if (m.type === 'kill' && zb.kind === m.kind) { m.progress++; if (m.progress >= m.count) complete(m); } });
-    G.on('animalKilled', a => { for (const m of M().active) if (m.type === 'hunt' && a.kind === m.kind) { m.progress++; if (m.progress >= m.count) complete(m); } });
+    G.on('animalKilled', a => { for (const m of M().active) if (m.type === 'hunt' && a.kind === ({ boar: 'stag', rabbit: 'fox' }[m.kind] || m.kind)) { m.progress++; if (m.progress >= m.count) complete(m); } });
     G.on('bossKilled', id => { for (const m of [...M().active]) if (m.type === 'boss' && m.boss === id) complete(m); });
   },
   update(dt) {
