@@ -85,6 +85,7 @@ const pay = cost => { for (const [k, v] of Object.entries(cost)) G.save.inv[k] -
 const costText = cost => Object.entries(cost).map(([k, v]) => `${v} ${GOOD_NAME[k] || k}`).join(', ');
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const live = new Map();          // person id → their NPC this session
+export const liveNpc = id => live.get(id);
 const camps = new Map();         // person id → camp meshes
 const flames = [];
 

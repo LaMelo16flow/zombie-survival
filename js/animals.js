@@ -8,6 +8,7 @@ import { toast, damageNumber } from './ui.js';
 import { burst, impact } from './effects.js';
 import { sfx } from './audio.js';
 import { isNight } from './daynight.js';
+import { quality } from './settings.js';
 import { GLTFLoader } from '../lib/GLTFLoader.js';
 import { clone as cloneSkinned } from '../lib/SkeletonUtils.js';
 import { mergeGeometries } from '../lib/BufferGeometryUtils.js';
@@ -205,7 +206,8 @@ export const animalSystem = {
       collide(a.pos, k.len * 0.35);
       a.pos.y = heightAt(a.pos.x, a.pos.z);
       a.g.rotation.y = a.rot;
-      if (d < 100 && a.mixer) {   // v0.48: animated model — pick the clip from what the animal is doing
+      const animR = quality() === 'low' ? 55 : 100;   // v0.49: on Low, animals far away stand still (no animation work)
+      if (d < animR && a.mixer) {   // v0.48: animated model — pick the clip from what the animal is doing
         if (a.hitT > 0) a.hitT -= dt;
         if (a.atkT > 0) { a.atkT -= dt; if (!a.atkPlayed) { play(a, 'attack', 1.4); a.atkPlayed = true; } }
         else { a.atkPlayed = false;
@@ -213,8 +215,8 @@ export const animalSystem = {
           else if (speed > k.speed * 1.4) play(a, 'run', Math.max(0.7, speed / (k.run * 0.8)));
           else if (speed > 0.1) play(a, 'walk', Math.max(0.6, speed / k.speed));
           else play(a, a.state === 'wander' && a.graze ? 'eat' : 'idle'); }
-        a.mixer.update(dt);
-      } else if (d < 100) {   // shape-built animal: swing the legs
+        a.tick = (a.tick || 0) + dt; if (d < 35 || (a.frame = !a.frame)) { a.mixer.update(a.tick); a.tick = 0; }   // past 35 m, animate every other frame
+      } else if (d < 100 && !a.mixer) {   // shape-built animal: swing the legs
         a.phase += dt * (3 + speed * 2);
         const s = Math.sin(a.phase) * Math.min(1, speed / 2) * 0.7;
         if (a.legs.length) { a.legs[0].rotation.x = s; a.legs[3].rotation.x = s; a.legs[1].rotation.x = -s; a.legs[2].rotation.x = -s; }

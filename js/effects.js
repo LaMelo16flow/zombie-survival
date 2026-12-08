@@ -39,6 +39,13 @@ export function puff(x, y, z, color = 0xd9ccb0, n = 5, size = 0.35, spread = 1.2
       life: 0, max: 0.55 + Math.random() * 0.45, size: size * (0.7 + Math.random() * 0.6), color });
   }
 }
+// v0.49: blood sprayed on a wall: a splat standing upright, facing back along the hit (nx, nz = hit direction)
+const wallDecals = [];
+export function wallDecal(x, y, z, nx, nz) {
+  let d = wallDecals.find(o => !o.mesh.visible) || wallDecals.reduce((a, b) => (a.t > b.t ? a : b), wallDecals[0]); if (!d) return;
+  d.mesh.position.set(x, y, z); d.mesh.rotation.set(0, Math.atan2(-nx, -nz), Math.random() * 6);
+  const k = 0.35 + Math.random() * 0.3; d.mesh.scale.set(k, k * (1.2 + Math.random() * 0.6), 1); d.t = 0; d.ttl = 90; d.r = k; d.mesh.visible = true;
+}
 // a flat mark on the ground that fades away after a while
 export function decal(x, z, r = 0.9, color = 0x5e0d10, ttl = 60) {
   let d = decals.find(o => !o.mesh.visible); if (!d) { d = decals.reduce((a, b) => (a.t > b.t ? a : b)); }
@@ -79,6 +86,8 @@ export const effectsSystem = {
     const sg = splatGeo();
     for (let i = 0; i < 48; i++) { const m = new THREE.Mesh(sg, new THREE.MeshLambertMaterial({ color: 0x5e0d10, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
       m.rotation.x = -Math.PI / 2; m.rotation.order = 'XYZ'; m.visible = false; m.renderOrder = 2; G.scene.add(m); decals.push({ mesh: m, t: 0, ttl: 60, r: 1 }); }
+    for (let i = 0; i < 10; i++) { const m = new THREE.Mesh(splatGeo(), new THREE.MeshBasicMaterial({ color: 0x5e0d10, transparent: true, opacity: 0.88, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, fog: true }));
+      m.visible = false; m.renderOrder = 2; G.scene.add(m); wallDecals.push({ mesh: m, t: 0, ttl: 90, r: 1 }); }
     // rain splashes: little rings that open on the ground around you
     rings = new THREE.InstancedMesh(new THREE.RingGeometry(0.7, 1, 12).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xdfeaff, transparent: true, opacity: 0.45, depthWrite: false }), 90);
     rings.count = 0; rings.frustumCulled = false; G.scene.add(rings);
@@ -126,6 +135,7 @@ export const effectsSystem = {
     }
     puffMesh.count = k; puffMesh.instanceMatrix.needsUpdate = true; if (puffMesh.instanceColor) puffMesh.instanceColor.needsUpdate = true;
     // decals fade by shrinking at the end of their life
+    for (const d of wallDecals) { if (!d.mesh.visible) continue; d.t += dt; if (d.t > d.ttl) d.mesh.visible = false; }
     for (const d of decals) { if (!d.mesh.visible) continue; d.t += dt; const left = d.ttl - d.t;
       if (left < 0) d.mesh.visible = false; else if (left < 4) d.mesh.scale.x = d.mesh.scale.y = d.r * left / 4; }
     // rain splashes

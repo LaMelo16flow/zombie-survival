@@ -5,12 +5,19 @@ import { addInteractable, removeInteractable } from './interact.js';
 import { toast } from './ui.js';
 import { sfx } from './audio.js';
 import { toon, paint, merge } from './style.js';
+import { quality } from './settings.js';
+import { spawnZombie } from './zombies.js';
+import { makeStranger, liveNpc } from './survivors.js';
 
 /*
   v0.48 world events, so there is always something to go after:
   • SUPPLY DROPS — about every second day a plane drops a crate on a parachute somewhere 120–320 m away.
     Red smoke rises from it, a crate shows on the minimap, and the landing noise draws zombies. It holds
     military-grade supplies. It stays for a day and a half.
+  • RESCUES (v0.49) — every few days a radio call: a survivor is trapped somewhere 150–330 m away with
+    zombies around them. Clear the zombies near them and they're saved: a new friend who remembers it.
+  • ROAMING HORDES (v0.49) — now and then a big horde walks slowly from one place to another. It shows on the
+    minimap as a red patch with an arrow, so you can get out of its way, or ambush it.
   • CROWS — flocks sit in open ground. Get close or fire a gun and they burst into the air, cawing,
     and every zombie within 30 m comes to look.
 */
@@ -77,6 +84,66 @@ export function endDrop() {
   drop = null; G.dropTarget = null; G.save.world.drop = null;
 }
 
+/* ---------- rescues ---------- */
+let rescue = null;
+export function startRescue(at) {
+  endRescue();
+  const s = at || spot(); if (!s) return null;
+  const p = at?.pid ? G.people?.person(at.pid) : makeStranger(s.x, s.z, 0); if (!p) return null;
+  const zs = [];
+  for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28, d = 5 + Math.random() * 3;
+    const z = spawnZombie(s.x + Math.sin(a) * d, s.z + Math.cos(a) * d, i === 3 ? 'runner' : 'walker', { state: 'wander' }); if (z) { const ox = Math.sin(a) * d, oz = Math.cos(a) * d; z.rot = a + Math.PI; z.drift = () => ({ x: s.x + ox, z: s.z + oz }); zs.push(z); } }   // they circle the survivor
+  const sn = liveNpc(p.id); if (sn) sn.cornered = true;   // they hold out (and the zombies wait) until you get close
+  rescue = { x: s.x, z: s.z, pid: p.id, zs };
+  G.save.world.rescue = { x: s.x, z: s.z, pid: p.id, day: G.save.world.day };
+  G.rescueTarget = { x: s.x, z: s.z };
+  if (!at) toast(`Radio: "This is ${p.name}… they've got me surrounded. Please, anyone." A blue marker shows where.`, 5);
+  return rescue;
+}
+export function endRescue() { if (rescue) { for (const z of rescue.zs) z.drift = null; const sn = liveNpc(rescue.pid); if (sn) sn.cornered = false; } rescue = null; G.rescueTarget = null; if (G.save?.world) G.save.world.rescue = null; }
+function updateRescue() {
+  const P = G.player.pos, d = Math.hypot(rescue.x - P.x, rescue.z - P.z);
+  const left = rescue.zs.filter(z => z.alive && Math.hypot(z.pos.x - rescue.x, z.pos.z - rescue.z) < 18).length;
+  if (left === 0 && d < 14) {
+    const p = G.people?.person(rescue.pid);
+    if (p) { G.people.bond(p, 30); toast(`You saved ${p.name}. They won't forget it — they'll set up camp right here.`, 4); }
+    G.addXP?.(80, 'rescue'); G.emit?.('rescued', rescue); sfx.discover?.();
+    G.save.world.rescues = (G.save.world.rescues || 0) + 1; endRescue();
+  }
+}
+
+/* ---------- roaming hordes ---------- */
+let horde = null;
+export function startHorde(from, to) {
+  endHorde();
+  const P = G.player.pos;
+  const a = Math.random() * 6.28, d = 260 + Math.random() * 120;
+  const f = from || { x: P.x + Math.sin(a) * d, z: P.z + Math.cos(a) * d }, t = to || { x: P.x - Math.sin(a + (Math.random() - 0.5)) * d, z: P.z - Math.cos(a + (Math.random() - 0.5)) * d };
+  horde = { x: f.x, z: f.z, tx: t.x, tz: t.z, n: 14 + Math.floor(Math.random() * 6), members: [], spawned: false };
+  G.save.world.horde = { x: f.x, z: f.z, tx: t.x, tz: t.z, n: horde.n };
+  G.hordeTarget = horde;
+  toast('A big horde is on the move. Watch the minimap and keep out of its way.', 4);
+  return horde;
+}
+export function endHorde() { if (horde) for (const z of horde.members) z.drift = null; horde = null; G.hordeTarget = null; if (G.save?.world) G.save.world.horde = null; }
+function updateHorde(dt) {
+  const h = horde, P = G.player.pos, dx = h.tx - h.x, dz = h.tz - h.z, l = Math.hypot(dx, dz);
+  if (l < 4) { endHorde(); return; }
+  const alive = h.members.filter(z => z.alive);
+  if (h.spawned && alive.length) { let sx = 0, sz = 0; for (const z of alive) { sx += z.pos.x; sz += z.pos.z; } const cx = sx / alive.length, cz = sz / alive.length;
+    if (Math.hypot(cx - h.x, cz - h.z) < 12) { h.x += dx / l * 1.1 * dt; h.z += dz / l * 1.1 * dt; } }   // wait for stragglers
+  else { h.x += dx / l * 1.1 * dt; h.z += dz / l * 1.1 * dt; }
+  const pd = Math.hypot(h.x - P.x, h.z - P.z);
+  if (!h.spawned && pd < 110) {   // close enough to matter: the horde becomes real zombies
+    h.spawned = true;
+    for (let i = 0; i < h.n; i++) { const a = Math.random() * 6.28, r = Math.random() * 7;
+      const z = spawnZombie(h.x + Math.sin(a) * r, h.z + Math.cos(a) * r, i % 7 === 0 ? 'runner' : 'walker', { state: 'wander' });
+      if (z) { const ox = Math.sin(a) * r, oz = Math.cos(a) * r; z.drift = () => ({ x: h.x + ox, z: h.z + oz }); h.members.push(z); } }
+  }
+  if (h.spawned && !h.members.some(z => z.alive)) { G.addXP?.(150, 'horde'); toast('The horde is gone.', 3); endHorde(); return; }
+  G.save.world.horde = { x: h.x, z: h.z, tx: h.tx, tz: h.tz, n: h.n };
+}
+
 /* ---------- crows ---------- */
 const flocks = [];
 const crowGeo = merge([paint(new THREE.ConeGeometry(0.12, 0.42, 4).rotateX(Math.PI / 2), 0x17151c), paint(new THREE.BoxGeometry(0.5, 0.03, 0.16), 0x22202a), paint(new THREE.ConeGeometry(0.04, 0.1, 3).rotateX(Math.PI / 2).translate(0, 0, 0.26), 0x8a7a3a)]);
@@ -96,7 +163,7 @@ function scare(f) {
 export const eventsSystem = {
   init() {
     G.on?.('noise', n => { for (const f of flocks) if (!f.up && n.r >= 20 && Math.hypot(f.x - n.x, f.z - n.z) < n.r * 0.8) scare(f); });   // gunshots
-    G.startDrop = startDrop;
+    G.startDrop = startDrop; G.startRescue = startRescue; G.startHorde = startHorde;
     G.flocks = flocks;
   },
   update(dt) {
@@ -115,9 +182,19 @@ export const eventsSystem = {
       smokeMat.opacity = 0.45;
       if (w.day >= drop.until) endDrop();
     }
+    // ---- rescues and roaming hordes
+    if (!rescue && w.rescue && w.rescue.day + 2 > w.day) startRescue({ x: w.rescue.x, z: w.rescue.z, pid: w.rescue.pid });
+    else if (w.rescue && w.rescue.day + 2 <= w.day) endRescue();   // too late: they moved on
+    w.nextRescue ??= w.day + 1.3 + Math.random();
+    if (!rescue && w.day + (w.hour || 0) / 24 >= w.nextRescue && w.hour > 7 && w.hour < 16 && !G.dead) { w.nextRescue = w.day + 2.2 + Math.random() * 1.5; startRescue(); }
+    if (rescue) updateRescue();
+    if (!horde && w.horde) { horde = { ...w.horde, members: [], spawned: false }; G.hordeTarget = horde; }
+    w.nextHorde ??= w.day + 2 + Math.random() * 2;
+    if (!horde && w.day + (w.hour || 0) / 24 >= w.nextHorde && !G.dead) { w.nextHorde = w.day + 3 + Math.random() * 2; startHorde(); }
+    if (horde) updateHorde(dt);
     // ---- crows: keep two or three flocks around you in open ground
     for (let i = flocks.length - 1; i >= 0; i--) { const f = flocks[i]; if (Math.hypot(f.x - P.x, f.z - P.z) > 160 || f.up > 8) { G.scene.remove(f.mesh); flocks.splice(i, 1); } }
-    if (flocks.length < 3 && Math.random() < dt * 0.2) {
+    if (flocks.length < { low: 1, medium: 2, high: 3 }[quality()] && Math.random() < dt * 0.2) {
       const a = Math.random() * 6.28, d = 45 + Math.random() * 70, x = P.x + Math.sin(a) * d, z = P.z + Math.cos(a) * d;
       if (heightAt(x, z) > WATER + 0.4 && !blockedAt(x, z, 2)) makeFlock(x, z);
     }

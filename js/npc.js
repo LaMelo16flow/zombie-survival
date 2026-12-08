@@ -143,8 +143,16 @@ function freeSeat(n, r) {
   for (const st of seats) { if (st.by && st.by !== n) continue; const d = Math.hypot(st.x - n.home.x, st.z - n.home.z); if (d < bd) { bd = d; best = st; } }
   return best;
 }
+// v0.49: guards walk a fixed beat (four points around their post), stopping to look out at each one
+function patrol(n, dt) {
+  if (!n.beat || Math.hypot(n.home.x - n.beatHome.x, n.home.z - n.beatHome.z) > 1) { n.beatHome = { ...n.home }; const a0 = Math.random() * 6.28; n.beat = [0, 1, 2, 3].map(i => ({ x: n.home.x + Math.sin(a0 + i * 1.57) * 6, z: n.home.z + Math.cos(a0 + i * 1.57) * 6 })); n.beatI = 0; n.wait = 0; }
+  if (n.wait > 0) { n.wait -= dt; n.rot += Math.sin(n.wait * 1.3) * dt * 0.8; return; }
+  const p = n.beat[n.beatI], d = Math.hypot(p.x - n.pos.x, p.z - n.pos.z);
+  if (d > 0.7) moveToward(n, p.x, p.z, 1.5, dt); else { n.beatI = (n.beatI + 1) % 4; n.wait = 2 + Math.random() * 2; }
+}
 function standUp(n) { if (n.seat) { n.seat.by = null; n.seat = null; } }
 function routine(n, dt) {
+  if (n.role === 'guard') return patrol(n, dt);
   const T = n.task;
   if (!T || (T.t -= dt) <= 0) {
     standUp(n);
@@ -182,7 +190,8 @@ export const npcSystem = {
       n.cd -= dt; n.attackT = Math.max(0, n.attackT - dt * 3); n.speed = 0; n.stagger -= dt; n.healCd -= dt;
       if (n.slide) { n.pos.x += n.slide.x * dt; n.pos.z += n.slide.z * dt; if ((n.slide.t -= dt) <= 0) n.slide = null; }
       const follower = (n.role === 'member' || n.role === 'escort') && n.mode === 'follow';
-      const th = threats(n, n.role === 'wanderer' ? 14 : 18);
+      if (n.cornered && dP < 25) n.cornered = false;   // v0.49 rescue: they hold out until you get there
+      const th = n.cornered ? null : threats(n, n.role === 'wanderer' ? 14 : 18);
       const hpF = n.hp / n.maxHp;
       // patch themselves up when it's quiet (or a quick bandage in a fight if badly hurt)
       if (hpF < 1 && G.time - n.lastHit > 5 && (!th || th.d > 14)) n.hp = Math.min(n.maxHp, n.hp + dt * 4);
@@ -219,7 +228,7 @@ export const npcSystem = {
       } else {
         // idle near home, face player when close
         const dh = Math.hypot(n.home.x - n.pos.x, n.home.z - n.pos.z);
-        if (dh > (n.role === 'escort' ? 7 : 16)) { standUp(n); n.task = null; moveToward(n, n.home.x, n.home.z, 3, dt); }
+        if (dh > (n.role === 'escort' ? 7 : n.role === 'guard' ? 10 : 16)) { standUp(n); n.task = null; moveToward(n, n.home.x, n.home.z, 3, dt); }
         else if (dP < 6) { const a = Math.atan2(P.pos.x - n.pos.x, P.pos.z - n.pos.z); n.rot += Math.atan2(Math.sin(a - n.rot), Math.cos(a - n.rot)) * Math.min(1, dt * 4); }
         else routine(n, dt);
       }

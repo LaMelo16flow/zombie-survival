@@ -244,7 +244,7 @@ export const factionSystem = {
         (mine && mine.base === L.id && Math.hypot(x - L.x, z - L.z) < L.r + 25));
     };
     G.hostileTargets = () => npcs.filter(n => n.alive && n.mesh.visible && n.faction && relation(n.faction) === 'hostile');
-    G.targetsForZombies = () => npcs.filter(n => n.alive && n.mesh.visible && n.role !== 'leader' && n.role !== 'sentry');
+    G.targetsForZombies = () => npcs.filter(n => n.alive && n.mesh.visible && !n.cornered && n.role !== 'leader' && n.role !== 'sentry');
     G.locationColor = L => L.faction ? FACTIONS[L.faction].css : (G.save.factions.player?.base === L.id ? G.save.factions.player.color : '#e0a34a');
     G.mapLegend = () => Object.values(FACTIONS).map(F => `<span style="color:${F.css}">● ${F.name}</span>`).join(' ');
     G.on('newDay', () => {

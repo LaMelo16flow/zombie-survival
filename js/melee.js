@@ -61,6 +61,8 @@ function start(m, kind) {
   G.emit?.('noise', { x: P.pos.x, z: P.pos.z, r: 12 });
 }
 
+// v0.49: what a hit sounds like (and whether it can take a limb)
+const HIT_KIND = { fists: 'fist', bat: 'blunt', spear: 'pierce', machete: 'blade', axe: 'blade', sledge: 'heavy', katana: 'blade' };
 function landHits() {
   const P = G.player, { m, w } = cur, fx = Math.sin(P.rot), fz = Math.cos(P.rot);
   const range = w.range * m.range, mult = (G.save.world.mods.playerDmg || 1) * (G.skillMul?.('melee') || 1) * (cur.crit || 1) * upgDmg(G.save.inv, cur.id);
@@ -74,7 +76,7 @@ function landHits() {
     let a = Math.atan2(dx, dz) - P.rot; a = Math.atan2(Math.sin(a), Math.cos(a));
     if (!(m.spin || m.aoe) && Math.abs(a) > m.arc / 2 + 0.3) continue;
     const wasStag = zb.stagger > 0;
-    hitZombie(zb, dmg, P.pos.x, P.pos.z, m.knock, { heavy: m.heavy || m.fin || m === SHOVE, guardBreak: m.heavy || m === SHOVE, from: P.rot });
+    hitZombie(zb, dmg, P.pos.x, P.pos.z, m.knock, { heavy: m.heavy || m.fin || m === SHOVE, guardBreak: m.heavy || m === SHOVE, from: P.rot, kind: HIT_KIND[cur.id] || 'blunt' });
     if (m.quake && zb.alive) { zb.stagger = Math.max(zb.stagger || 0, 1.0); zb.atkCd = Math.max(zb.atkCd, 1); }   // the slam knocks everyone near off their feet
     hits++; if (!zb.alive) { kills++; if (wasStag) killedStaggered = true; }
   }

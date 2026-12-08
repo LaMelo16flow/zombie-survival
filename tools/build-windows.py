@@ -25,15 +25,27 @@ for f in ('index.html', 'manifest.webmanifest'):
 for d in ('css', 'js', 'lib', 'icons', 'audio', 'assets'):
     if os.path.isdir(d): shutil.copytree(d, f'{src}/game/{d}')
 
-if not os.path.exists(f'{work}/node_modules/.bin/electron-packager'):
-    subprocess.run(['npm', 'install', '--prefix', work, '--no-save', '@electron/packager@18'], check=True)
+if not os.path.exists(f'{work}/node_modules/.bin/electron-packager') or not os.path.isdir(f'{work}/node_modules/resedit'):
+    subprocess.run(['npm', 'install', '--prefix', work, '--no-save', '@electron/packager@18', 'resedit@2', 'pe-library'], check=True)
 out = f'{work}/out'
 shutil.rmtree(out, ignore_errors=True)
 subprocess.run([f'{work}/node_modules/.bin/electron-packager', src, 'DeadGround', '--platform=win32', '--arch=x64',
                 f'--out={out}', f'--electron-version={ELECTRON}', '--asar', '--overwrite', '--app-copyright=LaMelo16flow'], check=True)
 folder = f'{out}/DeadGround-win32-x64'
+
+# Game icon on the .exe (made from icons/icon-512.png)
+from PIL import Image
+ico = f'{work}/DeadGround.ico'
+Image.open('icons/icon-512.png').convert('RGBA').save(ico, sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+shutil.copy('tools/windows/seticon.js', f'{work}/seticon.js')
+subprocess.run(['node', f'{work}/seticon.js', f'{folder}/DeadGround.exe', ico], check=True)
+
+# Smaller zip: keep only the English language pack (Chromium's UI strings; the game has its own text)
+for f in os.listdir(f'{folder}/locales'):
+    if f not in ('en-US.pak', 'en-GB.pak'):
+        os.remove(f'{folder}/locales/{f}')
 zipname = f'dist/DeadGround-{ver}-windows.zip'
-with zipfile.ZipFile(zipname, 'w', zipfile.ZIP_DEFLATED) as z:
+with zipfile.ZipFile(zipname, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
     for dp, _, fs in os.walk(folder):
         for f in fs:
             p = os.path.join(dp, f)

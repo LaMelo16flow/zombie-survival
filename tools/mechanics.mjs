@@ -49,11 +49,13 @@ await step(1);
 // helpers inside the page: a clean arena in open grass, zombies placed in front of you, a fresh state per section
 await js(async () => {
   const Z = await import('./js/zombies.js'), W = await import('./js/world.js');
-  window.__Z = Z; window.__W = W; window.__I = await import('./js/interact.js');
+  window.__Z = Z; window.__W = W; window.__I = await import('./js/interact.js'); window.__N = await import('./js/npc.js'); window.__E = await import('./js/events.js');
   window.T = {
     reset(over = {}) {
       for (const z of Z.zombies) { z.alive = false; G.scene.remove(z.mesh); } Z.zombies.length = 0;
       const s = G.save.stats; Object.assign(s, { hp: s.maxHp, hunger: 100, thirst: 100, stamina: 100 });
+      G.save.guide = { i: 99 }; G.guide = null;   // the first-steps guide has its own section
+      __E.endRescue(); __E.endHorde(); G.save.world.nextRescue = G.save.world.nextHorde = 1e9;   // no surprise rescues or hordes mid-test
       G.dead = false; G.lockModal = false; G.paused = false; document.getElementById('modal').classList.add('hidden');
       Object.assign(G.player, { rollT: 0, iframes: 0, blocking: false, combo: null, vy: 0 });
       G.save.world.hour = 12;
@@ -640,6 +642,74 @@ section('events', async () => {
   });
   check(up, 'walking up to a flock of crows scares them into the air');
   check(await js(() => __z.state === 'search'), 'the crows give you away: a zombie near them comes to look', await js(() => __z.state));
+});
+
+// ---------- v0.49: first steps, rescues, hordes, limbs, patrols, upstairs collision ----------
+section('v049', async () => {
+  // the guide moves on when you do each thing, and keeps zombies down until your first fight
+  await js(() => { T.reset(); T.arena(); G.save.guide = { i: 0 }; G.guide = null; });
+  await step(0.3);
+  const g0 = await js(() => ({ t: G.guide?.title, calm: G.calmStart() }));
+  check(/1\/5/.test(g0.t || '') && g0.calm, 'a new game shows step 1 of the guide and keeps zombies down', g0.t);
+  await js(() => G.emit('looted', { id: 'x', type: 'house' })); await step(0.3);
+  await js(() => { const z = T.zombie('walker', 3); __Z.hitZombie(z, 9999, G.player.pos.x, G.player.pos.z); }); await step(0.3);
+  const g1 = await js(() => ({ t: G.guide?.title, i: G.save.guide.i, calm: G.calmStart() }));
+  check(g1.i === 2 && /3\/5/.test(g1.t || '') && !g1.calm, 'searching a house then killing a walker moves the guide to step 3', g1.t);
+  await js(() => { G.save.guide = { i: 99 }; G.guide = null; });
+
+  // rescue: zombies circle a survivor; clear them and come close to save them
+  const r0 = await js(() => { T.reset(); T.arena(); const P = G.player.pos; G.save.world.rescues = 0;
+    const r = G.startRescue({ x: P.x, z: P.z + 30 }); window.__r = r; return { n: r.zs.length, drift: r.zs.every(z => z.drift) }; });
+  check(r0.n === 7 && r0.drift, 'a rescue puts 7 zombies around the survivor', r0.n);
+  await js(() => G.player.pos.x += 90); await step(4);   // out of their sight
+  const ring = await js(() => Math.max(...__r.zs.map(z => Math.hypot(z.pos.x - __r.x, z.pos.z - __r.z))));
+  check(ring < 12, 'the zombies stay around the survivor instead of wandering off', ring.toFixed(1) + ' m');
+  await js(() => { for (const z of __r.zs) __Z.hitZombie(z, 9999, z.pos.x, z.pos.z - 1); G.player.pos.set(__r.x, __W.heightAt(__r.x, __r.z - 6), __r.z - 6); });
+  await step(1);
+  check(await js(() => G.save.world.rescues === 1 && !G.rescueTarget), 'clearing them and walking up saves the survivor');
+
+  // roaming horde: far away it is only a marker; near you it becomes real zombies that walk its route together
+  const h0 = await js(() => { T.reset(); T.arena(); const P = G.player.pos;
+    const h = G.startHorde({ x: P.x + 100, z: P.z - 200 }, { x: P.x + 100, z: P.z + 400 }); window.__h = h; return { spawned: h.spawned, z: h.z }; });
+  check(!h0.spawned, 'a horde 200 m away is only a marker on the minimap');
+  await js(() => { __h.z = G.player.pos.z - 20; }); await step(1);   // it passes 100 m away, too far to see you
+  const h1 = await js(() => ({ n: __h.members.length, ok: __h.spawned, z: __h.z }));
+  check(h1.ok && h1.n >= 14 && h1.n <= 19, 'close to you the horde turns into 14–19 zombies', h1.n);
+  await step(12);
+  const h2 = await js(() => { const a = __h.members.filter(z => z.alive); const cz = a.reduce((s, z) => s + z.pos.z, 0) / a.length; return { hz: __h.z, cz }; });
+  check(h2.hz > h1.z + 5 && Math.abs(h2.cz - h2.hz) < 12, 'the horde walks its route and the zombies keep together', `moved ${(h2.hz - h1.z).toFixed(1)} m`);
+  await js(() => { for (const z of __h.members) __Z.hitZombie(z, 9999, z.pos.x, z.pos.z - 1); }); await step(0.5);
+  check(await js(() => !G.hordeTarget), 'wiping out the horde ends it');
+
+  // limb loss: a heavy blade hit on a hurt zombie can take a leg, and it crawls
+  const lg = await js(() => { T.reset(); T.arena(); const z = T.zombie('walker', 3); z.maxHp = 300; z.hp = 150; z.atkCd = 99;
+    const R = Math.random; Math.random = () => 0.1; try { __Z.hitZombie(z, 40, G.player.pos.x, G.player.pos.z, 0, { kind: 'blade' }); } finally { Math.random = R; }
+    return { limb: z.lostLimb, crawl: !!z.k.crawl, alive: z.alive }; });
+  check(lg.limb === 'leg' && lg.crawl, 'a big machete hit can cut off a leg, and the zombie crawls', lg.limb);
+  const bl = await js(() => { const z = T.zombie('walker', 3); z.maxHp = 300; z.hp = 150; const R = Math.random; Math.random = () => 0.1;
+    try { __Z.hitZombie(z, 40, G.player.pos.x, G.player.pos.z, 0, { kind: 'blunt' }); } finally { Math.random = R; } return z.lostLimb || null; });
+  check(bl === null, 'a bat hit never cuts off a limb');
+
+  // guards walk a beat around their post
+  const gd = await js(() => { const n = (window.__N?.npcs || []).find(n => n.role === 'guard' && n.alive && !__N.isHostile(n)); if (!n) return null; window.__g = n; n.pos.set(n.home.x, n.pos.y, n.home.z); G.player.pos.set(n.home.x + 40, n.pos.y, n.home.z); return { x: n.pos.x, z: n.pos.z }; });
+  if (gd) {
+    let far = 0; for (let i = 0; i < 10; i++) { await step(2); far = Math.max(far, await js(p => Math.hypot(__g.pos.x - p.x, __g.pos.z - p.z), gd)); }
+    const home = await js(() => Math.hypot(__g.pos.x - __g.home.x, __g.pos.z - __g.home.z));
+    check(far > 3 && home < 10, 'a camp guard walks a patrol and stays near the post', `furthest ${far.toFixed(1)} m, ${home.toFixed(1)} m from post`);
+  } else check(false, 'a camp guard walks a patrol', 'no guard found');
+
+  // upstairs furniture blocks you only on its own floor
+  const up = await js(() => { T.reset(); const s = T.arena(); const h = __W.heightAt(s.x, s.z + 5);
+    const c = __W.addOBox(s.x, s.z + 5, 1.2, 1.2, 0); c.top = h + 4; c.bottom = h + 3.2;
+    const a = { x: s.x, z: s.z + 5.5 }; __W.collide(a, 0.4, h); const b = { x: s.x, z: s.z + 5.5 }; __W.collide(b, 0.4, h + 3.2);
+    __W.removeCollider(c); return { below: Math.abs(a.z - (s.z + 5.5)), above: Math.abs(b.z - (s.z + 5.5)) }; });
+  check(up.below < 0.01 && up.above > 0.1, 'a table upstairs blocks people upstairs but not the room below', `${up.below.toFixed(2)} / ${up.above.toFixed(2)}`);
+
+  // walking into a house sets the indoor flag (closer camera)
+  const ind = await js(async () => { const I = await import('./js/interiors.js'); const h = I.houses[0]; if (!h) return null;
+    G.player.pos.set(h.x, __W.heightAt(h.x, h.z) + 0.1, h.z); I.updateInteriors(); const a = G.indoors;
+    G.player.pos.set(h.x + h.hw + 6, G.player.pos.y, h.z); I.updateInteriors(); return { a, b: G.indoors }; });
+  check(ind && ind.a && !ind.b, 'inside a house the game knows you are indoors (closer camera)', JSON.stringify(ind));
 });
 
 section('chapter5', async () => {

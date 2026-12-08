@@ -1,7 +1,7 @@
 import * as THREE from '../lib/three.module.min.js';
 import { G } from './state.js';
 import { input, down, pressed, updateMoveFromKeys, addTouchButton } from './input.js';
-import { heightAt, collide, inWater, solidAt, topAt, blockedAt } from './world.js';
+import { heightAt, collide, inWater, solidAt, topAt, blockedAt, biome } from './world.js';
 import { WATER } from './world.js';
 import { sfx } from './audio.js';
 import { settleY, surfaceAt } from './interiors.js';
@@ -96,7 +96,7 @@ export function updatePlayer(dt) {
   if (P.knock?.t > 0) { P.knock.t -= dt; P.pos.x += P.knock.x * dt; P.pos.z += P.knock.z * dt; }   // shoves, shield bounces, brute charges
   P.moving = mag > 0.05 && !P.air;
   if (P.rollT > 0) P.moving = false;
-  if (P.moving) { P.stepT = (P.stepT || 0) - dt * (sprint ? 1.7 : 1) * mag; if (P.stepT <= 0) { P.stepT = 0.42; sfx.step(inWater(P.pos.x, P.pos.z)); } }
+  if (P.moving) { P.stepT = (P.stepT || 0) - dt * (sprint ? 1.7 : 1) * mag; if (P.stepT <= 0) { P.stepT = 0.42; sfx.step(surfaceUnder(P)); } }
   P.sprinting = sprint && P.moving;
   if (P.sprinting && !P.air && !inWater(P.pos.x, P.pos.z)) { P.dustT = (P.dustT || 0) - dt; if (P.dustT <= 0) { P.dustT = 0.21; G.fx?.puff(P.pos.x - Math.sin(P.rot) * 0.3, P.pos.y + 0.05, P.pos.z - Math.cos(P.rot) * 0.3, 0xd6c8a8, 2, 0.24, 0.7); } }
   P.speed = P.air ? 0 : Math.hypot(P.vx, P.vz) / 8.5;
@@ -170,15 +170,25 @@ const shake = v => { G.shake = Math.max(G.shake || 0, v); };
 function syncSave() { const P = G.player, s = G.save.player; s.x = P.pos.x; s.z = P.pos.z; s.rot = P.rot; }
 
 // Orbit camera around a point (used on foot and in vehicles)
+// v0.49: what you're walking on, for the footstep sound
+function surfaceUnder(P) {
+  if (inWater(P.pos.x, P.pos.z)) return 'water';
+  if (G.indoors || P.pos.y > heightAt(P.pos.x, P.pos.z) + 0.25) return 'wood';
+  const b = biome(P.pos.x, P.pos.z); return b.city > 0.5 ? 'hard' : b.snow > 0.5 ? 'snow' : 'grass';
+}
+let indoorK = 0;
 export function followCamera(dt, x, y, z, dist, shoulder = 0) {
   const P = G.player;
   // over-the-shoulder: shift the view to the right of the character (camera right = (cos yaw, 0, -sin yaw))
+  // v0.49 indoors: closer and from higher up, looking down into the room (the roof is hidden), so walls don't block the view
+  const inR = G.indoors && !G.driving; indoorK += ((inR ? 1 : 0) - indoorK) * Math.min(1, dt * 4);
+  dist = dist + (Math.min(dist, 4.4) - dist) * indoorK; const pitch = P.camPitch + (Math.max(P.camPitch, 0.9) - P.camPitch) * indoorK;
   const sh = shoulder * Math.min(1, dist / 5);
   camTarget.set(x + Math.cos(P.camYaw) * sh, y, z - Math.sin(P.camYaw) * sh);
-  const cp = Math.cos(P.camPitch);
+  const cp = Math.cos(pitch);
   camPos.set(
     camTarget.x + Math.sin(P.camYaw) * cp * dist,
-    camTarget.y + Math.sin(P.camPitch) * dist,
+    camTarget.y + Math.sin(pitch) * dist,
     camTarget.z + Math.cos(P.camYaw) * cp * dist
   );
   // pull the camera in front of tall buildings instead of looking through them

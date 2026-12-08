@@ -32,6 +32,7 @@ function setWeather(state, announce = true) {
   if (announce) toast(TYPES[state].msg, 3);
 }
 
+let heartT = 0;
 export const weatherSystem = {
   init() {
     G.weather = W;
@@ -89,7 +90,10 @@ export const weatherSystem = {
     }
     // music tension: how many zombies are chasing close by?
     const chasing = (G.zombieList?.() || []).filter(z => z.alive && z.state === 'chase' && Math.hypot(z.pos.x - G.player.pos.x, z.pos.z - G.player.pos.z) < 30).length;
-    setTension(Math.max((G.bloodMoon?.() || 0) * 0.55, Math.min(1, chasing / 4)));   // horde nights keep the drums going
+    // v0.49: zombies close by that haven't seen you yet raise it a little too, so you hear danger before it finds you
+    const lurking = (G.zombieList?.() || []).filter(z => z.alive && z.state !== 'chase' && !z.hidden && Math.hypot(z.pos.x - G.player.pos.x, z.pos.z - G.player.pos.z) < 22).length;
+    setTension(Math.max((G.bloodMoon?.() || 0) * 0.55, Math.min(1, chasing / 4 + Math.min(0.3, lurking * 0.08))));   // horde nights keep the drums going
+    const st = G.save.stats; heartT -= dt; if (st && st.hp < st.maxHp * 0.3 && !G.dead && heartT <= 0) { heartT = 0.9 + st.hp / st.maxHp; sfx.heart(); }
     updateAmbience(dt);
   }
 };

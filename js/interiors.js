@@ -37,6 +37,7 @@ const M = c => mats[c] || (mats[c] = toon(c));
 const VC = toon(0xffffff, { vertexColors: true });
 const B = (w, h, d, x, y, z, c) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c);
 export const multi = [];   // buildings with upper floors, for hiding
+export const houses = [];         // v0.49: one-storey houses with rooms, for the indoor camera
 
 /* ---------- Furniture you can search ---------- */
 const FURN = {
@@ -59,9 +60,10 @@ export function furniture(scene, kind, x, y, z, rotY, loot, idBase) {
   const F = FURN[kind], m = new THREE.Mesh(geoCache[kind] || (geoCache[kind] = F.geo()), VC);
   m.position.set(x, y, z); m.rotation.y = rotY; m.castShadow = m.receiveShadow = true; scene.add(m);
   const bb = m.geometry.boundingBox || (m.geometry.computeBoundingBox(), m.geometry.boundingBox);   // solid: people, zombies and animals walk around it
-  if (y - heightAt(x, z) < 1) {   // ground floor only: colliders have no bottom, so one upstairs would block the room below
+  {   // v0.49: upstairs furniture is solid too (it has a bottom, so it doesn't block the room below)
     const cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2, c = Math.cos(rotY), s = Math.sin(rotY);
-    withTop(addOBox(x + cx * c + cz * s, z - cx * s + cz * c, bb.max.x - bb.min.x, bb.max.z - bb.min.z, rotY), y + bb.max.y);
+    const col = withTop(addOBox(x + cx * c + cz * s, z - cx * s + cz * c, bb.max.x - bb.min.x, bb.max.z - bb.min.z, rotY), y + bb.max.y);
+    if (y - heightAt(x, z) >= 1) col.bottom = y;
   }
   if (y - heightAt(x, z) < 1) for (const [lx, lz, turn] of SEAT_SPOTS[kind] || []) { const c = Math.cos(rotY), sn = Math.sin(rotY); addSeat(x + lx * c + lz * sn, y, z - lx * sn + lz * c, rotY + turn); }
   const id = idBase + ':f' + (fid++);
@@ -89,6 +91,7 @@ function wallZ(group, ox, oz, z0, z1, x, gaps, y, h, color, collide, T = 0.3) {
 
 /* ---------- Rooms inside an existing one-storey house ---------- */
 export function houseInterior(scene, idBase, x, z, w, d, h, color) {
+  houses.push({ x, z, hw: w / 2, hd: d / 2 });
   const g = new THREE.Group(); g.position.set(x, heightAt(x, z), z); scene.add(g);
   wallX(g, x, z, -w / 2, w / 2, -d / 2 + d * 0.45, [[-w / 4 - 0.6, -w / 4 + 0.6], [w / 4 - 0.6, w / 4 + 0.6]], 0, h, color, true, 0.2);   // splits front room / back rooms
   wallZ(g, x, z, -d / 2, -d / 2 + d * 0.45, 0, [], 0, h, color, true, 0.2);                   // two back bedrooms
@@ -136,18 +139,43 @@ export function multiStory(scene, L, cx, cz, w, d, { color, roof = 0x5a5f6a, roo
     const y = base + (r.floor ? FH : 0) + 0.06, rx = cx + (r.dx ?? (-w / 2 + (sx + w / 2) * (0.25 + Math.random() * 0.5))), rz = cz + (r.side === 'front' ? d / 4 + (r.dz || 0) : -d / 4 + (r.dz || 0));
     furniture(scene, r.kind, rx, y, rz, r.rot || 0, r.loot, L.id);
   }
+  dress(g0, cx, cz, w, d, sx, base, 0); dress(g1, cx, cz, w, d, sx, base, FH);
   g1.userData.keep = true;
   registerDoor('m' + Math.round(cx) + '_' + Math.round(cz), cx, cz + d / 2, 2.2, 0);
   multi.push({ x: cx, z: cz, hw: w / 2, hd: d / 2, base, g1, roof: roofM, slab });
 }
 
+// v0.49: dress a floor so it doesn't look empty — ceiling lights, a rug, a table with chairs (solid), a toppled
+// chair, papers, a notice board, sometimes a blood smear. One merged mesh per floor.
+const LIT = toon(0xfff3c4, { emissive: 0xfff3c4, emissiveIntensity: 0.9 });
+function dress(g, cx, cz, w, d, sx, base, y0) {
+  const parts = [], lit = [], r = Math.random, L = -w / 2, mid = (L + sx) / 2;
+  const P = (gw, gh, gd, x, y, z, c, ry = 0, rz = 0) => parts.push(paint(new THREE.BoxGeometry(gw, gh, gd).rotateZ(rz).rotateY(ry).translate(x, y0 + y, z), c));
+  for (const zz of [-d / 4, d / 4]) lit.push(new THREE.BoxGeometry(1.4, 0.06, 0.5).translate(mid, y0 + FH - 0.2, zz));
+  P(Math.min(4, sx - L - 2), 0.02, 2.4, mid, 0.11, d / 4, [0x8a3a3a, 0x3a5a8a, 0x6a6a3a][Math.floor(r() * 3)]);          // rug in the front room
+  const tx = mid + (r() - 0.5) * 2, tz = -d / 4 + 0.4;                                                                    // table and chairs in the back room
+  P(1.6, 0.07, 0.9, tx, 0.76, tz, 0x8a5a32); for (const [a, b] of [[-0.7, -0.38], [0.7, -0.38], [-0.7, 0.38], [0.7, 0.38]]) P(0.07, 0.74, 0.07, tx + a, 0.38, tz + b, 0x6a4426);
+  for (const sgn of [-1, 1]) { P(0.45, 0.05, 0.45, tx + sgn * 1.2, 0.46, tz, 0x7a4e2e); P(0.45, 0.5, 0.05, tx + sgn * 1.42, 0.7, tz, 0x7a4e2e, Math.PI / 2); }
+  if (y0 === 0) withTop(addOBox(cx + tx, cz + tz, 1.6, 0.9, 0), base + 0.8);
+  P(0.45, 0.05, 0.45, mid + 1.5, 0.12, d / 4 - 1.2, 0x7a4e2e, 0.6, 1.4);                                                  // a toppled chair
+  for (let i = 0; i < 7; i++) P(0.22, 0.01, 0.3, L + 1 + r() * (sx - L - 2), 0.12, (r() - 0.5) * (d - 2), 0xf2efe6, r() * 3);   // papers
+  P(1.4, 0.9, 0.04, mid, 1.7, -d / 2 + 0.2, 0x8a6a44); P(1.2, 0.7, 0.03, mid, 1.7, -d / 2 + 0.23, 0xd8c8a0);             // notice board
+  for (let i = 0; i < 4; i++) P(0.18, 0.24, 0.01, mid - 0.35 + (i % 2) * 0.5, 1.6 + Math.floor(i / 2) * 0.28, -d / 2 + 0.25, [0xf4efe4, 0xe8a598, 0xa8c8e8, 0xf2d6a2][i], 0, (r() - 0.5) * 0.3);
+  if (r() < 0.5) P(1.2, 0.01, 0.7, L + 2 + r() * 3, 0.115, (r() - 0.5) * (d - 3), 0x5a1414, r() * 3);                    // blood smear
+  const m = new THREE.Mesh(merge(parts), VC); m.position.set(0, 0, 0); m.receiveShadow = true; g.add(m);
+  const lm = new THREE.Mesh(merge(lit), LIT); g.add(lm);
+}
+
 // Hide the upper storey / roof while you are inside so the camera can see you
 export function updateInteriors() {
-  const P = G.player.pos;
+  const P = G.player.pos; let indoors = false;
+  for (const h of houses) if (Math.abs(P.x - h.x) < h.hw - 0.2 && Math.abs(P.z - h.z) < h.hd - 0.2) indoors = true;
   for (const b of multi) {
     const inside = Math.abs(P.x - b.x) < b.hw + 0.4 && Math.abs(P.z - b.z) < b.hd + 0.4;
+    if (Math.abs(P.x - b.x) < b.hw - 0.2 && Math.abs(P.z - b.z) < b.hd - 0.2) indoors = true;
     const up = P.y > b.base + FH - 0.6;
     b.roof.visible = !inside;
     for (const c of b.g1.children) if (c !== b.roof) c.visible = !inside || up;
   }
+  G.indoors = indoors;
 }

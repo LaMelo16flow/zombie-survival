@@ -1,6 +1,9 @@
 import { G } from './state.js';
 import { input, isTouch } from './input.js';
 import { settings } from './settings.js';
+import { interactables } from './interact.js';
+import { spots, heightAt } from './world.js';
+import { spawnZombie } from './zombies.js';
 
 /*
   TUTORIAL — short tips for new players, one at a time, each one disappears when you do it.
@@ -21,6 +24,29 @@ const STEPS = [
   { id: 'crew', text: 'Found your own faction ' + (T ? 'in the hub under <b>Faction</b>' : 'with <b>Q</b>') + ' and invite survivors to join you.', ev: 'factionCreated' },
   { id: 'quest', text: 'Talk to faction leaders for missions. Your tracked mission shows as a <b>gold beacon</b>.', ev: 'missionStarted' }
 ];
+/*
+  v0.49 FIRST STEPS — a short guided start for a new game: five small goals, each with the gold beacon and
+  the star on the minimap. Fewer zombies roam until you've won your first fight.
+*/
+const GUIDE = [
+  { title: 'First steps 1/5', text: 'Search the nearest house for supplies', ev: 'looted',
+    target: () => nearest(interactables.filter(it => { try { return /^(Search|Open|Check)/.test(typeof it.label === 'function' ? it.label() : it.label); } catch { return false; } }).map(it => it.getPos ? it.getPos() : it)) },
+  { title: 'First steps 2/5', text: 'A lone zombie is shambling nearby. Take it down', ev: 'zombieKilled', start: () => {
+      const P = G.player.pos, a = G.player.rot + (Math.random() - 0.5); const z = spawnZombie(P.x + Math.sin(a) * 24, P.z + Math.cos(a) * 24, 'walker', { state: 'wander' }); guideZ = z; },
+    target: () => guideZ?.alive ? guideZ.pos : null },
+  { title: 'First steps 3/5', text: 'Open your backpack and eat or drink something', ev: 'bagOpened', target: () => null },
+  { title: 'First steps 4/5', text: 'Chop a tree for wood', ev: 'gathered', target: () => nearest(spots.tree) },
+  { title: 'First steps 5/5', text: 'Find the survivors at Riverside Haven', target: () => ({ x: -330, z: -30 }), done: () => Math.hypot(G.player.pos.x + 330, G.player.pos.z + 30) < 35 }
+];
+let guideZ = null;
+function nearest(list) { const P = G.player.pos; let b = null, bd = 1e9; for (const p of list) { const d = Math.hypot(p.x - P.x, p.z - P.z); if (d < bd) { bd = d; b = p; } } return b; }
+function guideStep() { const g = G.save.guide; return g && g.i < GUIDE.length ? GUIDE[g.i] : null; }
+function guideNext() {
+  const g = G.save.guide; g.i++; const s = guideStep();
+  if (s) { s.start?.(); G.guide = { title: s.title, text: s.text, target: s.target }; G.toast?.(s.text, 2.5); }
+  else { G.guide = null; G.toast?.('First steps done. You\'re on your own now — good luck.', 3); G.addXP?.(50, 'first steps'); }
+}
+
 let el, cur = null, shownT = 0;
 const done = () => (G.save.tutorial = G.save.tutorial || []);
 
@@ -39,8 +65,20 @@ export const tutorialSystem = {
     el.style.pointerEvents = 'auto';
     for (const s of STEPS) if (s.ev) G.on(s.ev, () => finish(s.id));
     setTimeout(next, 4000);
+    for (const ev of new Set(GUIDE.map(s => s.ev).filter(Boolean))) G.on(ev, () => { if (guideStep()?.ev === ev) guideNext(); });
+    if (!G.save.guide) {   // a brand-new game gets the guide; saves from before v0.49 don't
+      const fresh = G.save.world.day <= 1 && !(G.save.stats?.kills) && !(G.save.tutorial?.length > 2);
+      G.save.guide = { i: fresh ? -1 : 99 };
+      const go = () => document.getElementById('modal')?.classList.contains('hidden') === false ? setTimeout(go, 1500) : guideNext();   // after the opening story card
+      if (fresh) setTimeout(go, 5000);
+    }
+    G.calmStart = () => (G.save.guide?.i ?? 9) < 2;   // fewer zombies until the first fight
   },
   update(dt) {
+    const gs = guideStep();
+    if (gs && !G.guide) G.guide = { title: gs.title, text: gs.text, target: gs.target };   // reloaded save
+    if (gs?.done?.()) guideNext();
+    if (gs && gs.title.endsWith('2/5') && !guideZ?.alive && G.guide) { guideZ = null; gs.start(); }   // the guide zombie despawned
     if (!settings.tips) { if (cur) { el.classList.add('hidden'); cur = null; } return; }
     if (!cur) return;
     shownT += dt;

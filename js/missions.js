@@ -203,11 +203,12 @@ export const missionSystem = {
     if (pressed('missions')) openMissions();
     checkT -= dt;
     if (checkT <= 0) { checkT = 0.4; for (const m of [...M().active]) tick(m); }
-    const m = trackedMission(), t = m && targetOf(m);
+    const m = trackedMission(), gd = !m && G.guide, t = m ? targetOf(m) : gd?.target?.() || null;   // v0.49: the first-steps guide uses the same panel and beacon
     beacon.visible = !!t;
     if (t) { beacon.position.set(t.x, heightAt(t.x, t.z) + 60, t.z); beacon.material.opacity = 0.25 + Math.sin(G.time * 3) * 0.1; }
-    const html = m ? `<b>${m.title}</b><span>${objectiveText(m)}${t ? ` · ${Math.round(Math.hypot(G.player.pos.x - t.x, G.player.pos.z - t.z))} m` : ''}</span>` : '';
-    if (panel._h !== html) { panel.innerHTML = html; panel._h = html; panel.style.display = m ? '' : 'none'; }
+    const dist = t ? ` · ${Math.round(Math.hypot(G.player.pos.x - t.x, G.player.pos.z - t.z))} m` : '';
+    const html = m ? `<b>${m.title}</b><span>${objectiveText(m)}${dist}</span>` : gd ? `<b>${gd.title}</b><span>${gd.text}${dist}</span>` : '';
+    if (panel._h !== html) { panel.innerHTML = html; panel._h = html; panel.style.display = m || gd ? '' : 'none'; }
     G.missionTarget = t;
   }
 };

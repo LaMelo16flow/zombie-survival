@@ -161,6 +161,7 @@ export function collide(pos, r, y) {
       for (const c of list) {
         if (c.t === 3 || seen.has(c)) continue; seen.add(c);
         if (y !== undefined && c.top !== undefined && y >= c.top - 0.12) continue;
+        if (c.bottom !== undefined && (y === undefined || y + 1.6 < c.bottom)) continue;   // v0.49: upstairs things only block people upstairs
         if (resolve(c, pos, r)) moved = true;
       }
     }

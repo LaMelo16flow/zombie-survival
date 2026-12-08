@@ -35,8 +35,9 @@ export function applyGraphics() {
 
 // Auto quality: if the frame rate stays low, step down (never back up in the same session, to avoid flicker)
 let acc = 0, frames = 0, slow = 0, fpsEl = null;
-export function trackFrame(dt) {
-  acc += dt; frames++;
+let last = 0;
+export function trackFrame() {   // v0.49: real time, not the game's capped frame step (that hid how slow a slow phone really was)
+  const now = performance.now(); if (last) acc += Math.min(1, (now - last) / 1000); last = now; frames++;
   if (acc >= 2) {
     const fps = frames / acc; acc = 0; frames = 0;
     if (fpsEl) fpsEl.textContent = Math.round(fps) + ' FPS · ' + level;

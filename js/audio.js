@@ -67,13 +67,28 @@ export function place(x, z, maxD = 40) {
 }
 export const sfx = {
   swing() { if (!ctx) return; noise(0.16, { freq: 1800, q: 0.7, gain: 0.35, sweep: 0.35 }); },
-  hit() { if (!ctx) return; tone(140, 0.12, { gain: 0.5, slide: 0.5 }); noise(0.06, { type: 'highpass', freq: 2500, gain: 0.3 }); },
+  // v0.49: each kind of weapon sounds different when it lands
+  hit(kind = 'blunt') { if (!ctx) return;
+    if (kind === 'blade') { noise(0.09, { type: 'bandpass', freq: 3200, q: 1.2, gain: 0.45, sweep: 0.5 }); tone(220, 0.07, { gain: 0.25, slide: 0.6 }); noise(0.12, { type: 'lowpass', freq: 600, gain: 0.25 }); }
+    else if (kind === 'heavy') { tone(70, 0.22, { gain: 0.7, slide: 0.45 }); noise(0.18, { type: 'lowpass', freq: 420, gain: 0.55 }); noise(0.05, { type: 'highpass', freq: 2000, gain: 0.2 }); }
+    else if (kind === 'pierce') { tone(300, 0.06, { gain: 0.3, slide: 0.5 }); noise(0.07, { type: 'bandpass', freq: 1500, q: 2, gain: 0.35 }); }
+    else if (kind === 'bullet') { noise(0.05, { type: 'bandpass', freq: 900, q: 1.5, gain: 0.4 }); tone(160, 0.06, { gain: 0.25, slide: 0.5 }); }
+    else if (kind === 'fist') { tone(120, 0.08, { gain: 0.4, slide: 0.6 }); noise(0.04, { type: 'lowpass', freq: 900, gain: 0.3 }); }
+    else { tone(140, 0.12, { gain: 0.5, slide: 0.5 }); noise(0.06, { type: 'highpass', freq: 2500, gain: 0.3 }); } },
   splat(x, z) { if (!ctx) return; const p = place(x, z); if (!p.vol) return; noise(0.35, { type: 'lowpass', freq: 900, gain: 0.5 * p.vol, pan: p.pan, sweep: 0.3 }); tone(90, 0.25, { gain: 0.3 * p.vol, slide: 0.6, pan: p.pan }); },
   gun(kind) { if (!ctx) return; const big = kind === 'rifle';
     noise(big ? 0.5 : 0.3, { type: 'lowpass', freq: big ? 2400 : 3200, gain: 0.9, sweep: 0.15 });
     tone(big ? 70 : 110, big ? 0.35 : 0.2, { gain: 0.7, slide: 0.4 }); noise(0.03, { type: 'highpass', freq: 4000, gain: 0.5 }); },
   empty() { if (!ctx) return; tone(1800, 0.03, { type: 'square', gain: 0.1 }); },
-  step(water) { if (!ctx) return; water ? noise(0.18, { freq: 700, q: 1.2, gain: 0.18, sweep: 2 }) : noise(0.07, { type: 'lowpass', freq: 500 + Math.random() * 300, gain: 0.22 }); },
+  // v0.49: footsteps sound like what you walk on (true = water, for old callers)
+  step(surface) { if (!ctx) return; const v = Math.random();
+    if (surface === true || surface === 'water') noise(0.18, { freq: 700, q: 1.2, gain: 0.18, sweep: 2 });
+    else if (surface === 'wood') { tone(180 + v * 40, 0.06, { type: 'triangle', gain: 0.16, slide: 0.7 }); noise(0.05, { type: 'bandpass', freq: 900, q: 2, gain: 0.14 }); }
+    else if (surface === 'hard') noise(0.045, { type: 'highpass', freq: 1800 + v * 600, gain: 0.2 });
+    else if (surface === 'snow') noise(0.16, { type: 'bandpass', freq: 2400 + v * 500, q: 0.7, gain: 0.16, sweep: 0.6 });
+    else noise(0.07, { type: 'lowpass', freq: 500 + v * 300, gain: 0.22 }); },
+  // v0.49: a heartbeat when you're badly hurt
+  heart() { if (!ctx) return; const t = now(); tone(55, 0.12, { gain: 0.5, slide: 0.7, t, bus: musicBus }); tone(52, 0.1, { gain: 0.35, slide: 0.7, t: t + 0.22, bus: musicBus }); },
   groan(x, z, pitch = 1) {
     if (!ctx) return; const p = place(x, z, 45); if (p.vol < 0.05) return;
     const t = now(), dur = 0.8 + Math.random() * 0.8, f0 = (70 + Math.random() * 40) * pitch;

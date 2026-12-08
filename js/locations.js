@@ -467,7 +467,8 @@ export function buildLocations(root) {
         break;
       }
       case 'camp': {   // Haven — tents and a palisade
-        for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28; prop(scene, new THREE.ConeGeometry(2.4, 2.6, 4), 0x5a7a4a, L.x + Math.sin(a) * 12, L.z + Math.cos(a) * 12, 1.3, 2, a); }
+        for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28 + 0.26; tent(scene, L.x + Math.sin(a) * 13, L.z + Math.cos(a) * 13, a + Math.PI, [0x5a7a4a, 0x6a8a5a, 0x8a7a4a][i % 3]); }
+        campLife(scene, L);
         palisade(scene, L, 0x6b4f33);
         prop(scene, new THREE.CylinderGeometry(0.8, 1, 0.4, 8), 0x333333, L.x, L.z, 0.2, 0.9);
         break;
@@ -475,6 +476,7 @@ export function buildLocations(root) {
       case 'raider': {  // Iron Wolves — scrap walls and containers
         for (const [dx, dz, ry] of [[-10, -8, 0], [10, -8, 0], [0, -14, Math.PI / 2], [-12, 8, 1]]) prop(scene, new THREE.BoxGeometry(2.6, 2.6, 7), [0x8a3b2a, 0x2a4a8a, 0x777744, 0x555555][Math.abs(dx) % 4], L.x + dx, L.z + dz, 1.3, 0, ry);
         for (const [dx, dz] of [[-10, -8], [10, -8], [0, -14], [-12, 8]]) addCircle(L.x + dx, L.z + dz, 2.5);
+        campLife(scene, L, true);
         palisade(scene, L, 0x5a5550);
         break;
       }
@@ -556,6 +558,41 @@ function townDress(scene, L, r, homes) {
 
 // A solid wall of posts around a camp, with a gap at +z for the gate (the gate itself is built by the faction).
 export const PALISADE_N = 22;
+// v0.49: a real ridge tent — two sloped canvas sides, the front flaps tied open, a ridge pole, guy ropes and
+// pegs, a bedroll inside. Solid. rot: the way the opening faces.
+function tent(scene, x, z, rot, color) {
+  const g = [], dk = shadeHex(color, 0.78), W = 2.6, D = 3.2, H = 2.0, a = Math.atan2(W / 2, H), side = Math.hypot(W / 2, H);
+  for (const sg of [-1, 1]) g.push(paint(new THREE.BoxGeometry(0.05, side, D).translate(0, side / 2, 0).rotateZ(sg * a).translate(sg * W / 2, 0, 0), sg < 0 ? color : dk));
+  const back = new THREE.BufferGeometry(); back.setAttribute('position', new THREE.Float32BufferAttribute([-W / 2, 0, -D / 2, W / 2, 0, -D / 2, 0, H, -D / 2, W / 2, 0, -D / 2, -W / 2, 0, -D / 2, 0, H, -D / 2], 3)); back.computeVertexNormals(); g.push(paint(back, dk));
+  for (const sg of [-1, 1]) { const f = new THREE.BufferGeometry(); f.setAttribute('position', new THREE.Float32BufferAttribute([0, H, D / 2, sg * W / 2, 0, D / 2, sg * (W / 2 + 0.5), 0.1, D / 2 + 0.6, sg * W / 2, 0, D / 2, 0, H, D / 2, sg * (W / 2 + 0.5), 0.1, D / 2 + 0.6], 3)); f.computeVertexNormals(); g.push(paint(f, color)); }   // flaps tied open
+  g.push(paint(new THREE.CylinderGeometry(0.04, 0.04, D + 0.6, 5).rotateX(Math.PI / 2).translate(0, H + 0.02, 0), 0x6b4f33));
+  for (const zz of [-D / 2 - 0.2, D / 2 + 0.2]) g.push(paint(new THREE.CylinderGeometry(0.04, 0.04, H + 0.1, 5).translate(0, (H + 0.1) / 2, zz), 0x6b4f33));
+  for (const sg of [-1, 1]) for (const zz of [-D / 2 + 0.3, D / 2 - 0.3]) { g.push(paint(new THREE.CylinderGeometry(0.012, 0.012, 1.7, 3).rotateZ(sg * 0.95).translate(sg * (W / 2 + 0.55), 0.55, zz), 0xd8d0b8)); g.push(paint(new THREE.BoxGeometry(0.06, 0.25, 0.06).translate(sg * (W / 2 + 1.25), 0.08, zz), 0x5a4030)); }
+  g.push(paint(new THREE.BoxGeometry(0.8, 0.12, 1.9).translate(-0.3, 0.06, -0.2), [0x8a3a3a, 0x3a5a8a, 0x6a6a3a][Math.floor(Math.random() * 3)]), paint(new THREE.CylinderGeometry(0.16, 0.16, 0.8, 8).rotateZ(Math.PI / 2).translate(-0.3, 0.16, -1.0), 0xe8e0cc));
+  const m = new THREE.Mesh(merge(g), BATCH_MAT); m.position.set(x, heightAt(x, z), z); m.rotation.y = rot; m.castShadow = true; scene.add(m);
+  withTop(addOBox(x, z, W + 0.4, D, rot), heightAt(x, z) + H);
+}
+// v0.49: what makes a camp look lived in: a cooking pot over the fire, a washing line with clothes, crates,
+// barrels, a water butt, a firewood stack. raider = scrap version (no washing, more barrels).
+function campLife(scene, L, raider = false) {
+  const y = heightAt(L.x, L.z), g = [], P = (geo, c) => g.push(paint(geo, c));
+  const fx = L.x, fz = L.z;   // over the camp fire: stones, tripod, pot
+  for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28; P(new THREE.DodecahedronGeometry(0.22, 0).translate(fx + Math.sin(a) * 0.75, 0.12, fz + Math.cos(a) * 0.75), 0x77736c); }
+  for (let i = 0; i < 3; i++) { const a = i / 3 * 6.28; P(new THREE.CylinderGeometry(0.03, 0.03, 1.9, 4).rotateX(0.32).rotateY(a).translate(fx + Math.sin(a) * 0.35, 0.9, fz + Math.cos(a) * 0.35), 0x3a3a3a); }
+  P(new THREE.CylinderGeometry(0.28, 0.22, 0.35, 10).translate(fx, 0.75, fz), 0x2a2a2a); P(new THREE.CylinderGeometry(0.26, 0.26, 0.02, 10).translate(fx, 0.93, fz), 0x8a6a3a);
+  if (!raider) {   // washing line between two posts
+    const ax = L.x + 7, az = L.z + 8, len = 6;
+    for (const dx of [0, len]) P(new THREE.CylinderGeometry(0.06, 0.06, 2.0, 5).translate(ax + dx, 1.0, az), 0x6b4f33);
+    P(new THREE.CylinderGeometry(0.01, 0.01, len, 3).rotateZ(Math.PI / 2).translate(ax + len / 2, 1.85, az), 0xd8d0b8);
+    [0xc0392b, 0xf4efe4, 0x3a5a8a, 0xe8c070, 0x5a8f5a].forEach((c, i) => P(new THREE.BoxGeometry(0.7, 0.8 - (i % 2) * 0.25, 0.03).translate(ax + 0.7 + i * 1.1, 1.45 - (i % 2) * 0.12, az), c));
+  }
+  for (const [dx, dz, c] of raider ? [[4, 5, 0x8a6342], [5.2, 5.6, 0x8a6342], [-5, 3, 0x3d4a2a]] : [[-8, -6, 0x8a6342], [-7, -7.2, 0x8a6342], [9, -5, 0x3d4a2a]]) { P(new THREE.BoxGeometry(1, 0.8, 1).translate(L.x + dx, 0.4, L.z + dz), c); addOBox(L.x + dx, L.z + dz, 1, 1, 0); }
+  for (const [dx, dz] of raider ? [[4, -9], [5, -9.6], [-3, 9], [6, 6]] : [[-9, 4], [-9.8, 4.8]]) { P(new THREE.CylinderGeometry(0.4, 0.4, 1.0, 10).translate(L.x + dx, 0.5, L.z + dz), raider ? 0x7a2a1a : 0x2f5a7a); addCircle(L.x + dx, L.z + dz, 0.45); }
+  for (let i = 0; i < 6; i++) P(new THREE.CylinderGeometry(0.13, 0.13, 1.3, 6).rotateX(Math.PI / 2).translate(L.x + 10 + (i % 3) * 0.28, 0.14 + Math.floor(i / 3) * 0.25, L.z + 1), 0x7a5532);   // firewood
+  addOBox(L.x + 10.3, L.z + 1, 1, 1.4, 0);
+  const m = new THREE.Mesh(merge(g), BATCH_MAT); m.position.y = y; m.castShadow = true; scene.add(m);
+}
+
 function palisade(scene, L, color) {
   const n = PALISADE_N, R = L.r * 0.9, seg = 2 * R * Math.sin(Math.PI / n) + 0.35;
   for (let i = 1; i < n; i++) {

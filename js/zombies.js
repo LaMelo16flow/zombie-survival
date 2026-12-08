@@ -1,11 +1,11 @@
 import * as THREE from '../lib/three.module.min.js';
 import { G } from './state.js';
 import { pressed, down, addTouchButton } from './input.js';
-import { heightAt, collide, HALF, blockedAt, WATER } from './world.js';
+import { heightAt, collide, HALF, blockedAt, WATER, solidAt } from './world.js';
 import { makeHuman, animateHuman, giveWeapon } from './characters.js';
 import { isNight } from './daynight.js';
 import { toast, damageNumber } from './ui.js';
-import { burst, impact, shockwave, decal, puff } from './effects.js';
+import { burst, impact, shockwave, decal, puff, wallDecal } from './effects.js';
 import { sfx } from './audio.js';
 import { MELEE, GUNS, upgLevel, upgDmg } from './items.js';
 import { settleY } from './interiors.js';
@@ -80,7 +80,7 @@ export function spawnGroup(x, z, n, kinds = ['walker']) {
 
 function maxZombies() {
   const mods = G.save.world.mods;
-  return Math.round((isNight() ? 45 : 24) * (mods.density || 1) * diff('density') * (1 + (G.regionFx?.city || 0) * 0.6));
+  return Math.round((isNight() ? 45 : 24) * (mods.density || 1) * diff('density') * (1 + (G.regionFx?.city || 0) * 0.6) * (G.calmStart?.() ? 0.4 : 1));
 }
 
 function pickKind(x = 0, z = 0) {
@@ -103,6 +103,18 @@ function setFlash(zb, on) {
 }
 const hitMat = new THREE.MeshBasicMaterial({ color: 0xff3020 });
 
+function loseLimb(zb, fromX, fromZ) {
+  const p = zb.mesh.userData.parts; if (!p) return;
+  const leg = Math.random() < 0.5, side = Math.random() < 0.5 ? 'L' : 'R';
+  const limb = leg ? p['leg' + side] : p['arm' + side]; if (!limb) return;
+  zb.lostLimb = leg ? 'leg' : 'arm'; limb.visible = false;
+  const piece = limb.clone(true); piece.visible = true; piece.traverse(o => { if (o.isMesh && o.userData.m) o.material = o.userData.m; }); limb.getWorldPosition(piece.position); piece.position.y = zb.pos.y + (leg ? 0.3 : 0.9);
+  piece.rotation.set(Math.PI / 2, Math.random() * 6, 0.3); G.scene.add(piece); setTimeout(() => G.scene.remove(piece), 40000);   // it lies there a while
+  burst(zb.pos.x, zb.pos.y + (leg ? 0.5 : 1.2), zb.pos.z, 0x7a0f14, 16, 5); decal(zb.pos.x, zb.pos.z, 1.1);
+  if (leg) { zb.k = { ...zb.k, crawl: true, speed: zb.k.speed * 0.4, chase: zb.k.chase * 0.35 }; G.toast?.('Its leg is gone. It drags itself after you.', 1.4); }
+  else zb.k = { ...zb.k, dmg: zb.k.dmg * 0.6 };
+}
+
 export function hitZombie(zb, dmg, fromX, fromZ, knock = 4, o = {}) {
   if (!zb.alive) return;
   if (G.player?.ankle?.zb === zb) releaseAnkle('You kick it off!');
@@ -120,7 +132,17 @@ export function hitZombie(zb, dmg, fromX, fromZ, knock = 4, o = {}) {
   }
   if (zb.k.armored) dmg *= dmg >= 45 ? 0.85 : 0.4;          // riot gear: only heavy hits get through
   if (zb.boss) { knock *= 0.1; dmg *= zb.boss.dmgMul?.(zb) ?? 1; }
-  zb.hp -= dmg; zb.hitFlash = 0.12; setFlash(zb, true); sfx.hit();
+  zb.hp -= dmg; zb.hitFlash = 0.12; setFlash(zb, true); sfx.hit(o.kind || 'blunt');
+  // v0.49: blood sprays onto a wall right behind the zombie
+  { const dx = zb.pos.x - fromX, dz = zb.pos.z - fromZ, l = Math.hypot(dx, dz) || 1, hy0 = zb.pos.y + 1.1, ux = dx / l, uz = dz / l;
+    for (let t = 0.5; t <= 1.8; t += 0.1) { const x = zb.pos.x + ux * t, z = zb.pos.z + uz * t; if (!solidAt(x, hy0, z)) continue;
+      // which way the wall faces: look for open air on each side of the spot we hit
+      const e = 0.2, S = (a, b) => solidAt(a, hy0, b) ? 1 : 0;
+      let nx = S(x - e, z) - S(x + e, z), nz = S(x, z - e) - S(x, z + e); if (!nx && !nz) { nx = -ux; nz = -uz; }
+      const nl = Math.hypot(nx, nz); nx /= nl; nz /= nl;
+      wallDecal(x + nx * 0.12, hy0 + (Math.random() - 0.3) * 0.5, z + nz * 0.12, -nx, -nz); break; } }
+  // v0.49: a big blade or axe hit on a hurt zombie can take a limb: an arm drops (weaker bite), or a leg (it crawls)
+  if (o.kind === 'blade' && dmg >= 38 && zb.hp > 0 && zb.hp < zb.maxHp * 0.6 && !zb.k.crawl && !zb.boss && !zb.k.scale && !zb.lostLimb && Math.random() < 0.3) loseLimb(zb, fromX, fromZ);
   // hit reaction: a stagger that interrupts their attack (big zombies only flinch from heavy hits)
   const poise = zb.boss ? 120 : zb.k.scale ? 45 : zb.k.armored ? 25 : 0;
   if (dmg > poise) { zb.stagger = Math.max(zb.stagger || 0, Math.min(0.7, 0.2 + dmg / 120)); zb.atkCd = Math.max(zb.atkCd, 0.45); }
@@ -178,7 +200,7 @@ function shoot() {
     if (best?.npc) best.npc.hurt(pd); else if (best?.onHit) best.onHit(pd);
     else if (best) {
       const kx = best.kx, kz = best.kz;
-      hitZombie(best, pd, P.pos.x, P.pos.z, gun.pellets ? (dist < 6 ? 5 : 2.5) : 3);
+      hitZombie(best, pd, P.pos.x, P.pos.z, gun.pellets ? (dist < 6 ? 5 : 2.5) : 3, { kind: 'bullet' });
       if (gun.pellets && best.alive) { best.kx += kx * 0.8; best.kz += kz * 0.8; best.stagger = Math.max(best.stagger || 0, 0.5); }
     }
     if (inv.gun === 'crossbow') fireBolt(origin, d, best);
@@ -237,7 +259,7 @@ export const zombieSystem = {
         if (zb.deadT > 8 || d > 150) { G.scene.remove(zb.mesh); zombies.splice(i, 1); }
         continue;
       }
-      if (d > 160 && !zb.boss) { G.scene.remove(zb.mesh); zombies.splice(i, 1); continue; }
+      if (d > 160 && !zb.boss && !zb.drift) { G.scene.remove(zb.mesh); zombies.splice(i, 1); continue; }
       // performance: far-away zombies think 3× less often and aren't drawn past the fog
       zb.hidden = zb.k.crawl && zb.state !== 'chase' && d > 8;   // crawlers lie low in the grass until you're close
       zb.mesh.visible = d < (G.scene.fog?.far ?? 260) + 15 && !zb.hidden;
@@ -330,6 +352,9 @@ export const zombieSystem = {
         if (dl > 2) { steer(zb, Math.atan2(ls.x - zb.pos.x, ls.z - zb.pos.z), dt); speed = zb.k.chase * 0.7; }
         else { zb.wanderT -= dt; if (zb.wanderT <= 0) { zb.wanderT = 1 + Math.random() * 2; zb.rot += (Math.random() - 0.5) * 3; } speed = zb.k.speed * 0.6; }
         if (zb.searchT <= 0) { zb.state = 'wander'; zb.lastSeen = null; }
+      } else if (zb.drift) {   // v0.49: part of a roaming horde — shuffle along with it
+        const dr = zb.drift(), dl = Math.hypot(dr.x - zb.pos.x, dr.z - zb.pos.z);
+        if (dl > 3) { steer(zb, Math.atan2(dr.x - zb.pos.x, dr.z - zb.pos.z), dt); speed = Math.min(zb.k.speed, 1.3); } else speed = 0;
       } else {
         zb.wanderT -= dt;
         if (zb.wanderT <= 0) { zb.wanderT = 2 + Math.random() * 5; zb.rot += (Math.random() - 0.5) * 2.5; zb.idle = Math.random() < 0.4; }

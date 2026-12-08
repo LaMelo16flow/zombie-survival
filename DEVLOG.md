@@ -7,6 +7,65 @@ Every round follows the same loop: **playtest → pick the biggest problems → 
 
 ---
 
+## v0.49 — Rescues, roaming hordes, a guided start, limbs that come off
+
+**Why:** Melo asked what could be improved. I listed ten things and he said to do all of them: speed on phones, interiors and an indoor camera, gaps in collision, better camps, guard patrols, how fights feel, sound, more goals, a guided start for new players, and a Windows app with an icon and a smaller download.
+
+**More to do**
+- **Rescues:** every two or three days, in daylight, a survivor radios for help. A blue circle on the minimap shows where. Seven zombies are circling them (one is a runner). Until you are within 25 m the survivor holds out and the zombies keep circling; then the fight starts. Clear the zombies and walk up, and the survivor likes you a lot more (+30) and you get 80 XP. If you don't come within two days, they move on.
+- **Roaming hordes:** every three to five days a horde of 14 to 19 zombies crosses the map. Far away it is a red patch on the minimap with an arrow showing which way it is heading. Within 110 m it turns into real zombies that walk the route together at a slow shuffle. If you get in their way they come for you. Wiping out a horde gives 150 XP.
+- Base sieges were already in the game as horde nights, so I left them alone.
+
+**A guided start**
+- A brand-new game now walks you through five small goals, each with the gold beacon and a line in the mission panel: search the nearest house, kill a walker (one is placed 24 m ahead), open your backpack, chop a tree, and walk to Riverside Haven. Finishing gives 50 XP.
+- Until your first kill, fewer zombies spawn (40% of the usual number), so the first minutes are about learning, not running.
+- It waits until the opening story card is closed. Older saves don't get it.
+
+**Fights**
+- Each weapon type has its own hit sound: blades slice, the sledgehammer thuds, the spear stabs, fists slap, bullets crack.
+- Blood sprays onto a wall when you hit a zombie standing in front of one. The splat sits flat on the wall and fades after 90 seconds.
+- A heavy blade hit (machete, axe or katana, 38+ damage) on a zombie below 60% health has a 30% chance to take a limb. Lose an arm and its bite does less damage; lose a leg and it crawls after you. The limb stays on the ground for 40 seconds.
+
+**Sound**
+- Footsteps change with the ground: grass, wood indoors and upstairs, hard pavement in the city, snow, and splashing in water.
+- The danger music now also rises when zombies are lurking within 22 m, not only when they chase you.
+- Below 30% health you hear your heartbeat, faster the lower it gets.
+
+**Interiors and collision**
+- Inside a house the camera moves closer and looks down more, so walls stop hiding you.
+- Both floors of multi-storey buildings got ceiling lights, a rug, a table with chairs, a toppled chair, papers, a notice board and sometimes a blood smear.
+- Furniture upstairs is solid now. Before, only ground-floor furniture was. Each upstairs piece only blocks people on its own floor, so it doesn't make invisible walls in the room below.
+
+**Camps**
+- Riverside Haven has six proper ridge tents (flaps, pole, guy ropes, pegs, a bedroll inside), and they are solid.
+- Both camps have a cooking pot on a tripod over the fire, a washing line, crates, barrels and firewood.
+- **Guards patrol:** each camp guard walks a four-point beat about 6 m around their post and stops at each point for two to four seconds to look around. While testing this I found that a guard whose post moved kept walking the old beat; it now resets when the post moves.
+
+**Phones**
+- Auto quality never dropped on slow devices. The frame-time check used the capped game step instead of real time, so it never saw a slow frame. It now uses real time and does switch to Low.
+- On Low, animals only animate within 55 m (100 m otherwise), and animals farther than 35 m animate every other frame. The number of crow flocks follows the quality setting (1, 2 or 3).
+- The FPS counter and Auto quality already existed before this round; the fix above is what changed.
+- **What I couldn't do:** measure real phone speed. The test browser here draws in software at about 3 frames a second, so its numbers say nothing about a real phone. `tools/perf.mjs` runs a phone-sized scene and prints FPS and the quality level, for a check on a real device.
+
+**Windows app**
+- `DeadGround.exe` now has the game icon (16 to 256 px), set with resedit, so the build doesn't need Wine.
+- The zip only keeps the English language pack for the Electron shell (the game has its own text) and uses maximum compression: 152 MB instead of 168 MB. Most of what's left is Electron itself.
+
+**Fixed while testing**
+- A roaming horde ended itself the moment its zombies appeared: the check for "all members dead" ran on the list from before they spawned.
+- A severed limb kept the red hit-flash colour.
+- The first wall splats floated up to 40 cm in front of the wall and stuck out at an angle when the hit came from the side. They now find the wall's surface and face.
+
+**Tested**
+- `tools/mechanics.mjs` now checks 148 rules. New: the guide starts on a new game, keeps zombies down and moves on when you search a house and kill a walker; a rescue puts 7 zombies around the survivor, they stay there, and clearing them saves the survivor; a far horde is only a marker, near you it becomes 14 to 19 zombies that walk the route together, and wiping it out ends it; a big machete hit can cut off a leg and the zombie crawls, a bat hit never does; a guard walks a patrol and stays near the post; upstairs furniture blocks people upstairs but not the room below; inside a house the game knows you're indoors. All pass.
+- `tools/playtest.mjs` (menus and screens): all 37 checks pass, no console errors.
+- I looked at screenshots of the guide panel, a house and the mall from inside, the Haven tents, wall blood with a crawling zombie, and the rescue and horde markers on the minimap.
+
+**Videos** (not stored in the repo because of their size)
+- **Trailer** and **dev log**, narrated by Alan Ace.
+
+---
+
 ## v0.48 — Animated animals, things you bump into, NPCs with a routine, supply drops
 
 **Why:** Melo said the animals, characters and AI didn't feel right for hunting, asked for collision with objects, buildings and furniture, and wanted the building decoration and cars reworked. His answers: animals should move their legs, be easier to hunt and have attack animations; walking and running looked stiff, fight moves looked weak, NPCs stood around too much and should sometimes sit; collision for furniture, walls, cars, trees, fences and rocks, for zombies and animals too; buildings with less clutter but more damage; more detailed cars. And overall: polish whatever makes the game boring.
