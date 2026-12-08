@@ -34,6 +34,7 @@ const FILES = [
   'js/melee.js',
   'js/missions.js',
   'js/npc.js',
+  'js/places.js',
   'js/player.js',
   'js/props.js',
   'js/regions.js',

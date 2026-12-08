@@ -7,7 +7,7 @@ import { toast, banner } from './ui.js';
 import { sfx } from './audio.js';
 import { rng } from './util.js';
 import { toon, paint, merge } from './style.js';
-import { houseInterior, multiStory, updateInteriors } from './interiors.js';
+import { houseInterior, multiStory, updateInteriors, furniture } from './interiors.js';
 import { registerDoor } from './defenses.js';
 import { addSpinner } from './props.js';
 import { scaleCount, diff } from './difficulty.js';
@@ -34,7 +34,10 @@ export const LOCATIONS = [
   { id: 'lodge',    name: 'Snowcap Ski Lodge',    type: 'lodge',    x: 60,   z: -730, r: 30 },
   { id: 'radar',    name: 'Northwatch Radar',     type: 'radar',    x: -280, z: -780, r: 26 },
   { id: 'bayou',    name: 'Bayou Shacks',         type: 'bayou',    x: -720, z: 560,  r: 32 },
-  { id: 'mill',     name: 'Old Marsh Mill',       type: 'mill',     x: -580, z: 780,  r: 26 }
+  { id: 'mill',     name: 'Old Marsh Mill',       type: 'mill',     x: -580, z: 780,  r: 26 },
+  // v0.47
+  { id: 'prison',   name: 'Blackwater Prison',    type: 'prison',   x: 555,  z: 700,  r: 48 },
+  { id: 'hollow',   name: 'Harvest Hollow',       type: 'village',  x: -545, z: 150,  r: 50 }
 ];
 
 const LOOT = {
@@ -56,6 +59,8 @@ const LOOT = {
   radar:    { metal: [1, 3], scrap: [1, 3], ammo: [2, 8], armor: 0.12 },
   bayou:    { herbs: [1, 3], food: [0, 2], rope: [0, 1], fuel: [0, 1], hide: [0, 1] },
   mill:     { wood: [2, 5], rope: [0, 1], seeds: [1, 3], scrap: [0, 2] },
+  prison:   { ammo: [2, 8], meds: [0, 2], cloth: [1, 3], metal: [0, 2], scrap: [1, 2], armor: 0.1 },
+  village:  { food: [1, 4], water: [1, 2], seeds: [1, 3], veg: [1, 3], rope: [0, 1], wood: [1, 3], cloth: [0, 2] },
   camp: {}, raider: {}, tower: {}
 };
 
@@ -247,12 +252,74 @@ export function buildLocations(root) {
         for (const [dx, dz] of [[-15, -15], [15, -15], [-15, 12]]) { building(scene, L.x + dx, L.z + dz, 12, 7, 3.6, 0x5d6b47, 0x3d4630); crate(scene, id(), L.x + dx - 2, L.z + dz - 1, 'military'); crate(scene, id(), L.x + dx + 3, L.z + dz - 1, 'military'); }
         for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; if (i === 4) continue; prop(scene, new THREE.BoxGeometry(8, 3, 0.5), 0x707070, L.x + Math.sin(a) * L.r * 0.95, L.z + Math.cos(a) * L.r * 0.95, 1.5, 0, a + Math.PI / 2); }
         prop(scene, new THREE.BoxGeometry(3, 2, 6), 0x3d4a2a, L.x + 14, L.z + 12, 1, 2.2);
+        // v0.47: the HQ, a walk-in two-storey block with the armoury upstairs
+        multiStory(scene, L, L.x, L.z - 2, 16, 12, { color: 0x6b7a55, roof: 0x3d4630, rooms: [
+          { floor: 0, side: 'front', kind: 'desk', loot: 'military', dx: -4 }, { floor: 0, side: 'back', kind: 'locker', loot: 'military', dx: -5, dz: -1.8 },
+          { floor: 1, side: 'front', kind: 'locker', loot: 'military', dx: -5 }, { floor: 1, side: 'back', kind: 'locker', loot: 'military', dx: -2, dz: -1.8 },
+          { floor: 1, side: 'back', kind: 'crate', loot: 'military', dx: -6 }] });
         break;
       }
-      case 'mall': {
-        building(scene, L.x, L.z - 6, 30, 18, 6, 0xbfb6a8, 0x6b6b6b);
-        for (let i = 0; i < 6; i++) crate(scene, id(), L.x - 12 + i * 5, L.z - 10 + (i % 2) * 5, 'mall');
+      case 'mall': {   // v0.47: walk-in two-storey mall (shops on both floors) with two side stores
+        multiStory(scene, L, L.x, L.z - 6, 26, 18, { color: 0xd8cfc0, roof: 0x5a5f6a, rooms: [
+          { floor: 0, side: 'front', kind: 'shelf', loot: 'mall', dx: -9 }, { floor: 0, side: 'front', kind: 'shelf', loot: 'mall', dx: -4 },
+          { floor: 0, side: 'back', kind: 'fridge', loot: 'house_kitchen', dx: -9, dz: -2.4 }, { floor: 0, side: 'back', kind: 'shelf', loot: 'mall', dx: -4, dz: -2.6 },
+          { floor: 1, side: 'front', kind: 'locker', loot: 'mall', dx: -8 }, { floor: 1, side: 'front', kind: 'shelf', loot: 'mall', dx: -3 },
+          { floor: 1, side: 'back', kind: 'crate', loot: 'mall', dx: -6 }, { floor: 1, side: 'back', kind: 'desk', loot: 'mall', dx: -2, dz: -2.4 }] });
+        for (const [dx, col] of [[-21, 0xa8c8e8], [21, 0xe8a598]]) { building(scene, L.x + dx, L.z - 6, 10, 12, 4, col, 0x4a4f57); crate(scene, id(), L.x + dx, L.z - 9, 'mall'); }
+        const ms = new THREE.Mesh(new THREE.BoxGeometry(12, 1.4, 0.2), M(0xc0392b)); ms.position.set(L.x, heightAt(L.x, L.z) + 8.6, L.z + 3.15); scene.add(ms);
+        const ms2 = new THREE.Mesh(new THREE.BoxGeometry(10, 0.5, 0.22), M(0xf4efe4)); ms2.position.set(L.x, heightAt(L.x, L.z) + 8.6, L.z + 3.2); scene.add(ms2);
         for (let i = 0; i < 6; i++) car(scene, L.x - 15 + i * 6, L.z + 16 + (i % 2) * 6, (i % 2) * Math.PI + 0.1, [0x7a2020, 0x204a7a, 0x777777, 0x2f5a2f, 0xb08a20, 0x222222][i]);
+        break;
+      }
+      case 'prison': {   // v0.47: a walled compound — a cell block, guard office, towers; strong walls make it a good base
+        const y0 = heightAt(L.x, L.z), S = 38, H = 4.6, gate = 7;
+        const wallSeg = (cx, cz, w, d) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, H, d), M(0xa9a59a)); m.position.set(cx, y0 + H / 2, cz); m.castShadow = m.receiveShadow = true; scene.add(m); addBox(cx, cz, w, d, y0 + H + 0.4); };
+        wallSeg(L.x, L.z - S, S * 2, 0.8); wallSeg(L.x - S, L.z, 0.8, S * 2); wallSeg(L.x + S, L.z, 0.8, S * 2);
+        wallSeg(L.x - (S + gate / 2) / 2, L.z + S, S - gate / 2, 0.8); wallSeg(L.x + (S + gate / 2) / 2, L.z + S, S - gate / 2, 0.8);   // front wall with the gate gap
+        for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {   // guard towers
+          prop(scene, new THREE.BoxGeometry(3.2, 9, 3.2), 0x8a867c, L.x + sx * S, L.z + sz * S, 4.5, 1.8);
+          prop(scene, new THREE.BoxGeometry(4.2, 0.4, 4.2), 0x4a4f57, L.x + sx * S, L.z + sz * S, 9.2);
+        }
+        for (let i = 0; i < 26; i++) { const t = i / 26, x = L.x - S + t * S * 2; prop(scene, new THREE.CylinderGeometry(0.05, 0.05, 1.4, 4), 0x9aa3ad, x, L.z - S, H + 0.7); }   // razor wire posts
+        multiStory(scene, L, L.x, L.z - 14, 28, 16, { color: 0xb8b4a8, roof: 0x5a5f6a, rooms: [
+          { floor: 0, side: 'front', kind: 'bed', loot: 'prison', dx: -10 }, { floor: 0, side: 'front', kind: 'bed', loot: 'prison', dx: -6 },
+          { floor: 0, side: 'back', kind: 'locker', loot: 'prison', dx: -9, dz: -2.4 }, { floor: 0, side: 'back', kind: 'bed', loot: 'prison', dx: -4, dz: -1 },
+          { floor: 1, side: 'front', kind: 'desk', loot: 'prison', dx: -7 }, { floor: 1, side: 'back', kind: 'locker', loot: 'prison', dx: -9, dz: -2.4 },
+          { floor: 1, side: 'back', kind: 'crate', loot: 'prison', dx: -4 }] });
+        building(scene, L.x + 22, L.z + 18, 10, 8, 3.4, 0xc9c3b4, 0x4a4f57);   // guard office by the gate
+        crate(scene, id(), L.x + 21, L.z + 16, 'prison'); crate(scene, id(), L.x + 24, L.z + 16, 'prison');
+        building(scene, L.x - 22, L.z + 16, 12, 9, 3.4, 0xc9c3b4, 0x4a4f57);   // mess hall
+        crate(scene, id(), L.x - 22, L.z + 14, 'prison');
+        for (let i = 0; i < 4; i++) prop(scene, new THREE.BoxGeometry(2.4, 0.5, 0.6), 0x7a6a5a, L.x - 8 + i * 5, L.z + 10, 0.25, 0.4);   // yard benches
+        prop(scene, new THREE.CylinderGeometry(0.08, 0.08, 3.4, 6), 0x555555, L.x + 10, L.z + 2, 1.7, 0.2);
+        prop(scene, new THREE.BoxGeometry(1.2, 0.9, 0.08), 0xf4efe4, L.x + 10, L.z + 2.1, 3.3);
+        const sign = new THREE.Mesh(new THREE.BoxGeometry(8, 1, 0.2), M(0x2a3550)); sign.position.set(L.x, y0 + 6, L.z + S + 0.5); scene.add(sign);
+        for (const dx of [-gate / 2 - 0.6, gate / 2 + 0.6]) prop(scene, new THREE.BoxGeometry(1.2, 6.5, 1.2), 0x8a867c, L.x + dx, L.z + S, 3.25, 0.8);
+        prop(scene, new THREE.BoxGeometry(gate + 2.4, 0.8, 1.2), 0x8a867c, L.x, L.z + S, 6.2);   // gate arch
+        car(scene, L.x + 12, L.z + S + 10, 1.6, 0xf4efe4); car(scene, L.x - 14, L.z + S + 12, 0.3, 0x2a3550);
+        break;
+      }
+      case 'village': {   // v0.47: Harvest Hollow — farmhouses, two barns, a silo, the general store and fields
+        const homes = [[-26, -24], [-6, -30], [16, -26], [-30, 4], [30, 0]];
+        for (const [dx, dz] of homes) {
+          const w = 9 + r() * 2, d = 8 + r() * 1.5, col = [0xf4efe4, 0xf2d6a2, 0xe8d8c0, 0xdfe6ea][Math.floor(r() * 4)];
+          building(scene, L.x + dx, L.z + dz, w, d, 3.2, col, [0x8b2a1f, 0x4a6fa5, 0x5a8f5a, 0x6b5a3a][Math.floor(r() * 4)]);
+          houseInterior(scene, L.id + dx + '_' + dz, L.x + dx, L.z + dz, w, d, 3.2, col);
+        }
+        building(scene, L.x - 2, L.z + 4, 14, 10, 4, 0xe2c79a, 0x5a3a2a);   // general store
+        const y0 = heightAt(L.x - 2, L.z + 4) + 0.06;
+        for (const [fx, fz, k] of [[-7, 1, 'shelf'], [-3, 1, 'shelf'], [2, 1, 'shelf'], [3.5, 6.5, 'fridge'], [-7, 6, 'desk']]) furniture(scene, k, L.x - 2 + fx, y0, L.z + 4 + fz - 4, 0, 'village', L.id + 'store');
+        const st = new THREE.Mesh(new THREE.BoxGeometry(7, 0.9, 0.15), M(0x2f5a2f)); st.position.set(L.x - 2, heightAt(L.x - 2, L.z + 4) + 3.25, L.z + 9.2); scene.add(st);
+        for (const [dx, dz] of [[22, 26], [-24, 30]]) { building(scene, L.x + dx, L.z + dz, 13, 10, 5.5, 0x8b2a1f, 0x444444); crate(scene, id(), L.x + dx - 3, L.z + dz - 2, 'village'); crate(scene, id(), L.x + dx + 3, L.z + dz - 2, 'village'); }
+        prop(scene, new THREE.CylinderGeometry(3, 3, 13, 14), 0xc9c3b4, L.x + 36, L.z + 24, 6.5, 3);   // silo
+        prop(scene, new THREE.SphereGeometry(3.05, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0x9aa3ad, L.x + 36, L.z + 24, 13);
+        for (let row = 0; row < 7; row++) {   // fields: furrows with crops
+          const fz = L.z + 40 + row * 2.4;
+          prop(scene, new THREE.BoxGeometry(34, 0.25, 1.1), 0x6b4f33, L.x - 6, fz, 0.05);
+          for (let i = 0; i < 12; i++) prop(scene, new THREE.ConeGeometry(0.35, 0.9, 5), row % 2 ? 0x8fbf3a : 0xd4b25a, L.x - 21 + i * 2.8, fz, 0.6);
+        }
+        for (let i = 0; i < 14; i++) prop(scene, new THREE.BoxGeometry(3.2, 0.12, 0.12), 0x8a6a44, L.x - 26 + i * 3.6, L.z + 36, 0.8);   // fence rails
+        for (let i = 0; i < 4; i++) car(scene, L.x + 8 + i * 6, L.z + 14, 1.5 + (i % 2) * 0.2, [0x8a3b3b, 0x4a6fa5, 0xb0a070, 0x2f5a2f][i]);
         break;
       }
       case 'police': {
@@ -453,8 +520,9 @@ export const locationSystem = {
       // A horde waits in dangerous places when you arrive
       if (d < L.r + 60 && d > L.r + 30 && !L.faction && !L._spawned) {
         L._spawned = true;
-        const n = { military: 10, hospital: 10, mall: 8, lab: 6, town: 6, police: 8, apartment: 6, school: 7, city: 14, gunshop: 8, offices: 8, lodge: 6, radar: 8, bayou: 6, mill: 5 }[L.type] || 3;
-        spawnGroup(L.x, L.z, n, L.type === 'military' ? ['walker', 'runner', 'brute'] : ['walker', 'walker', 'runner']);
+        const n = { prison: 14, village: 3, military: 10, hospital: 10, mall: 12, lab: 6, town: 6, police: 8, apartment: 6, school: 7, city: 14, gunshop: 8, offices: 8, lodge: 6, radar: 8, bayou: 6, mill: 5 }[L.type] || 3;
+        const K = { military: ['walker', 'runner', 'brute', 'armored', 'armored'], prison: ['inmate', 'inmate', 'inmate', 'runner', 'brute'], village: ['walker', 'crawler'], mall: ['walker', 'walker', 'runner', 'screamer'] }[L.type] || ['walker', 'walker', 'runner'];
+        spawnGroup(L.x, L.z, n, K);
       }
       if (d > L.r + 200) L._spawned = false;
     }

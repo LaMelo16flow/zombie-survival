@@ -127,10 +127,33 @@ const EVENTS = [
     id: 'lastSignal', when: () => G.save.world.bosses?.colonel === 'dead' && G.save.world.bosses?.zero === 'dead',
     run: () => showChoice('Chapter 4 — The Last Signal', `A real voice cuts through the static — not the Helix machine this time. <i>"This is the 4th Recovery Group. We heard Fort Kessler and Helix Lab have gone quiet. One helicopter. It lands at the Radio Tower at dawn. Room for one."</i>`, [
       { label: 'Take the helicopter and leave', note: 'Ends your story here', fn: () => { flag('evac'); log('Chose to leave on the helicopter.'); } },
-      { label: 'Stay and rebuild', note: 'Your people need you', fn: () => { flag('stay'); karma(2); log('Chose to stay and rebuild.'); toast('Build a home: a base, 6 members and an ally.', 4); } },
-      { label: 'Give the frequency to every faction', note: 'Everyone learns help exists — and you stay', fn: () => { flag('stay'); flag('shared'); karma(5);
+      { label: 'Stay and rebuild', note: 'Your people need you', fn: () => { flag('stay'); flag('stayDay', day()); karma(2); log('Chose to stay and rebuild.'); toast('Build a home: a base, 6 members and an ally.', 4); } },
+      { label: 'Give the frequency to every faction', note: 'Everyone learns help exists — and you stay', fn: () => { flag('stay'); flag('stayDay', day()); flag('shared'); karma(5);
         for (const f of ['haven', 'wolves', 'order']) if (relation(f) !== 'gone') changeRep(f, 20); log('Shared the rescue frequency with every faction.'); } }
     ], { lock: true })
+  },
+  /* ---------- Chapter 5 — The Recovery Group (v0.47) ---------- */
+  {
+    id: 'recovery', when: () => has('stay') && day() >= (S().flags.stayDay || 0) + 2 && G.save.world.hour > 8 && G.save.world.hour < 18,
+    run: () => { flag('recoveryDay', day()); showChoice('Chapter 5 — The Recovery Group', `A dusty green truck stops on the road. A woman in clean fatigues steps out. <i>"Lieutenant Reyes, 4th Recovery Group. We're setting up a forward camp in Kessler County. Blackwater Prison has the walls we need, but it's full of the dead. You know this land. Will you help us?"</i>`, [
+      { label: 'Help them take Blackwater Prison', note: 'A big fight; they pay well', fn: () => { flag('recoveryAlly'); log('Agreed to help the 4th Recovery Group take Blackwater Prison.');
+        G.missions?.start({ title: 'Operation Blackwater', desc: 'Clear Blackwater Prison for the 4th Recovery Group.', type: 'clear', at: 'prison', count: 16, kinds: ['inmate', 'inmate', 'armored', 'runner', 'brute'], reward: { ammo: 30, meds: 3 }, xp: 400, done: 'Reyes radios in: "Blackwater is ours. Thank you."' }); } },
+      { label: 'Tell them to stay out of Kessler County', note: 'The factions will respect that', fn: () => { flag('independent'); for (const f of ['haven', 'wolves', 'order']) if (relation(f) !== 'gone') changeRep(f, 5); log('Told the Recovery Group to stay out of Kessler County.'); } },
+      { label: 'Ask what they really want', note: 'Reyes doesn\'t like the question', fn: () => { flag('suspicious');
+        log('Pressed Lt. Reyes on why the Recovery Group really came.');
+        setTimeout(() => showChoice('Lieutenant Reyes', `She hesitates. <i>"...Command wants Strain Zero. Helix Lab made it here. ${has('sample') || S().flags.cureDay ? 'And we hear you have a doctor who can turn it into a vaccine.' : 'If anyone finds a sample, it belongs to us.'} That's all I can say."</i>`, [{ label: 'I see' }]), 400); } }
+    ], { lock: true }); }
+  },
+  {
+    id: 'quarantine', when: () => S().done.recovery && day() >= (S().flags.recoveryDay || 0) + 3 && G.save.world.hour > 9 && G.save.world.hour < 17,
+    run: () => {
+      const cure = has('sample') || !!S().flags.cureDay;
+      showChoice('Chapter 5 — The Quarantine Order', `The radio crackles with an official voice. <i>"By order of the 4th Recovery Group, Kessler County is under quarantine. Every survivor group must register. Anyone bitten will be removed.${cure ? ' Dr. Okafor and all Strain Zero research will be handed over.' : ''}"</i><br><br>${has('recoveryAlly') ? 'Reyes adds quietly: "I\'m sorry. This came from above me."' : has('suspicious') ? 'So this is what they really wanted.' : 'Everyone is listening for what you do.'}`, [
+        { label: 'Register and comply', note: cure ? 'They take the cure research' : 'Their soldiers protect your people', fn: () => { flag('complied'); flag('endDay', day() + 2); if (cure) { flag('cureTaken'); karma(-2); } G.save.inv.meds += 4; G.save.inv.ammo += 20; log(cure ? 'Registered with the Recovery Group and handed over the cure research.' : 'Registered with the Recovery Group.'); } },
+        { label: 'Refuse and resist', note: 'Haven and the Order stand with you', fn: () => { flag('resisted'); flag('endDay', day() + 3); karma(2); for (const f of ['haven', 'order']) if (relation(f) !== 'gone') changeRep(f, 10); changeRep('wolves', -5); log('Refused the quarantine order.'); toast('Survive until day ' + (day() + 3) + ' with your base and people.', 4); } },
+        { label: 'Speak for every faction', note: 'Needs an ally', disabled: !G.save.factions.allies.length, fn: () => { flag('treaty'); flag('endDay', day() + 3); karma(3); for (const f of ['haven', 'wolves', 'order']) if (relation(f) !== 'gone') changeRep(f, 10); log('Spoke for every faction and forced the Recovery Group to negotiate.'); } }
+      ], { lock: true });
+    }
   },
   {
     id: 'siege', when: () => mine()?.base && day() >= 5 && !S().flags.siegeDone && G.save.world.hour > 20,
@@ -181,6 +204,10 @@ const ENDINGS = [
     text: () => `It happens on an ordinary evening: five fires, five camps, five people who would walk into the dark for you — and you for them. ${(G.save.people.list.filter(p => !p.dead && p.bond >= 60).map(p => esc(p.name)).slice(0, 5).join(', '))}. The world ended. You built a family anyway.` },
   { id: 'nobody', title: 'Nobody Left', when: () => { const ps = G.save.people?.list || []; return day() >= 10 && (G.save.people?.robbed || 0) >= 3 && !ps.some(p => !p.dead && p.bond >= 35); },
     text: () => 'You took what you wanted, from whoever had it. Now when people see you on the road, they run. You have full pockets and no one to share a fire with.' },
+  { id: 'flag', title: 'Under the Flag', when: () => has('complied') && day() >= (S().flags.endDay || 1e9),
+    text: () => `The Recovery Group's checkpoints go up on every road. You are safe, registered and counted. ${has('cureTaken') ? 'You never hear what they did with Dr. Okafor\'s research.' : 'Some nights you wonder who decides who is "removed".'}` },
+  { id: 'free', title: 'Free Kessler County', when: () => (has('resisted') || has('treaty')) && day() >= (S().flags.endDay || 1e9) && !!mine()?.base && (mine()?.members.length || 0) >= 3,
+    text: () => has('treaty') ? `Haven, the Wolves and the Order sit at one table for the first time, with ${esc(mine().name)} at its head. The Recovery Group signs a treaty and leaves the county to the people who survived it.` : `The Recovery Group's trucks turn back at the county line. ${esc(mine().name)} and its friends held. Kessler County belongs to the people who survived it.` },
   { id: 'lone', title: 'Lone Survivor', when: () => !mine() && day() >= 15,
     text: () => 'Fifteen days. No flag, no friends, no one to lose. You are still alive — and the road keeps going.' }
 ];
@@ -207,10 +234,15 @@ function hints() {
   if (has('cable') && !S().done.lab) h.push('Follow the cable to Helix Research Lab (south-west corner).');
   if (has('sample') && !S().done.cure) h.push('Bring the Strain Zero sample to Dr. Okafor.');
   if (S().flags.cureDay && day() < S().flags.cureDay) h.push(`Protect the vaccine work until day ${S().flags.cureDay}.`);
+  if (has('stay') && !S().done.recovery) h.push('Someone answered the rescue frequency. Expect visitors in a day or two.');
+  if (S().done.recovery && !S().done.quarantine) h.push('The 4th Recovery Group is setting up in Kessler County. Watch the radio.');
+  if ((has('resisted') || has('treaty')) && S().flags.endDay > day()) h.push(`Hold out until day ${S().flags.endDay}${mine()?.base ? '' : ' (you need a base and 3 people)'}.`);
+  for (const [id, n] of [['hollow', 'Ruth at Harvest Hollow (west)'], ['prison', 'Officer Price at Blackwater Prison (far south-east)'], ['mall', 'Dev at Eastgate Mall'], ['fort', 'Sgt. Okoye at Fort Kessler']])
+    if (G.save.world.discovered.includes(id) && !(G.save.places?.[id]?.stage >= 3)) h.push(`${n} needs help.`);
   return h;
 }
-const CHAPTERS = ['', 'Outbreak', 'Factions at War', 'The Source', 'The Last Signal'];
-function chapter() { return S().done.lastSignal ? 4 : (S().done.lab || has('cable') || has('truth')) ? 3 : (S().done.war || day() >= 3) ? 2 : 1; }
+const CHAPTERS = ['', 'Outbreak', 'Factions at War', 'The Source', 'The Last Signal', 'The Recovery Group'];
+function chapter() { return S().done.recovery ? 5 : S().done.lastSignal ? 4 : (S().done.lab || has('cable') || has('truth')) ? 3 : (S().done.war || day() >= 3) ? 2 : 1; }
 export function openJournal() {
   const L = S().log.slice().reverse().map(e => `<div class="row"><span>Day ${e.day}</span><span style="text-align:right;max-width:75%">${e.text}</span></div>`).join('') || '<p>Nothing yet.</p>';
   const tm = G.missions?.tracked();

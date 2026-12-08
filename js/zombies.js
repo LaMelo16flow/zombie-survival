@@ -23,6 +23,7 @@ const KINDS = {
   armored:  { hp: 120, speed: 1.3, chase: 3.0, dmg: 14, shirts: [0x2a3550, 0x252f45, 0x2a3550, 0x303a55], skin: 0x8a9a7a, look: { hairStyle: 'buzz', outfit: 'vest', headwear: 'helmet', hatColor: 0x2a3040, vest: 0x2a3550 }, armored: true },
   frozen:   { hp: 70, speed: 1.1, chase: 2.8, dmg: 12, shirts: [0xdfe9f4, 0xb8c8d8, 0xc4d4e0, 0xa8bccc], skin: 0xb8d4e8, look: { hairStyle: 'short', hair: 0xf4f8fc } },
   drowned:  { hp: 45, speed: 1.5, chase: 3.6, dmg: 10, shirts: [0x3a5a4a, 0x2a4a5a, 0x4a5a3a, 0x3a4a4a], skin: 0x6a9a8a, look: { hairStyle: 'long', hair: 0x2a3a2a } },
+  inmate:   { hp: 45, speed: 1.6, chase: 3.5, dmg: 10, shirts: [0xe0702a, 0xd8662a, 0xe87a30, 0xcf6228], skin: 0x9aab8a, look: { pants: 0xe0702a, outfit: 'tee', hairStyle: 'buzz' } },
   spitter:  { hp: 35, speed: 1.2, chase: 2.6, dmg: 6, shirts: [0x8a8a3a, 0x6a7a2a, 0x9a8a4a, 0x7a6a3a], skin: 0xb5c95a, thin: true, look: { hairStyle: 'buzz', hair: 0x3a3a1a }, special: 'spit' },
   crawler:  { hp: 25, speed: 0.9, chase: 2.4, dmg: 8, shirts: [0x5a4a3a, 0x4a4a4a, 0x6a5a4a, 0x3a3a3a], skin: 0x8a9a7a, crawl: true }
 };

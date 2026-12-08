@@ -553,6 +553,56 @@ section('weapons', async () => {
   check(await js(() => __z.pos.z) - z0 > 0.5, 'a spear thrust pushes the zombie back', (await js(() => __z.pos.z) - z0).toFixed(2) + ' m');
 });
 
+
+// ---------------------------------------------------------------- v0.47 places, quests, chapter 5
+section('places', async () => {
+  await js(() => { for (const id of ['wake', 'hospital', 'armory', 'war', 'revenge', 'signal', 'lab', 'cure', 'lastSignal', 'siege', 'recovery', 'quarantine']) G.save.story.done[id] ||= 1; });
+  // the prison's walls stop you, the gate lets you in
+  const pr = await js(() => ({ wall: __W.blockedAt(555 + 20, 700 - 38, 0.4), gate: __W.blockedAt(555, 700 + 38, 0.4), side: __W.blockedAt(555 - 38, 700, 0.4) }));
+  check(pr.wall && pr.side && !pr.gate, 'Blackwater Prison: solid walls, an open gate', JSON.stringify(pr));
+  // each quest: walk up to the giver, take the mission, finish it, make the choice
+  for (const [id, x, z] of [['hollow', -545, 150], ['prison', 555, 700], ['mall', 330, 20], ['fort', 310, -290]]) {
+    await js(([x, z]) => { T.reset(); G.save.factions.player = null; G.player.pos.set(x, __W.heightAt(x, z + 40), z + 40); }, [x, z]);
+    await step(1);
+    const t = await useNear(/^Talk to .*\(quest\)/, { maxD: 120 });
+    const took = await js(() => { const b = [...document.querySelectorAll('#modal button')].find(b => /do it/i.test(b.textContent)); b?.click(); return !!b; });
+    const m = await js(id => G.save.missions.active.find(m => m.place === id), id);
+    check(!!t && took && !!m, `${id}: the quest giver offers a mission`, m?.title || t?.lab || 'no giver');
+    if (!m) continue;
+    await js(id => { const m = G.save.missions.active.find(m => m.place === id); G.missions.complete(m); }, id);
+    await page.waitForTimeout(2600); await step(0.2);
+    const ch = await js(() => [...document.querySelectorAll('#modal [data-c]')].map(b => ({ t: b.textContent.trim().slice(0, 40), off: b.disabled })));
+    check(ch.length >= 3, `${id}: finishing it asks you to decide`, ch.map(c => c.t).join(' | '));
+    const k0 = await js(() => JSON.stringify([G.save.karma, G.save.factions.rep]));
+    await js(() => { const b = [...document.querySelectorAll('#modal [data-c]')].find(b => !b.disabled); b.click(); });
+    await step(0.2);
+    const after = await js(id => ({ stage: G.save.places[id].stage, k: JSON.stringify([G.save.karma, G.save.factions.rep]) }), id);
+    check(after.stage === 3 && after.k !== k0, `${id}: your choice changes karma or reputation`);
+    await js(() => { G.lockModal = false; document.getElementById('modal').classList.add('hidden'); });
+  }
+});
+
+section('chapter5', async () => {
+  await js(() => { for (const id of ['wake', 'hospital', 'armory', 'war', 'revenge', 'signal', 'lab', 'cure', 'lastSignal', 'siege']) G.save.story.done[id] ||= 1; });
+  await js(() => { T.reset(); const f = G.save.story.flags; f.stay = true; f.stayDay = G.save.world.day; G.save.world.day += 2; G.save.world.hour = 10; delete G.save.story.done.recovery; delete G.save.story.done.quarantine; });
+  await step(3);
+  const t1 = await js(() => document.querySelector('#modal h2, #modal .choice-title, #modal')?.innerText.slice(0, 60));
+  check(/Recovery Group/.test(t1 || ''), 'Chapter 5 starts two days after you choose to stay', (t1 || '').replace(/\s+/g, ' '));
+  await js(() => document.querySelector('#modal [data-c="0"]').click()); await step(0.5);
+  check(await js(() => !!G.save.missions.active.find(m => m.title === 'Operation Blackwater')), 'helping Reyes starts "Operation Blackwater" at the prison');
+  await js(() => { G.lockModal = false; document.getElementById('modal').classList.add('hidden'); G.save.world.day += 3; G.save.world.hour = 11; });
+  await step(3);
+  const t2 = await js(() => document.querySelector('#modal')?.innerText.slice(0, 80));
+  check(/Quarantine/.test(t2 || ''), 'three days later the Quarantine Order comes', (t2 || '').replace(/\s+/g, ' ').slice(0, 50));
+  await js(() => document.querySelector('#modal [data-c="1"]').click()); await step(0.3);
+  check(await js(() => G.save.story.flags.resisted && G.save.story.flags.endDay > G.save.world.day), 'refusing sets a day you must hold out until');
+  const end = await js(() => { G.lockModal = false; document.getElementById('modal').classList.add('hidden');
+    G.save.factions.player = { name: 'Test Crew', color: '#d84', ideology: 'survivors', base: 'farm', members: [{}, {}, {}], stock: { food: 0, water: 0 }, founded: 1 };
+    G.save.world.day = G.save.story.flags.endDay; return true; });
+  await step(3);
+  check(await js(() => G.save.story.endings.includes('free')), 'holding out with a base and 3 people reaches the "Free Kessler County" ending', await js(() => G.save.story.endings.join(',')));
+});
+
 // ---------------------------------------------------------------- run
 for (const [name, f] of Object.entries(sections)) {
   if (only && !only.includes(name)) continue;
