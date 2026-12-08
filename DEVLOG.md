@@ -65,6 +65,10 @@ Every round follows the same loop: **playtest → pick the biggest problems → 
 - `tools/playtest.mjs` (menus and screens): all checks pass, no console errors.
 - The Windows app opens to the title screen with no errors (tested as a Linux build of the same app).
 
+**Videos** (not stored in the repo because of their size)
+- **Trailer**, vertical 1080×1920, 19 s: new zombies, new weapons, new places, the new chapter.
+- **Dev log**, 1920×1080, 2 min: everything above, narrated by Alan Ace.
+
 ---
 
 ## v0.46 — Four difficulty levels, death penalties, faster and easier on phones
