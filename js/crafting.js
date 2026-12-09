@@ -59,12 +59,22 @@ const has = needs => Object.entries(needs).every(([k, v]) => (G.save.inv[k] || 0
 const stationNear = st => !st || (G.nearStation && G.nearStation(st));
 const CATS = ['Basics', 'Weapons', 'Upgrades', 'Armour', 'Medicine', 'Materials', 'Cooking'];
 
+// "Missing 2 Cloth", "Missing 1 Herbs, 2 Cloth", or the station you still need
+function missingText(r, okStation) {
+  const short = Object.entries(r.needs).filter(([k, v]) => (G.save.inv[k] || 0) < v).map(([k, v]) => `${v - (G.save.inv[k] || 0)} ${nameOf(k)}`);
+  if (r.cond && !r.cond()) short.push('lake water');
+  if (short.length) return 'Missing ' + short.slice(0, 2).join(', ') + (short.length > 2 ? '…' : '');
+  return okStation ? 'Craft' : 'Needs ' + STATION_NAME[r.station];
+}
 let tab = 'Basics';
-export function openCrafting(focus) {
+export function openCrafting(focus, tabName) {
+  if (tabName) tab = tabName;
   if (focus) tab = { bench: 'Weapons', forge: 'Weapons', fire: 'Cooking', smoke: 'Cooking', tanning: 'Materials' }[focus] || tab;
   const inv = G.save.inv;
   if (tab === 'Upgrades') return openUpgrades();
-  const list = RECIPES.filter(r => r.cat === tab && !(r.have && r.have()));
+  // v0.50: what you can make right now comes first, then what needs a station, then what's missing materials
+  const rank = r => { const m = has(r.needs) && (!r.cond || r.cond()), st = stationNear(r.station); return m && st ? 0 : m ? 1 : 2; };
+  const list = RECIPES.filter(r => r.cat === tab && !(r.have && r.have())).sort((a, b) => rank(a) - rank(b));
   const CAT_IC = { Basics: 'cloth', Weapons: 'bat', Upgrades: 'hammer', Armour: 'shield', Medicine: 'meds', Materials: 'wood', Cooking: 'meat' };
   const cards = list.map(r => {
     const okStation = stationNear(r.station), okMat = has(r.needs) && (!r.cond || r.cond()), ok = okStation && okMat;
@@ -72,7 +82,7 @@ export function openCrafting(focus) {
       + (r.cond && !r.cond() ? '<span class="no">Lake water</span>' : '')
       + (r.station ? `<span class="st ${okStation ? 'ok' : 'no'}">${STATION_NAME[r.station]}${okStation ? '' : ' needed'}</span>` : '');
     return `<div class="kit-recipe${ok ? ' ready' : ''}"><div class="kit-recipe-h"><span class="kit-ic">${icon(CAT_IC[r.cat] || 'hammer')}</span><b>${r.name}</b></div>
-      <div class="kit-need">${chips}</div><button class="${ok ? 'primary' : ''}" data-r="${RECIPES.indexOf(r)}" ${ok ? '' : 'disabled'}>${ok ? 'Craft' : 'Missing items'}</button></div>`;
+      <div class="kit-need">${chips}</div><button class="${ok ? 'primary' : ''}" data-r="${RECIPES.indexOf(r)}" ${ok ? '' : 'disabled'}>${ok ? 'Craft' : missingText(r, okStation)}</button></div>`;
   }).join('') || '<p class="kit-dim">Nothing new to craft here — you own everything in this list.</p>';
   showHub('craft', `<div class="kit-craft"><div class="kit-head"><h2>Crafting</h2>
     <div class="kit-cats">${CATS.map(c => `<button class="${c === tab ? 'on' : ''}" data-t="${c}">${icon(CAT_IC[c] || 'hammer')}${c}</button>`).join('')}</div></div>
@@ -100,7 +110,7 @@ function openUpgrades() {
     const now = Math.round(w.dmg * upgDmg(inv, id)), next = Math.round(w.dmg * (1 + 0.15 * (lvl + 1)));
     return `<div class="kit-recipe${ok ? ' ready' : ''}"><div class="kit-recipe-h"><span class="kit-ic">${icon(kind === 'gun' ? 'ammo' : 'bat')}</span><b>${w.name} <span class="kit-stars">${stars}</span></b></div>
       <p class="kit-dim">Damage ${now}${max ? '' : ` → ${next}`}${kind === 'gun' && !max ? ', fires faster' : ''}</p>
-      <div class="kit-need">${chips}</div><button class="${ok ? 'primary' : ''}" data-up="${id}" ${ok ? '' : 'disabled'}>${max ? 'Maxed' : ok ? 'Upgrade' : 'Missing items'}</button></div>`;
+      <div class="kit-need">${chips}</div><button class="${ok ? 'primary' : ''}" data-up="${id}" ${ok ? '' : 'disabled'}>${max ? 'Maxed' : ok ? 'Upgrade' : missingText({ needs: cost, station: 'bench' }, atBench)}</button></div>`;
   }).join('') || '<p class="kit-dim">Craft or find a weapon first.</p>';
   showHub('craft', `<div class="kit-craft"><div class="kit-head"><h2>Upgrades</h2>
     <div class="kit-cats">${CATS.map(c => `<button class="${c === tab ? 'on' : ''}" data-t="${c}">${icon(CAT_IC2[c] || 'hammer')}${c}</button>`).join('')}</div></div>

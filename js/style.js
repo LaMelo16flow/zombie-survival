@@ -78,7 +78,7 @@ export class Outline {
         void main(){
           vec4 c = texture2D(tColor, vUv);
           float D = lin(vUv);
-          float w = clamp(1.1 - D / 80.0, 0.6, 1.1);            // thin lines, a touch thicker up close
+          float w = clamp(1.6 - D / 25.0, 0.6, 1.6);            // v0.50: bolder ink up close (characters), thin far away
           float e = 0.0;
           e = max(e, abs(lin(vUv + vec2(px.x * w, 0.0)) - D));
           e = max(e, abs(lin(vUv - vec2(px.x * w, 0.0)) - D));
@@ -90,7 +90,7 @@ export class Outline {
           vec3 col = mix(vec3(l), c.rgb, 1.2);
           col = (col - 0.5) * 1.04 + 0.52;
           col *= tint;                                                   // time-of-day grade: golden hours warm, nights cool
-          col = mix(col, ink * (0.75 + night * 0.5), edge * 0.55);
+          col = mix(col, ink * (0.75 + night * 0.5), edge * mix(0.85, 0.55, smoothstep(6.0, 30.0, D)));
           vec2 vq = vUv - 0.5; col *= 1.0 - vig * pow(clamp(length(vq) * 1.45, 0.0, 1.0), 2.4);   // soft vignette
           gl_FragColor = vec4(max(col, 0.0), 1.0);
           #include <colorspace_fragment>

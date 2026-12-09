@@ -659,9 +659,9 @@ section('v049', async () => {
 
   // rescue: zombies circle a survivor; clear them and come close to save them
   const r0 = await js(() => { T.reset(); T.arena(); const P = G.player.pos; G.save.world.rescues = 0;
-    const r = G.startRescue({ x: P.x, z: P.z + 30 }); window.__r = r; return { n: r.zs.length, drift: r.zs.every(z => z.drift) }; });
+    const sx = P.x, sz = P.z + 30; P.x += 90; const r = G.startRescue({ x: sx, z: sz }); window.__r = r; return { n: r.zs.length, drift: r.zs.every(z => z.drift) }; });
   check(r0.n === 7 && r0.drift, 'a rescue puts 7 zombies around the survivor', r0.n);
-  await js(() => G.player.pos.x += 90); await step(4);   // out of their sight
+  await step(4);   // you are 90 m away, out of their sight
   const ring = await js(() => Math.max(...__r.zs.map(z => Math.hypot(z.pos.x - __r.x, z.pos.z - __r.z))));
   check(ring < 12, 'the zombies stay around the survivor instead of wandering off', ring.toFixed(1) + ' m');
   await js(() => { for (const z of __r.zs) __Z.hitZombie(z, 9999, z.pos.x, z.pos.z - 1); G.player.pos.set(__r.x, __W.heightAt(__r.x, __r.z - 6), __r.z - 6); });
@@ -710,6 +710,36 @@ section('v049', async () => {
     G.player.pos.set(h.x, __W.heightAt(h.x, h.z) + 0.1, h.z); I.updateInteriors(); const a = G.indoors;
     G.player.pos.set(h.x + h.hw + 6, G.player.pos.y, h.z); I.updateInteriors(); return { a, b: G.indoors }; });
   check(ind && ind.a && !ind.b, 'inside a house the game knows you are indoors (closer camera)', JSON.stringify(ind));
+});
+
+// ---------- v0.50: new melee moves, crafting says what's missing, HUD bars and settings ----------
+section('v050', async () => {
+  // attack while sprinting = leap strike (it covers ground)
+  await js(() => { T.reset(); T.arena(); G.save.inv.melee = 'machete'; if (!G.save.inv.ownedMelee.includes('machete')) G.save.inv.ownedMelee.push('machete'); G.save.stats.stamina = 100; });
+  const z0 = await js(() => { const z = T.zombie('walker', 5); z.maxHp = z.hp = 999; z.atkCd = 99; z.k = { ...z.k, speed: 0, chase: 0 }; return z.pos.z; });
+  await page.keyboard.down('ShiftLeft'); await page.keyboard.down('KeyW'); await step(0.5);
+  let name = null; await page.keyboard.down('KeyF'); for (let i = 0; i < 6; i++) { await step(1 / 30); name = name || await js(() => G.meleeState?.()?.m?.name); } await page.keyboard.up('KeyF');
+  await page.keyboard.up('KeyW'); await page.keyboard.up('ShiftLeft'); await step(1);
+  check(name === 'Leap strike', 'attacking while sprinting does a leap strike', name);
+  // attack next to a crawling zombie = execution (kills it)
+  const ex = await js(() => { T.reset(); T.arena(); G.save.stats.stamina = 100; const z = T.zombie('walker', 1.3); z.k = { ...z.k, crawl: true, speed: 0, chase: 0 }; z.maxHp = 200; z.hp = 150; z.atkCd = 99; window.__ez = z; return 1; });
+  let en = null; await page.keyboard.down('KeyF'); for (let i = 0; i < 6; i++) { await step(1 / 30); en = en || await js(() => G.meleeState?.()?.m?.name); } await page.keyboard.up('KeyF'); await step(1.2);
+  check(en === 'Execution' && await js(() => !__ez.alive), 'attacking a zombie on the ground finishes it with an execution', en);
+  // crafting names what is missing, and ready recipes come first
+  const cr = await js(async () => { T.reset(); const C = await import('./js/crafting.js'); G.save.inv.cloth = 0; G.save.inv.herbs = 0; G.save.inv.water = 5; C.openCrafting(null, 'Basics'); await new Promise(r => setTimeout(r, 50));
+    const btns = [...document.querySelectorAll('.kit-recipe button')].map(b => b.textContent); (await import('./js/ui.js')).closeModal(); return btns; });
+  check(cr.some(t => /^Missing \d+ Cloth/.test(t)), 'a recipe you cannot make says what is missing ("Missing 2 Cloth")', cr[0]);
+  const cr2 = await js(async () => { const C = await import('./js/crafting.js'); G.save.inv.cloth = 5; C.openCrafting(null, 'Basics'); await new Promise(r => setTimeout(r, 50));
+    const first = document.querySelector('.kit-recipe'); const ok = first?.classList.contains('ready'); (await import('./js/ui.js')).closeModal(); return ok; });
+  check(cr2, 'recipes you can make right now are listed first');
+  // HUD: health is a bar with its number; settings change the HUD size and mirror the touch layout
+  await js(() => { G.save.stats.hp = 37; G.save.stats.maxHp = 100; }); await step(0.2);
+  const hud = await js(() => ({ shown: document.querySelector('.gauge[data-k=hp] b')?.textContent, hp: Math.ceil(G.save.stats.hp) }));
+  check(+hud.shown === hud.hp && hud.hp < 45, 'the health bar shows your health as a number', hud.shown);
+  const set = await js(async () => { const S = await import('./js/settings.js'); S.settings.hudScale = 1.2; S.settings.lefty = true; S.applyUI();
+    const a = getComputedStyle(document.documentElement).getPropertyValue('--hud-scale').trim(), b = document.body.classList.contains('lefty');
+    S.settings.hudScale = 1; S.settings.lefty = false; S.applyUI(); return { a, b }; });
+  check(set.a === '1.2' && set.b, 'HUD size and left-handed controls apply at once', JSON.stringify(set));
 });
 
 section('chapter5', async () => {

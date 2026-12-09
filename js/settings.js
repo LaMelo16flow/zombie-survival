@@ -9,7 +9,7 @@ import { DIFFICULTY } from './difficulty.js';
 */
 const KEY = 'deadground.settings';
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
-export const settings = Object.assign({ quality: 'auto', outlines: true, sens: 1, invertY: false, fps: false, tips: true, voices: true, cinematic: true }, load());
+export const settings = Object.assign({ quality: 'auto', outlines: true, sens: 1, invertY: false, fps: false, tips: true, voices: true, cinematic: true, hudScale: 1, lefty: false, shake: true }, load());
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch {} };
 
 const LEVELS = ['low', 'medium', 'high'];
@@ -73,12 +73,15 @@ export function openGameSettings(back) {
     <h3>Show FPS</h3><div class="tabs">${opt('fps', false, 'Off')}${opt('fps', true, 'On')}</div>
     <h3>Voices</h3><div class="tabs">${opt('voices', true, 'On')}${opt('voices', false, 'Off')}</div>
     <h3>Cinematic conversations</h3><div class="tabs">${opt('cinematic', true, 'On')}${opt('cinematic', false, 'Off')}</div>
+    <h3>HUD size</h3><div class="tabs">${opt('hudScale', 0.85, 'Small')}${opt('hudScale', 1, 'Normal')}${opt('hudScale', 1.2, 'Large')}</div>
+    ${isTouch ? `<h3>Controls</h3><div class="tabs">${opt('lefty', false, 'Right-handed')}${opt('lefty', true, 'Left-handed (mirrored)')}</div>` : ''}
+    <h3>Screen shake</h3><div class="tabs">${opt('shake', true, 'On')}${opt('shake', false, 'Off')}</div>
     <h3>Tutorial tips</h3><div class="tabs">${opt('tips', true, 'On')}${opt('tips', false, 'Off')}</div>
     <button class="primary" id="st-back">Done</button></div>`);
   document.querySelectorAll('[data-set]').forEach(b => b.onclick = () => {
     const k = b.dataset.set, v = JSON.parse(b.dataset.v); settings[k] = v; save();
     if (k === 'quality') { level = v === 'auto' ? (isTouch ? 'medium' : 'high') : v; applyGraphics(); }
-    fpsCounter(); openGameSettings(back);
+    fpsCounter(); applyUI(); openGameSettings(back);
   });
   document.querySelectorAll('[data-diff]').forEach(b => b.onclick = () => {
     if (b.dataset.diff === 'nightmare' && !confirmNightmare(b)) return;   // one-way: ask twice
@@ -88,4 +91,9 @@ export function openGameSettings(back) {
   document.getElementById('st-back').onclick = () => back ? back() : closeModal();
 }
 
-export function initSettings() { applyGraphics(); fpsCounter(); }
+// v0.50: HUD size, mirrored touch layout for left thumbs
+export function applyUI() {
+  document.documentElement.style.setProperty('--hud-scale', settings.hudScale || 1);
+  document.body.classList.toggle('lefty', !!settings.lefty);
+}
+export function initSettings() { applyGraphics(); fpsCounter(); applyUI(); }

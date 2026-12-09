@@ -327,6 +327,7 @@ export const buildingSystem = {
     G.nearStation = type => placed.some(r => r.data.type === type && Math.hypot(r.data.x - G.player.pos.x, r.data.z - G.player.pos.z) < 4.5);
     G.save.builds = G.save.builds || [];
     for (const b of G.save.builds) spawnPiece(b);
+    G.spawnBuild = d => { const data = { id: Date.now() + Math.random(), rot: 0, hp: PIECES[d.type].hp, ...d }; G.save.builds.push(data); return spawnPiece(data); };   // tests and trailer footage
     bar = document.createElement('div'); bar.id = 'buildbar'; bar.className = 'hidden';
     document.body.appendChild(bar);
     addTouchButton('BUILD', 'build', true);

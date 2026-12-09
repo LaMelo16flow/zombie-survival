@@ -103,6 +103,10 @@ export function startRescue(at) {
 export function endRescue() { if (rescue) { for (const z of rescue.zs) z.drift = null; const sn = liveNpc(rescue.pid); if (sn) sn.cornered = false; } rescue = null; G.rescueTarget = null; if (G.save?.world) G.save.world.rescue = null; }
 function updateRescue() {
   const P = G.player.pos, d = Math.hypot(rescue.x - P.x, rescue.z - P.z);
+  // v0.50: the survivor may only appear in the world after the rescue starts (when you're far away),
+  // so keep them holding out until you arrive; once you've been close, let them fight and flee normally
+  if (d < 25) rescue.met = true;
+  const sn = liveNpc(rescue.pid); if (sn) sn.cornered = !rescue.met;
   const left = rescue.zs.filter(z => z.alive && Math.hypot(z.pos.x - rescue.x, z.pos.z - rescue.z) < 18).length;
   if (left === 0 && d < 14) {
     const p = G.people?.person(rescue.pid);

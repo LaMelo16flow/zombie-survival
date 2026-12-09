@@ -79,14 +79,15 @@ function updateDamageNumbers(dt) {
 }
 
 /* ---------- Status bars ---------- */
-// Health is the ring around your portrait; food, water and stamina are small rings beside it.
-const GAUGES = [['hunger', 'Food', 'var(--food)', 'food'], ['thirst', 'Water', 'var(--water)', 'water'], ['stamina', 'Stamina', 'var(--stam)', 'bolt'], ['warmth', 'Warmth', '#bfe3ff', 'snow']];
+// v0.50: slanted bars, each with its own icon (shape, not only colour): health (with its number), food, water, stamina, warmth.
+// Food and water step back (dim) while they're above 60%; stamina and warmth hide when full.
+const GAUGES = [['hp', 'Health', 'var(--hp)', 'heart'], ['hunger', 'Food', 'var(--food)', 'food'], ['thirst', 'Water', 'var(--water)', 'water'], ['stamina', 'Stamina', 'var(--stam)', 'bolt'], ['warmth', 'Warmth', '#bfe3ff', 'snow']];
 const gEls = {};
 export function initHUD() {
   const wrap = $('bars'); wrap.innerHTML = '';
   for (const [k, label, color, ic] of GAUGES) {
     const g = document.createElement('div'); g.className = 'gauge'; g.title = label; g.style.setProperty('--c', color);
-    g.innerHTML = icon(ic); wrap.appendChild(g); gEls[k] = g;
+    g.innerHTML = icon(ic) + '<i></i>' + (k === 'hp' ? '<b></b>' : ''); g.dataset.k = k; wrap.appendChild(g); gEls[k] = g;
   }
   $('initial').textContent = (G.save.player.name || 'S')[0].toUpperCase();
   $('hubbtn').onclick = () => openHub();
@@ -159,8 +160,11 @@ export function updateHUD(dt) {
   if (bannerTimer > 0) { bannerTimer -= dt; if (bannerTimer <= 0) $('banner').classList.remove('on'); }
   const st = G.save.stats;
   for (const [k] of GAUGES) {
-    const f = Math.max(0, Math.min(1, (st[k] ?? 100) / 100)), g = gEls[k];
-    g.style.setProperty('--v', (f * 100) + '%'); g.classList.toggle('low', f < 0.2); if (k === 'stamina' || k === 'warmth') g.classList.toggle('full', f > 0.99);
+    const f = Math.max(0, Math.min(1, k === 'hp' ? st.hp / st.maxHp : (st[k] ?? 100) / 100)), g = gEls[k];
+    g.style.setProperty('--v', (f * 100) + '%'); g.classList.toggle('low', f < (k === 'hp' ? 0.25 : 0.2));
+    if (k === 'stamina' || k === 'warmth') g.classList.toggle('full', f > 0.99);
+    if (k === 'hunger' || k === 'thirst') g.classList.toggle('ok', f > 0.6);
+    if (k === 'hp') { const n = Math.ceil(st.hp); if (g._n !== n) { g._n = n; g.lastChild.textContent = n; } }
   }
   $('portrait').style.setProperty('--hp-p', (st.hp / st.maxHp * 100) + '%');
   $('portrait').classList.toggle('low', st.hp / st.maxHp < 0.25);

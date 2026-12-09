@@ -101,7 +101,7 @@ function pickKind(x = 0, z = 0) {
 function setFlash(zb, on) {
   zb.mesh.traverse(o => { if (o.isMesh) { if (on) { o.userData.m = o.userData.m || o.material; o.material = hitMat; } else if (o.userData.m) o.material = o.userData.m; } });
 }
-const hitMat = new THREE.MeshBasicMaterial({ color: 0xff3020 });
+const hitMat = new THREE.MeshBasicMaterial({ color: 0xfff3e6 });   // v0.50: a white anime hit flash
 
 function loseLimb(zb, fromX, fromZ) {
   const p = zb.mesh.userData.parts; if (!p) return;
@@ -132,7 +132,7 @@ export function hitZombie(zb, dmg, fromX, fromZ, knock = 4, o = {}) {
   }
   if (zb.k.armored) dmg *= dmg >= 45 ? 0.85 : 0.4;          // riot gear: only heavy hits get through
   if (zb.boss) { knock *= 0.1; dmg *= zb.boss.dmgMul?.(zb) ?? 1; }
-  zb.hp -= dmg; zb.hitFlash = 0.12; setFlash(zb, true); sfx.hit(o.kind || 'blunt');
+  zb.hp -= dmg; zb.hitFlash = 0.07; setFlash(zb, true); sfx.hit(o.kind || 'blunt');
   // v0.49: blood sprays onto a wall right behind the zombie
   { const dx = zb.pos.x - fromX, dz = zb.pos.z - fromZ, l = Math.hypot(dx, dz) || 1, hy0 = zb.pos.y + 1.1, ux = dx / l, uz = dz / l;
     for (let t = 0.5; t <= 1.8; t += 0.1) { const x = zb.pos.x + ux * t, z = zb.pos.z + uz * t; if (!solidAt(x, hy0, z)) continue;

@@ -7,6 +7,76 @@ Every round follows the same loop: **playtest → pick the biggest problems → 
 
 ---
 
+## v0.50 — Anime UI, sharper attacks, anime faces, a real trailer
+
+**Why:** Melo said the trailer was too short and asked for a better UI and UX. Then he asked for better attack animations and character design. His choices: a 90 s to 2 min trailer in 16:9; all four UI areas (HUD, phone controls, menus, backpack and crafting) in a bold anime style; new looks for the player, zombies and survivors in a more detailed anime style; and swings that look less stiff, hits that feel stronger, and more moves. All in one release.
+
+Before the UI work I had a research report made on game HUDs, touch controls, anime game interfaces (Persona 5, Zenless Zone Zero, Genshin Impact) and indie trailer structure (Derek Lieu, Steam's trailer guidance). Several things it recommends were already in the game: a floating joystick, tracking each finger separately, sprinting when you push the stick to the edge, and room for the iPhone notch.
+
+**Attacks**
+- The swing now starts in the legs. During the wind-up you sink and coil away from the target; on the strike the front foot steps in and the hips drive through. Afterwards the body follows through a little and settles. Before, only the arm moved and the legs stayed planted.
+- The blade arrives faster (a sharp ease-out instead of a smooth curve), and the joints snap during the strike instead of being smoothed.
+- The swing trail is a thin crescent at the blade tip, thickest in the middle of the swing. Before, it was a large flat white disc.
+- Zombies flash white for a moment when hit, like an anime hit flash. Before, they turned solid red.
+- **New: Leap strike.** Attack while sprinting and you jump in and chop down, covering about 3 m.
+- **New: Execution.** Attack next to a zombie on the ground (a crawler, one that lost a leg, or a staggered one that's nearly dead) and you kneel and finish it. It plays in slow motion.
+- These join the moves that were already there: a 3 to 5 hit combo for each weapon type, a heavy attack, a special (light, light, heavy), a shove while blocking, a counter after a roll, and a plunge from a jump.
+
+**Characters**
+- Living people have anime eyes:
+  - tall whites and a big iris that is darker under the lid
+  - two catch-lights
+  - a thick upper lash line with a flick at the outer corner
+- Noses and mouths are smaller, cheeks are lightly blushed, and heads are a little bigger (anime proportions). Zombies keep their old heads.
+- Most hairstyles (short, spiky, long, ponytail, bun, braids) have a fringe of pointed locks and a shine band across the top.
+- Survivors carry a pouch on their belt.
+- Zombies:
+  - blood runs down in drips instead of the old round blobs
+  - about 4 in 10 have a bite wound with ribs showing
+- The ink outlines are bolder up close, so characters read like cel art; far away they stay thin.
+
+**UI: a "manga panel" look**
+- Panels, the hub, crafting and story choices are now white paper with thick ink borders, a halftone dot pattern in the corner and a red tab under each heading.
+- Buttons are slanted blocks with a hard shadow.
+- There is one accent colour, signal red. Food, water, stamina and health keep their own colours, and each also has its own icon.
+- New fonts: Dela Gothic One for headings, big numbers and the logo; M PLUS Rounded 1c for everything you read. Both are free (SIL Open Font License, see `assets/fonts/OFL.txt`).
+  - The fonts ship with the game. Before, the font came from Google's servers, so the Windows app showed a fallback font when offline.
+- **HUD:**
+  - Health is a slanted bar with your health number on it. A lighter "ghost" piece shows what you just lost and drains away after a moment.
+  - Food, water, stamina and warmth are thinner bars, each with its own icon. Food and water fade back while they're above 60%.
+  - The minimap, hub button, clock, toasts, banners, mission panel and prompts all got the same ink-and-paper style.
+- **Phone controls:** ink buttons with a paper ring; the attack button is the red one; the Use button pops when something is in reach.
+- **Crafting:**
+  - Recipes you can make right now come first, then ones that need a station, then ones you're short on.
+  - The button now says what's missing ("Missing 2 Cloth", "Needs Workbench") instead of "Missing items".
+  - Each ingredient chip has a ✓ or ✕, so it doesn't rely on colour alone.
+- **New settings:** HUD size (Small, Normal, Large), left-handed phone controls (the joystick and buttons swap sides), and screen shake on or off.
+
+**Not done yet** (also in the research, left for another round): left-side tabs and a tap-to-see item card in the backpack, a quick-craft wheel, a colour-blind mode for minimap markers, and a text size option.
+
+**Trailer**
+- The new trailer is 1:45, 16:9 at 1920×1080. The v0.49 trailer was 18 seconds, vertical.
+- It follows the structure from the research: it opens on combat (blood on a wall, then a horde walking out of the dark), then shows the title, walking into town, a rescue, a combat montage (leap strike, execution, katana, sledgehammer slam, shotgun, spitter), the camps and open world, wildlife, building a base, and a HORDE NIGHT climax. It ends on "PLAY FREE NOW · Browser · iPhone · Windows".
+- Alan Ace narrates it in one take: seven short lines, with captions for people watching without sound.
+- The music is generated from scratch for the trailer: a hit on each cut of the opening, a slam on the title, a slow build, drums, a faster climax, and a final hit on the end card. It drops under the voice.
+- Almost all of the footage is new for this version, with the HUD off. A few world shots (cars, the prison, the town from above, the mall inside) are from earlier versions and don't show any UI.
+
+**Tested**
+- `tools/mechanics.mjs` checks 154 rules, and all pass. New checks:
+  - attacking while sprinting does a leap strike
+  - attacking a zombie on the ground finishes it
+  - crafting says "Missing 2 Cloth", and recipes you can make are listed first
+  - the health bar shows your health number
+  - HUD size and left-handed controls apply at once
+- `tools/playtest.mjs` (menus and screens): all 37 checks pass, no console errors.
+- I looked at screenshots of every screen on a phone and on a computer: title, character creator, HUD (including at low health), backpack, crafting, Save & settings and the new settings. I also looked at close-ups of faces and frame-by-frame sheets of the machete combo before and after.
+- Fixed while testing:
+  - In the new look, the Resume button was white text on a white card.
+  - A rescue could fall apart before you arrived. If you were far away when it started, the survivor only appeared in the world later and wasn't told to hold out, so the zombies left the circle to chase them. The rescue now keeps the survivor holding out until you get within 25 m.
+  - The weapon upgrade screen still said "Missing items"; it now names what's missing too.
+
+---
+
 ## v0.49 — Rescues, roaming hordes, a guided start, limbs that come off
 
 **Why:** Melo asked what could be improved. I listed ten things and he said to do all of them: speed on phones, interiors and an indoor camera, gaps in collision, better camps, guard patrols, how fights feel, sound, more goals, a guided start for new players, and a Windows app with an icon and a smaller download.

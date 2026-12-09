@@ -72,9 +72,15 @@ function headGeo(o) {
   const z = o.zombie, parts = [];
   const neck = cyl(0.052, 0.06, 0.13, 10); neck.translate(0, 0.05, -0.005); parts.push(P(neck, o.skin, 0));
   parts.push(P(skullGeo(), o.skin, 0));
-  const bridge = cap(0.012, 0.03, 2, 6); bridge.rotateX(0.35); bridge.translate(0, HC - 0.0, HR - 0.006); parts.push(P(bridge, o.skin, 0));
-  const nose = sph(0.021, 10, 8); nose.scale(1.05, 0.85, 0.95); nose.translate(0, HC - 0.03, HR + 0.004); parts.push(P(nose, darker(o.skin, 0.95), 0));
-  for (const x of [-1, 1]) { const nl = sph(0.011, 6, 5); nl.translate(x * 0.015, HC - 0.036, HR - 0.004); parts.push(P(nl, darker(o.skin, 0.9))); }
+  if (z) {
+    const bridge = cap(0.012, 0.03, 2, 6); bridge.rotateX(0.35); bridge.translate(0, HC - 0.0, HR - 0.006); parts.push(P(bridge, o.skin, 0));
+    const nose = sph(0.021, 10, 8); nose.scale(1.05, 0.85, 0.95); nose.translate(0, HC - 0.03, HR + 0.004); parts.push(P(nose, darker(o.skin, 0.95), 0));
+    for (const x of [-1, 1]) { const nl = sph(0.011, 6, 5); nl.translate(x * 0.015, HC - 0.036, HR - 0.004); parts.push(P(nl, darker(o.skin, 0.9))); }
+  } else {   // v0.50 anime nose: a small soft point with a shadow under it
+    const nose = sph(0.0095, 8, 6); nose.scale(0.9, 0.75, 0.8); nose.translate(0, HC - 0.034, HR + 0.001); parts.push(P(nose, o.skin, 0));
+    const ns = sph(0.009, 6, 5); ns.scale(1.4, 0.5, 0.6); ns.translate(0, HC - 0.043, HR - 0.002); parts.push(P(ns, darker(o.skin, 0.82), 0));
+    for (const x of [-1, 1]) { const bl = sph(0.017, 8, 6); bl.scale(1.3, 0.55, 0.3); bl.translate(x * 0.068, HC - 0.035, HR - 0.022); parts.push(P(bl, new THREE.Color(o.skin).lerp(new THREE.Color(0xff8a80), 0.35).getHex(), 0)); }   // blush
+  }
   for (const x of [-1, 1]) { const e = sph(0.032, 10, 8); e.scale(0.42, 1.05, 0.75); e.rotateY(x * 0.3); e.translate(x * HR * 0.92, HC - 0.01, -0.01); parts.push(P(e, darker(o.skin, 0.94), 0));
     const ei = sph(0.016, 6, 5); ei.scale(0.4, 1, 0.7); ei.translate(x * (HR * 0.92 + 0.008), HC - 0.01, -0.005); parts.push(P(ei, darker(o.skin, 0.75))); }
   if (z) {   // zombie face: sunken sockets, open torn jaw, a wound
@@ -87,14 +93,20 @@ function headGeo(o) {
 }
 // live face pieces: eyes (blink), each brow (frown / raise), mouth (talk / wince)
 function eyesGeo(iris = 0x5a3a24) {
-  const parts = [];
-  for (const x of [-0.044, 0.044]) {
-    const w = sph(0.025, 14, 10); w.scale(1.22, 0.9, 0.3); w.translate(x, 0, 0); parts.push(P(w, 0xf8f4ee, 0));
-    const ir = sph(0.0155, 12, 9); ir.scale(1, 1.05, 0.3); ir.translate(x + (x > 0 ? -0.003 : 0.003), -0.001, 0.004); parts.push(P(ir, iris, 0));
-    const pu = sph(0.0075, 8, 6); pu.scale(1, 1.05, 0.3); pu.translate(x + (x > 0 ? -0.003 : 0.003), -0.001, 0.008); parts.push(P(pu, 0x0e0a0a, 0));
-    const sh = sph(0.0045, 6, 5); sh.translate(x + 0.004, 0.006, 0.012); parts.push(P(sh, 0xffffff, 0));
-    const lash = new THREE.TorusGeometry(0.03, 0.0045, 4, 12, Math.PI * 0.95); lash.scale(1.0, 0.62, 0.5); lash.rotateZ(Math.PI * 0.025); lash.translate(x, 0.0, 0.004); parts.push(P(lash, 0x1a1214, 0));
-    const lid = sph(0.026, 12, 6); lid.scale(1.25, 0.5, 0.36); lid.translate(x, 0.019, -0.002);   // skin-tone upper lid crease sits above
+  // v0.50 anime eyes: tall whites, a big iris that is darker at the top, two catch-lights,
+  // and a thick upper lash line with a little flick at the outer corner
+  const parts = [], dark = darker(iris, 0.55);
+  for (const x of [-0.047, 0.047]) {
+    const out = Math.sign(x), ix = x - out * 0.003;
+    const w = sph(0.029, 14, 10); w.scale(1.12, 1.22, 0.3); w.translate(x, -0.002, 0); parts.push(P(w, 0xfbf8f2, 0));
+    const ir = sph(0.021, 14, 10); ir.scale(0.92, 1.25, 0.3); ir.translate(ix, -0.004, 0.004); parts.push(P(ir, iris, 0));
+    const top = sph(0.018, 10, 6); top.scale(1.05, 0.55, 0.3); top.translate(ix, 0.014, 0.0065); parts.push(P(top, dark, 0));    // shade under the lid
+    const pu = sph(0.009, 8, 6); pu.scale(1, 1.3, 0.3); pu.translate(ix, -0.002, 0.008); parts.push(P(pu, 0x0e0a0a, 0));
+    const h1 = sph(0.0062, 6, 5); h1.translate(ix + out * 0.006, 0.009, 0.013); parts.push(P(h1, 0xffffff, 0));
+    const h2 = sph(0.003, 5, 4); h2.translate(ix - out * 0.006, -0.012, 0.013); parts.push(P(h2, 0xffffff, 0));
+    const lash = new THREE.TorusGeometry(0.031, 0.0072, 4, 14, Math.PI * 0.92); lash.scale(1.08, 0.78, 0.5); lash.rotateZ(Math.PI * 0.04 * -out + Math.PI * 0.04); lash.translate(x, 0.002, 0.005); parts.push(P(lash, 0x17101a, 0));
+    const flick = cap(0.0045, 0.014, 2, 5); flick.rotateZ(out * 1.0); flick.translate(x + out * 0.035, 0.012, 0.004); parts.push(P(flick, 0x17101a, 0));
+    const lowl = cap(0.0022, 0.02, 2, 4); lowl.rotateZ(Math.PI / 2); lowl.translate(x + out * 0.012, -0.03, 0.004); parts.push(P(lowl, 0x5a3a3a, 0));
   }
   return merge(parts);
 }
@@ -103,6 +115,8 @@ function mouthGeo() { const m = sph(0.027, 12, 8); m.scale(1, 0.5, 0.35); const 
 
 /* ---------- Hair & headwear ---------- */
 // covered: under a cap or beanie: only what shows below it (back, long hair, ponytail)
+// [locks, length, sideways sweep] of the fringe; null = shine band only
+const FRINGE = { short: [5, 0.075, 0], spiky: [4, 0.06, 0.12], long: [7, 0.1, 0], ponytail: [5, 0.085, 0.15], bun: [5, 0.075, 0], braids: [5, 0.07, -0.1], mohawk: null };
 function hairGeo(style, color, zombie, covered = false) {
   const parts = [], r = HR + 0.012;
   if (style === 'bald') {   // just a little stubble around the sides and back
@@ -147,6 +161,15 @@ function hairGeo(style, color, zombie, covered = false) {
     for (const x of [-1, 1]) for (let i = 0; i < 5; i++) { const b = sph(0.026 - i * 0.002, 8, 6); b.scale(1, 1.25, 1); b.translate(x * 0.105, HC - 0.04 - i * 0.045, 0.02 - i * 0.006); parts.push(P(b, color)); }
     if (!covered) { const f = sph(0.06, 12, 8); f.scale(1.7, 0.4, 0.9); f.rotateX(0.5); f.translate(0, HC + 0.105, 0.075); parts.push(P(f, color)); }
   }
+  // v0.50 anime hair: a fringe of pointed locks over the forehead, and a shine band across the top
+  const fr = FRINGE[style];
+  if (!zombie && !covered && fr) { const [n, len, sweep] = fr;
+    for (let i = 0; i < n; i++) { const u = i / (n - 1) - 0.5, x = u * 0.2, l = len * (1 - Math.abs(u) * 0.5) * (i % 2 ? 0.85 : 1);
+      const c = new THREE.ConeGeometry(0.03, l, 4); c.scale(1, 1, 0.45); c.rotateX(Math.PI); c.rotateX(-0.32); c.rotateZ(u * 0.55 + sweep);
+      const yy = HC + 0.09 - l * 0.32, zz = Math.sqrt(Math.max(0, 0.125 * 0.125 - x * x)) + 0.006; c.translate(x + sweep * 0.04, yy, zz); parts.push(P(c, color)); } }
+  if (!zombie && !covered && fr !== undefined) {
+    const ring = new THREE.TorusGeometry(0.118, 0.0065, 4, 22, Math.PI * 0.7); ring.rotateZ(Math.PI * 0.15); ring.rotateX(Math.PI / 2 - 0.35); ring.translate(0, HC + 0.08, -0.004);
+    parts.push(P(ring, lighter(color, 0.45), 0)); }
   if (zombie) for (let i = 0; i < 4; i++) { const c = new THREE.ConeGeometry(0.02, 0.07, 4); c.rotateX(rnd(-1, 1)); c.rotateZ(rnd(-1.4, 1.4)); c.translate(rnd(-0.1, 0.1), HC + rnd(0.05, 0.13), rnd(-0.1, 0.04)); parts.push(P(c, color)); }
   return parts;
 }
@@ -242,10 +265,21 @@ function torsoGeo(o) {
     const mat = cyl(0.045, 0.045, 0.3, 10); mat.rotateZ(Math.PI / 2); mat.translate(0, 0.19, -chestR * 0.64 - 0.09); parts.push(P(mat, 0x4f7a8a));
     for (const x of [-1, 1]) { const s = box(0.035, 0.42, 0.012); s.rotateX(-0.08); s.translate(x * 0.085, 0.4, front + 0.008); parts.push(P(s, darker(o.pack, 0.7))); }
   }
+  if (!z && !LOW) {   // v0.50 gear: a pouch on the belt and a canteen strap
+    const pch = box(0.07, 0.075, 0.05); pch.translate(hipR * 0.82, 0.075, hipR * 0.25); parts.push(P(pch, 0x5a4a36));
+    const flap = box(0.074, 0.025, 0.054); flap.translate(hipR * 0.82, 0.11, hipR * 0.25); parts.push(P(flap, 0x47392a));
+  }
   if (z) {   // torn hem, blood, a rip showing skin
     for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2 + rnd(0, 0.4); const t = new THREE.ConeGeometry(0.03, rnd(0.05, 0.1), 4); t.rotateX(Math.PI); t.translate(Math.sin(a) * waistR * 1.05, 0.11, Math.cos(a) * waistR * 0.7); parts.push(P(t, inner)); }
     const rip = sph(0.06, 8, 6); rip.scale(1, 1.3, 0.3); rip.translate(0.07, 0.33, front - 0.005); parts.push(P(rip, o.skin));
-    for (let i = 0; i < 4; i++) { const b = sph(rnd(0.04, 0.07), 7, 5); b.scale(1, 1.4, 0.3); const a = rnd(-1.2, 1.2); b.translate(Math.sin(a) * chestR * 0.9, rnd(0.18, 0.5), Math.cos(a) * front * 0.98); parts.push(P(b, 0x5e0d10)); }
+    // v0.50: blood runs down in drips (a stain with streaks under it) instead of round blobs
+    for (let i = 0; i < 3; i++) { const a = rnd(-1.1, 1.1), y0 = rnd(0.3, 0.52), cx = Math.sin(a) * chestR * 0.92, cz = Math.cos(a) * front * 0.99;
+      const st = sph(rnd(0.035, 0.05), 7, 5); st.scale(1.3, 0.8, 0.25); st.rotateY(a); st.translate(cx, y0, cz); parts.push(P(st, 0x4e0a0e));
+      for (let k = 0; k < 3; k++) { const len = rnd(0.06, 0.16), dx = rnd(-0.03, 0.03); const d = cap(0.008, len, 2, 5); d.scale(1, 1, 0.4); d.rotateY(a);
+        d.translate(cx + dx * Math.cos(a), y0 - len / 2 - 0.01, cz - dx * Math.sin(a) + 0.002); parts.push(P(d, 0x5e0d10)); } }
+    if (Math.random() < 0.4) {   // a bite wound with ribs showing
+      const wd = sph(0.07, 8, 6); wd.scale(1.1, 1.2, 0.22); wd.translate(-0.07, 0.36, front - 0.004); parts.push(P(wd, 0x2a0608));
+      for (let k = 0; k < 3; k++) { const rb = cap(0.008, 0.08, 2, 5); rb.rotateZ(Math.PI / 2 - 0.2); rb.scale(1, 1, 0.5); rb.translate(-0.07, 0.32 + k * 0.035, front + 0.006); parts.push(P(rb, 0xe6dcc4)); } }
   }
   return parts;
 }
@@ -327,7 +361,7 @@ export function makeHuman(opts = {}) {
   const f = o.build === 'f', sw = f ? 0.19 : 0.21;
 
   const torso = mesh(cached(key && key + 't', () => merge(torsoGeo(o)))); body.add(torso);
-  const head = new THREE.Group(); head.position.y = 0.6; head.scale.setScalar(1.14); torso.add(head);
+  const head = new THREE.Group(); head.position.y = 0.6; head.scale.setScalar(o.zombie ? 1.14 : 1.22); torso.add(head);   // v0.50: anime proportions
   const hw = o.headwear && o.headwear !== 'none' ? o.headwear : null;
   const headParts = [...headGeo(o), ...(o.zombie ? [] : beardGeo(o.beard, o.hair, o.skin)), ...hairGeo(hw === 'helmet' ? 'buzz' : o.hairStyle, o.hair, o.zombie, hw === 'cap' || hw === 'beanie' || hw === 'hood'), ...headwearGeo(hw, o.hatColor ?? (hw === 'helmet' ? 0x4a5238 : darker(o.shirt, 0.8)), o.hat)];
   head.add(mesh(cached(key && key + 'h', () => merge(headParts))));
@@ -338,8 +372,8 @@ export function makeHuman(opts = {}) {
     const irisCol = o.eyes ?? [0x5a3a24, 0x3a5a7a, 0x4a6a3a, 0x2a1e18][Math.floor(Math.abs(o.skin * 7 + o.hair) % 4)];
     face.eyes = mesh(cached('eyes' + irisCol, () => eyesGeo(irisCol))); face.eyes.position.set(0, HC + 0.004, HR - 0.008); face.eyes.castShadow = false; head.add(face.eyes);
     const browCol = darker(o.hair, 0.8);
-    for (const s of [-1, 1]) { const b = mesh(cached('brow' + browCol, () => browGeo(browCol))); b.position.set(s * 0.046, HC + 0.042, HR - 0.004); b.castShadow = false; head.add(b); face[s < 0 ? 'browL' : 'browR'] = b; }
-    face.mouth = mesh(cached('mouth', mouthGeo)); face.mouth.position.set(0, HC - 0.068, HR - 0.012); face.mouth.castShadow = false; head.add(face.mouth);
+    for (const s of [-1, 1]) { const b = mesh(cached('brow' + browCol, () => browGeo(browCol))); b.scale.set(1.15, 0.9, 1); b.position.set(s * 0.05, HC + 0.056, HR - 0.006); b.castShadow = false; head.add(b); face[s < 0 ? 'browL' : 'browR'] = b; }
+    face.mouth = mesh(cached('mouth', mouthGeo)); face.mouth.scale.set(0.8, 0.85, 1); face.mouth.position.set(0, HC - 0.07, HR - 0.012); face.mouth.castShadow = false; head.add(face.mouth);
   }
   const ua = cached(key && key + 'ua', () => merge(upperArmGeo(o)));
   const uaR = o.zombie ? cached(key && key + 'uaR', () => merge(upperArmGeo({ ...o, ripL: false }))) : ua;
@@ -408,7 +442,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 function movePose(p, M, wpn) {
   const t = M.t, h = M.hit ?? 0.45;
   const w = t < h ? ease(t / h) * (t < h * 0.75 ? 1 : 1 - (t - h * 0.75) / (h * 0.25)) : 0;
-  const s = t < h * 0.75 ? 0 : ease(Math.min(1, (t - h * 0.75) / (h * 0.25 + 0.12)));
+  const s = t < h * 0.75 ? 0 : 1 - Math.pow(1 - Math.min(1, (t - h * 0.75) / (h * 0.25 + 0.06)), 3);   // v0.50: fast ease-out, the blade arrives hard
   const r = t < h + 0.15 ? 1 : Math.max(0, 1 - (t - h - 0.15) / (1 - h - 0.15));
   const two = M.two, R = p.armR, FR = p.foreR, L = p.armL, FL = p.foreL, T = p.torso;
   const lead = k => { if (two) { L.rotation.x = R.rotation.x * 0.92; L.rotation.z = 0.5 * k; FL.rotation.x = -1.1; } };
@@ -438,9 +472,33 @@ function movePose(p, M, wpn) {
       T.rotation.x += 0.2 * s * r; p.body.position.z = 0.2 * s * r; p.legL.rotation.x -= 0.5 * s * r; p.legR.rotation.x += 0.35 * s * r; break;
     case 'iai': T.rotation.y += (-0.9 * w + 1.15 * s) * r; R.rotation.x = -1.2 * Math.max(w, s * r); R.rotation.z = (-0.9 * w + 1.3 * s) * r; FR.rotation.x = -0.9 * w;
       T.rotation.x += 0.35 * Math.max(w, s) * r; p.body.position.y -= 0.18 * Math.max(w, s) * r; p.legL.rotation.x -= 0.8 * s * r; p.shinL.rotation.x += 0.6 * s * r; p.legR.rotation.x += 0.7 * s * r; L.rotation.x = 0.4 * s * r; L.rotation.z = -0.4 * r; break;
+    case 'leap': { // v0.50 sprint attack: jump in with the weapon high, chop down as you land
+      const air = Math.sin(Math.min(1, t / (h + 0.05)) * Math.PI);
+      p.body.position.y += 0.45 * air; p.legL.rotation.x -= 0.9 * air; p.shinL.rotation.x += 1.2 * air; p.legR.rotation.x += 0.5 * air; p.shinR.rotation.x += 1.0 * air;
+      R.rotation.x = (-3.0 * w + (-3.0 + 2.4 * s) * (1 - w)) * r; FR.rotation.x = -0.5 * w; T.rotation.x += (-0.35 * w + 0.55 * s) * r; lead(0.35);
+      if (!two) { L.rotation.x = -0.6 * r; L.rotation.z = -0.7 * r; } p.body.position.y -= 0.18 * s * r; break; }
+    case 'stab': // v0.50 execution: kneel and drive the weapon down into a zombie on the ground
+      p.body.position.y -= (0.25 * w + 0.35 * s) * r; p.legL.rotation.x -= 0.9 * Math.max(w, s) * r; p.shinL.rotation.x += 1.3 * Math.max(w, s) * r; p.legR.rotation.x += 0.2 * r; p.shinR.rotation.x += 1.6 * Math.max(w, s) * r;
+      T.rotation.x += (0.2 * w + 0.75 * s) * r; R.rotation.x = (-2.6 * w + (-2.6 + 2.0 * s) * (1 - w)) * r; FR.rotation.x = -0.3; L.rotation.x = R.rotation.x * 0.95; L.rotation.z = 0.35; FL.rotation.x = -0.5; break;
     case 'grabbed': { const j = Math.sin(t * Math.PI * 2); T.rotation.x -= 0.2; T.rotation.y += j * 0.25; R.rotation.x = -1.2 + j * 0.3; L.rotation.x = -1.2 - j * 0.3; FR.rotation.x = FL.rotation.x = -1.2; p.head.rotation.x = 0.2; break; }
   }
+  /* v0.50 whole body: the swing starts in the legs. Wind-up sinks and coils away from the target,
+     the strike steps the front foot in and drives the hips through, then the body overshoots a little
+     (follow-through) and settles. Moves that already plant their own feet only get the hip and head part. */
+  const BODY = BODY_MOTION[M.pose]; if (!BODY) return;
+  const [step, coil, sink] = BODY, sr = s * r;
+  const over = t > h && t < h + 0.25 ? Math.sin((t - h) / 0.25 * Math.PI) : 0;   // follow-through bump just after the hit
+  p.body.position.y -= (0.07 * w + 0.05 * sr) * sink;
+  p.shinL.rotation.x += 0.35 * w * sink; p.shinR.rotation.x += 0.3 * w * sink;
+  T.rotation.x += (-0.12 * w + 0.16 * sr + 0.06 * over) * coil;
+  T.rotation.y += coil * (BODY[3] || 0) * (0.25 * w - 0.2 * over);
+  p.head.rotation.x -= 0.1 * sr * coil; p.head.rotation.y -= (T.rotation.y - 0) * 0.35;   // eyes stay on the target
+  if (step) { p.legL.rotation.x -= 0.45 * sr * step; p.shinL.rotation.x += 0.25 * sr * step; p.legR.rotation.x += 0.3 * sr * step; p.body.position.z += 0.12 * sr * step; }
 }
+// [front-foot step, coil (torso lean/twist), sink (knee bend), twist direction]
+const BODY_MOTION = { jab: [0.6, 0.6, 0.6, 1], cross: [0.8, 0.8, 0.7, -1], hook: [0.5, 1, 0.8, 1], uppercut: [0, 0.6, 0, 0], kick: [0, 0.4, 0, 0],
+  slashR: [1, 1, 1, 1], slashL: [0.8, 1, 1, -1], overhead: [0, 0.8, 0.6, 0], thrust: [0, 0.7, 0.8, 1], spin: [0, 0.5, 0.6, 0], iai: [0, 0.4, 0, 0],
+  slam: [0, 0.3, 0, 0], shove: [0, 0.6, 0.8, 0], leap: [0, 0.4, 0, 0], stab: [0, 0.2, 0, 0] };
 
 /* ---------- Faces ----------
   Blinks every few seconds; mouth flaps while talking (A.talk > 0 or a cinematic line);
@@ -486,7 +544,8 @@ export function animateHuman(h, dt, speed, o = {}) {
   if (!A.pose || A.pose.length !== n || A.snap) { A.pose = new Float32Array(n); A.snap = false; let i = 0;
     for (const k of BLEND_PARTS) { const r = p[k].rotation; A.pose[i++] = r.x; A.pose[i++] = r.y; A.pose[i++] = r.z; }
     A.pose[i++] = p.body.position.x; A.pose[i++] = p.body.position.y; A.pose[i++] = p.body.position.z; return; }
-  const fast = (o.attack > 0 || o.move || o.stagger > 0 || (o.hurt || 0) > 0.05) ? 26 : o.zombie ? 12 : 15;
+  const mvT = o.move ? o.move.t - (o.move.hit ?? 0.45) : 1;
+  const fast = o.move && mvT > -0.12 && mvT < 0.12 ? 60 : (o.attack > 0 || o.move || o.stagger > 0 || (o.hurt || 0) > 0.05) ? 26 : o.zombie ? 12 : 15;   // v0.50: the strike itself snaps
   const k = 1 - Math.exp(-dt * fast);
   const rolling = (o.roll || 0) > 0;
   let i = 0;

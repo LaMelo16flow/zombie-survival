@@ -40,6 +40,10 @@ const CLASS = { fists: 'fists', bat: 'blunt', spear: 'spear', machete: 'blade', 
 const SHOVE = mv('shove', 0.45, 0.4, 0.4, { arc: 2.2, knock: 10, lunge: 0.2, name: 'Shove' });
 const COUNTER = mv('thrust', 0.34, 0.38, 2.2, { arc: 1.4, lunge: 0.8, knock: 6, name: 'Counter' });
 const SLAM = mv('slam', 0.5, 0.15, 2, { aoe: 3.2, knock: 11, heavy: 1, name: 'Plunge' });
+// v0.50: attack while sprinting = leap strike; attack next to a zombie on the ground (crawling, legless, staggered and nearly dead) = execution
+const LEAP = mv('leap', 0.62, 0.5, 2.3, { lunge: 3.4, arc: 1.5, knock: 11, heavy: 1, name: 'Leap strike' });
+const EXECUTE = mv('stab', 0.7, 0.55, 8, { arc: 1.4, range: 1.05, lunge: 0.6, knock: 0, fin: 1, name: 'Execution' });
+const downed = z => z.alive && !z.boss && !z.k.scale && (z.k.crawl || z.lostLimb === 'leg' || ((z.stagger || 0) > 0.4 && z.hp < z.maxHp * 0.3));
 
 let cur = null, queued = null, chain = 0, chainUntil = 0, streak = 0, streakT = 0, comboEl, grabEl, trails = [];
 export const meleeState = () => cur;
@@ -49,11 +53,11 @@ function targets() { return [...zombies.filter(z => z.alive), ...(G.hostileTarge
 
 function start(m, kind) {
   const P = G.player, { id, w } = weapon();
-  const speed = (m === SHOVE || m === COUNTER || m === SLAM) ? 1 : Math.max(0.75, Math.min(1.35, w.cd / 0.55));
+  const speed = (m === SHOVE || m === COUNTER || m === SLAM || m === LEAP || m === EXECUTE) ? 1 : Math.max(0.75, Math.min(1.35, w.cd / 0.55));
   cur = { m, kind, t: 0, dur: m.dur * speed, hit: false, id, w };
   // soft lock-on: face the nearest enemy within reach (+ a bit more for lunging moves)
   let near = null, nd = w.range + 1.5 + m.lunge;
-  for (const t of targets()) { const d = Math.hypot(t.pos.x - P.pos.x, t.pos.z - P.pos.z); if (d < nd) { nd = d; near = t; } }
+  for (const t of (m === EXECUTE ? zombies.filter(downed) : targets())) { const d = Math.hypot(t.pos.x - P.pos.x, t.pos.z - P.pos.z); if (d < nd) { nd = d; near = t; } }
   if (near) P.rot = Math.atan2(near.pos.x - P.pos.x, near.pos.z - P.pos.z);
   cur.lungeLeft = near ? Math.max(0, Math.min(m.lunge, nd - w.range * 0.6)) : m.lunge * 0.5;
   sfx.swing();
@@ -111,6 +115,14 @@ function finisher(name) {
 }
 
 /* ---------- swing trails ---------- */
+// crescent: thick in the middle of the swing, tapering to points at both ends (like an anime slash smear)
+function crescent(r, arc, thick) {
+  const n = 28, pos = [], idx = [];
+  for (let i = 0; i <= n; i++) { const u = i / n, a = Math.PI / 2 - arc / 2 + arc * u, w = thick * r * Math.sin(u * Math.PI) ** 0.8;
+    pos.push(Math.cos(a) * r, Math.sin(a) * r, 0, Math.cos(a) * (r - w), Math.sin(a) * (r - w), 0); }
+  for (let i = 0; i < n; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); return g;
+}
 const trailMat = () => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
 function trail(m) {
   const P = G.player; let T = trails.find(t => t.t >= t.max); if (!T) return;
@@ -118,11 +130,11 @@ function trail(m) {
   const arc = m.spin ? Math.PI * 2 : vertical ? 2.0 : Math.min(2.6, m.arc + 0.8);
   T.mesh.geometry.dispose();
   const r = (cur.w.range || 2) * m.range * 0.85;
-  T.mesh.geometry = new THREE.RingGeometry(r * 0.45, r, 24, 1, -arc / 2, arc);
-  T.mesh.position.set(P.pos.x, P.pos.y + (vertical ? 1.1 : 1.15), P.pos.z);
-  T.mesh.rotation.set(0, 0, 0);
-  if (vertical) { T.mesh.rotation.y = P.rot - Math.PI / 2; T.mesh.rotation.z = Math.PI / 2; }
-  else { T.mesh.rotation.x = -Math.PI / 2; T.mesh.rotation.z = P.rot + (m.pose === 'slashL' ? 0.15 : -0.15) - Math.PI / 2 + Math.PI / 2; }
+  T.mesh.geometry = crescent(r, arc, m.heavy || m.fin ? 0.3 : 0.2);   // v0.50: a thin moon-shaped smear at the blade tip, not a disc
+  T.mesh.position.set(P.pos.x, P.pos.y + (vertical ? 1.05 : 1.1), P.pos.z);
+  // order YZX: lay the crescent flat facing forward (x), roll it for diagonal slashes (z), then turn with the player (y)
+  if (vertical) T.mesh.rotation.set(0, P.rot - Math.PI / 2, -Math.PI / 4, 'YZX');
+  else T.mesh.rotation.set(Math.PI / 2, P.rot, m.pose === 'slashL' ? -0.4 : m.pose === 'slashR' ? 0.4 : 0, 'YZX');
   const col = { katana: 0xbfe6ff, machete: 0xe8f2ff, axe: 0xffe2b0, bat: 0xfff4d6, spear: 0xe0ecff, sledge: 0xffe8c0, fists: 0xffffff }[cur.id] || 0xffffff;
   T.mesh.material.color.set(m.fin || m.heavy ? 0xffd27a : col);
   T.t = 0; T.mesh.visible = true;
@@ -178,6 +190,8 @@ export const meleeSystem = {
       let next;
       if (P.blocking && lightP) next = [SHOVE, 'X'];
       else if (lightP && P.rollEnd && now - P.rollEnd < 0.45) { next = [COUNTER, 'C']; }
+      else if (lightP && !cur && zombies.some(z => downed(z) && Math.hypot(z.pos.x - P.pos.x, z.pos.z - P.pos.z) < 2.2)) next = [EXECUTE, 'E'];
+      else if (lightP && !cur && P.sprinting && !(now < chainUntil)) next = [LEAP, 'J'];
       else if (lightP) { const i = (now < chainUntil || (cur && cur.kind === 'L')) ? chain : 0; next = [set.light[Math.min(i, set.light.length - 1)], 'L', i]; }
       else { const lightsSoFar = (now < chainUntil || (cur && cur.kind === 'L')) ? chain : 0; next = lightsSoFar >= 2 ? [set.special, 'P'] : [set.heavy, 'H']; }
       if (!cur && !(P.rollT > 0)) begin(next);
@@ -201,7 +215,7 @@ export const meleeSystem = {
     }
     function begin([m, kind, idx]) {
       if (kind === 'L' && idx !== undefined) m = set.light[Math.min(idx, set.light.length - 1)];
-      const cost = m.heavy ? 14 : m.spin ? 10 : m === SHOVE ? 6 : 3;
+      const cost = m === EXECUTE ? 4 : m.heavy ? 14 : m.spin ? 10 : m === SHOVE ? 6 : 3;
       if (st.stamina < cost * 0.5) { popText('Too tired'); return; }
       st.stamina = Math.max(0, st.stamina - cost);
       if (kind === 'C') cur = null;

@@ -1,7 +1,7 @@
 import * as THREE from '../lib/three.module.min.js';
 import { G } from './state.js';
 import { heightAt, WATER } from './world.js';
-import { quality } from './settings.js';
+import { quality, settings } from './settings.js';
 
 // Anime hit effects: blood/dust bursts, white impact stars, camera shake.
 const MAX = 400;
@@ -67,7 +67,7 @@ export function shockwave(x, y, z, color = 0xffffff, R = 12, dur = 0.7) {
 // sunlit pollen floating around you on clear days (v0.47); off on Low quality
 let motes, motePos, moteVel;
 const MOTES = 70, MBOX = 26;
-export const shake = amt => { G.shake = Math.min(0.5, (G.shake || 0) + amt); };
+export const shake = amt => { if (settings.shake === false) return; G.shake = Math.min(0.5, (G.shake || 0) + amt); };
 
 export const effectsSystem = {
   init() {
