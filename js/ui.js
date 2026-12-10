@@ -137,13 +137,13 @@ const HUB = [
   ['bag', 'Backpack', 'bag', () => openInventory()], ['craft', 'Crafting', 'hammer', () => G.openCrafting?.()],
   ['build', 'Build', 'home', () => { closeModal(); G.trigger?.('build'); }], ['map', 'Map', 'map', () => openMap()],
   ['missions', 'Missions', 'target', () => G.openMissions?.()], ['people', 'People', 'heart', () => G.openPeople?.()], ['crew', 'Faction', 'users', () => G.openFactionMenu?.()],
-  ['skills', 'Skills', 'star', () => G.openSkills?.()], ['journal', 'Journal', 'book', () => G.openJournal?.()],
+  ['skills', 'Skills', 'star', () => G.openSkills?.()], ['health', 'Health', 'heart', () => G.openHealth?.()], ['journal', 'Journal', 'book', () => G.openJournal?.()],
   ['system', 'Save & settings', 'gear', () => G.openPause?.()]
 ];
 let hubTab = 'bag';
 export function showHub(tab, html) {
   hubTab = tab;
-  const KEYS = { bag: 'I', craft: 'C', build: 'B', map: 'M', missions: 'O', people: 'L', crew: 'Q', skills: 'K', journal: 'J', system: 'P' }, pc = G.view?.device === 'pc';
+  const KEYS = { bag: 'I', craft: 'C', build: 'B', map: 'M', missions: 'O', people: 'L', crew: 'Q', skills: 'K', health: 'U', journal: 'J', system: 'P' }, pc = G.view?.device === 'pc';
   const rail = HUB.map(([id, label, ic]) => `<button data-hub="${id}" class="${id === tab ? 'on' : ''}">${icon(ic)}<span>${label}</span>${pc ? `<kbd>${KEYS[id]}</kbd>` : ''}</button>`).join('');
   // v0.44 "field kit": survivor card · tabs across the top · clock + close; content gets the whole screen below
   const st = G.save.stats, lvl = st.level || 1, xpNeed = Math.round(100 * Math.pow(lvl, 1.35)), name = G.save.player?.name || 'Survivor';
@@ -276,7 +276,8 @@ export function openInventory() {
     <div class="kit-actions"><button id="inv-craft">${icon('hammer')} Crafting</button></div></div></div>`);
   document.querySelectorAll('[data-use]').forEach(b => b.onclick = () => {
     const k = b.dataset.use; if (!inv[k]) return;
-    inv[k]--; const st = G.save.stats, hp0 = st.hp; ITEMS[k].use.fx(st); if (st.hp > hp0) st.hp = Math.min(st.maxHp, hp0 + (st.hp - hp0) * (G.skillMul?.('heal') || 1)); toast(`${ITEMS[k].name}: <b>${ITEMS[k].use.msg}</b>`); G.sfx?.pickup(); openInventory();
+    inv[k]--; const st = G.save.stats, hp0 = st.hp, hu0 = st.hunger; ITEMS[k].use.fx(st); if (st.hp > hp0) { st.hp = Math.min(st.maxHp, hp0 + (st.hp - hp0) * (G.skillMul?.('heal') || 1)); if (k === 'meds' || k === 'bandage' || k === 'herbmed') G.addSkillXP?.('firstaid', 8); }
+    if (st.hunger > hu0) st.hunger = Math.min(100, hu0 + (st.hunger - hu0) * (G.pzMul?.('food') ?? 1));   // v0.51 cooking skill toast(`${ITEMS[k].name}: <b>${ITEMS[k].use.msg}</b>`); G.sfx?.pickup(); openInventory();
   });
   document.querySelectorAll('[data-eq]').forEach(b => b.onclick = () => { const [kind, k] = b.dataset.eq.split(':'); inv[kind] = k; openInventory(); });
   $('inv-craft').onclick = () => G.openCrafting?.();
@@ -313,7 +314,7 @@ export const uiSystem = {
 // Close windows with the same key
 // Menu keys while a menu is open: the same key closes it, another menu key switches tab, Escape closes.
 // Story decisions and endings (G.lockModal) can't be closed this way. Text fields keep their letters.
-const HUB_KEYS = { KeyI: 'bag', KeyC: 'craft', KeyM: 'map', KeyO: 'missions', KeyL: 'people', KeyQ: 'crew', KeyK: 'skills', KeyJ: 'journal', KeyP: 'system' };
+const HUB_KEYS = { KeyI: 'bag', KeyC: 'craft', KeyM: 'map', KeyO: 'missions', KeyL: 'people', KeyQ: 'crew', KeyK: 'skills', KeyU: 'health', KeyJ: 'journal', KeyP: 'system' };
 addEventListener('keydown', e => {
   if (!G.paused || G.dead || G.lockModal || $('modal').classList.contains('hidden')) return;
   if (document.querySelector('#modal .choices [data-c]')) return;   // a story decision has to be answered

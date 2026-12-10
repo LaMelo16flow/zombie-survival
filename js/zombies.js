@@ -3,6 +3,7 @@ import { G } from './state.js';
 import { pressed, down, addTouchButton } from './input.js';
 import { heightAt, collide, HALF, blockedAt, WATER, solidAt } from './world.js';
 import { makeHuman, animateHuman, giveWeapon } from './characters.js';
+import { wear, isReal, ZOMBIES } from './vrm.js';
 import { isNight } from './daynight.js';
 import { toast, damageNumber } from './ui.js';
 import { burst, impact, shockwave, decal, puff, wallDecal } from './effects.js';
@@ -42,6 +43,7 @@ export function spawnZombie(x, z, kind, extra = {}) {
   const v = Math.floor(Math.random() * 4);   // 4 looks per kind, geometry shared between same looks
   const mesh = makeHuman({ zombie: true, skin: k.skin, shirt: k.shirts[v], pants: [0x3a3530, 0x2f3a4a, 0x4a4035, 0x302a35][v],
     hair: [0x2a2622, 0x5a4a3a, 0x8a8a7a, 0x3a2a20][v], hairStyle: ['short', 'long', 'buzz', 'spiky'][v], outfit: ['tee', 'jacket', 'hoodie', 'coat'][v], build: v === 1 ? 'f' : 'm', ...(k.look || {}), cacheKey: extra.k ? null : kind + v });
+  if (isReal()) wear(mesh, ZOMBIES[v], 'zombie').catch(e => console.warn('real model', e));
   if (k.armored) {   // riot shield on the left arm: blocks light hits from the front
     const sh = new THREE.Group(), body = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.95, 0.06), SHIELD_MAT), win = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.16, 0.07), SHIELD_WIN);
     win.position.y = 0.26; sh.add(body, win); sh.position.set(0.02, -0.2, 0.12); sh.rotation.x = -Math.PI / 2 + 0.25; mesh.userData.parts.foreL.add(sh); mesh.userData.shield = sh;
@@ -132,6 +134,7 @@ export function hitZombie(zb, dmg, fromX, fromZ, knock = 4, o = {}) {
   }
   if (zb.k.armored) dmg *= dmg >= 45 ? 0.85 : 0.4;          // riot gear: only heavy hits get through
   if (zb.boss) { knock *= 0.1; dmg *= zb.boss.dmgMul?.(zb) ?? 1; }
+  if (o.from !== undefined || o.kind === 'bullet') zb.byPlayer = o.kind === 'bullet' ? 'gun' : 'melee';   // v0.51 skills by use
   zb.hp -= dmg; zb.hitFlash = 0.07; setFlash(zb, true); sfx.hit(o.kind || 'blunt');
   // v0.49: blood sprays onto a wall right behind the zombie
   { const dx = zb.pos.x - fromX, dz = zb.pos.z - fromZ, l = Math.hypot(dx, dz) || 1, hy0 = zb.pos.y + 1.1, ux = dx / l, uz = dz / l;
@@ -247,7 +250,7 @@ export const zombieSystem = {
 
     const night = isNight();
     const Wt = G.weather || { rain: 0, fog: 0 };
-    const sight = (night ? 34 : 24) * (P.sprinting ? 1.5 : 1) * (G.save.world.mods.stealth || 1) * (1 - Wt.rain * 0.2 - Wt.fog * 0.35);
+    const sight = (night ? 34 : 24) * (P.sprinting ? 1.5 : 1) * (G.save.world.mods.stealth || 1) * (G.pzMul?.('stealth') ?? 1) * (1 - Wt.rain * 0.2 - Wt.fog * 0.35);
     for (let i = zombies.length - 1; i >= 0; i--) {
       const zb = zombies[i];
       const dx = P.pos.x - zb.pos.x, dz = P.pos.z - zb.pos.z, d = Math.hypot(dx, dz);

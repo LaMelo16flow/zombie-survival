@@ -43,12 +43,13 @@ Object.assign(PIECES, {
   tower:     { name: 'Watchtower', cost: { wood: 10, stone: 4, rope: 1 }, hp: 300, size: [2.6, 2.6], desc: 'Climb up and see far; zombies can\'t reach you' },
   torch:     { name: 'Torch post', cost: { wood: 2, cloth: 1 }, hp: 30, size: [0.5, 0.5], desc: 'Lights your base at night' },
   garden:    { name: 'Garden plot', cost: { wood: 3 }, hp: 60, size: [2.4, 2.4], desc: 'Plant seeds, harvest vegetables in 2 days' },
-  rain:      { name: 'Rain collector', cost: { wood: 4, cloth: 2, scrap: 2 }, hp: 80, size: [1.6, 1.6], desc: 'Clean water every day (more when it rains)' }
+  rain:      { name: 'Rain collector', cost: { wood: 4, cloth: 2, scrap: 2 }, hp: 80, size: [1.6, 1.6], desc: 'Clean water every day (more when it rains)' },
+  wardrobe:  { name: 'Wardrobe', cost: { wood: 6, cloth: 2, scrap: 1 }, hp: 70, size: [1.3, 0.7], desc: 'Change your look: person, colours, body, scars' }
 });
 const ORDER = Object.keys(PIECES);
 const CATS = {
   Defense: ['wall', 'stonewall', 'barricade', 'door', 'gate', 'spikes', 'tower'],
-  Survival: ['fire', 'bed', 'chest', 'torch', 'garden', 'rain'],
+  Survival: ['fire', 'bed', 'chest', 'wardrobe', 'torch', 'garden', 'rain'],
   Crafting: ['bench', 'forge', 'tanning', 'smoke'],
   Hunting: ['snare', 'stand']
 };
@@ -118,6 +119,9 @@ function model(type, open = false) {
   } else if (type === 'smoke') {
     g.push(P(box(1.6, 1.8, 1.6, 0, 0.9, 0), WOOD)); g.push(P(new THREE.ConeGeometry(1.25, 0.9, 4).rotateY(Math.PI / 4).translate(0, 2.25, 0), WOOD_D));
     g.push(P(box(0.6, 0.9, 0.08, 0, 0.6, 0.81), WOOD_D)); g.push(P(box(0.3, 0.6, 0.3, 0.4, 2.6, 0.3), 0x8f8a84));
+  } else if (type === 'wardrobe') {   // v0.51: tall cupboard with a mirror on one door
+    g.push(P(box(1.2, 1.9, 0.6, 0, 0.95), WOOD)); g.push(P(box(1.28, 0.1, 0.66, 0, 1.95), WOOD_D)); g.push(P(box(0.04, 1.7, 0.02, 0, 0.98, 0.31), WOOD_D));
+    g.push(P(box(0.46, 1.4, 0.02, 0.29, 1.0, 0.31), 0xbfd6e2)); g.push(P(box(0.05, 0.2, 0.05, -0.08, 1.0, 0.33), METAL));
   } else if (type === 'chest') {
     g.push(P(box(1.2, 0.6, 0.8, 0, 0.3), WOOD)); g.push(P(box(1.24, 0.15, 0.84, 0, 0.68), WOOD_D)); g.push(P(box(0.16, 0.2, 0.05, 0, 0.5, 0.42), METAL));
   }
@@ -172,7 +176,7 @@ function spawnPiece(data) {
   G.scene.add(mesh);
   const r = { data, mesh };
   if (def.blocks && !data.open) r.coll = addOBox(data.x, data.z, def.size[0], def.size[1], data.rot);
-  if (data.type === 'bed' || data.type === 'bench' || data.type === 'chest') r.coll = addCircle(data.x, data.z, 0.6);
+  if (data.type === 'bed' || data.type === 'bench' || data.type === 'chest' || data.type === 'wardrobe') r.coll = addCircle(data.x, data.z, 0.6);
   if (data.type === 'forge' || data.type === 'smoke') r.coll = addCircle(data.x, data.z, 1);
   if (data.type === 'tanning') r.coll = addOBox(data.x, data.z, 2, 0.4, data.rot);
   if (data.type === 'tower') { r.coll = addCircle(data.x, data.z, 1.4);
@@ -203,6 +207,7 @@ function spawnPiece(data) {
       data.caught = false; G.save.inv.rawmeat = (G.save.inv.rawmeat || 0) + 1; G.save.inv.hide = (G.save.inv.hide || 0) + 1; toast('A rabbit! +1 raw meat, +1 hide'); sfx.pickup(); } },
     stand: { label: () => G.player.elevated ? 'Climb down' : 'Climb the hunting stand', action: () => climb(data, 3.7) },
     chest: { label: () => 'Open storage box', action: () => openChest(data) },
+    wardrobe: { label: () => 'Change your look', action: () => G.openWardrobe?.() },
     fire: { label: () => 'Cook at the campfire', action: () => G.openCrafting('fire') }
   }[data.type];
   if (actions) r.inter = addInteractable({ x: data.x, z: data.z, r: 2.2, ...actions });
@@ -250,7 +255,7 @@ function sleep() {
   const P = G.player.pos;
   if (zombies.some(z => z.alive && Math.hypot(z.pos.x - P.x, z.pos.z - P.z) < 25)) return toast('You can\'t sleep with zombies nearby!');
   const w = G.save.world; if (w.hour > 7) { w.day++; G.emit('newDay', w.day); } w.hour = 7;
-  const s = G.save.stats; s.hp = s.maxHp; s.hunger = Math.max(0, s.hunger - 15); s.thirst = Math.max(0, s.thirst - 20);
+  const s = G.save.stats; s.fatigue = 0; s.hp = s.maxHp; s.hunger = Math.max(0, s.hunger - 15); s.thirst = Math.max(0, s.thirst - 20);
   G.banner?.('Day ' + w.day, 'YOU WAKE UP RESTED');
 }
 const STORE = ['food', 'water', 'meds', 'meat', 'wood', 'stone', 'scrap', 'metal', 'cloth', 'leather', 'ammo', 'bolts'];
@@ -310,7 +315,7 @@ function place() {
   const { x, z } = ghostSpot();
   if (!canPlace(x, z)) { toast(has(PIECES[ORDER[sel]].cost) ? 'Can\'t build there.' : `Need ${costText(PIECES[ORDER[sel]].cost)}.`, 1.5); return; }
   pay(PIECES[ORDER[sel]].cost);
-  const data = { id: Date.now() + Math.random(), type: ORDER[sel], x, z, rot: rot % (Math.PI * 2), hp: PIECES[ORDER[sel]].hp };
+  const data = { id: Date.now() + Math.random(), type: ORDER[sel], x, z, rot: rot % (Math.PI * 2), hp: Math.round(PIECES[ORDER[sel]].hp * (G.pzMul?.('build') ?? 1)) };   // v0.51 carpentry
   G.save.builds.push(data); spawnPiece(data);
   burst(x, heightAt(x, z) + 0.5, z, 0xc08a50, 8, 3, 0.12); sfx.hit();
   G.emit('built', data); renderBar();

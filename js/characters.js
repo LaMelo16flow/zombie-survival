@@ -414,15 +414,19 @@ const WEAPON_GEO = {
 const wCache = {};
 export function giveWeapon(h, kind) {
   const { foreR } = h.userData.parts;
-  if (foreR.userData.weapon) foreR.remove(foreR.userData.weapon);
+  if (foreR.userData.weapon) foreR.userData.weapon.removeFromParent();
   foreR.userData.weapon = null; h.userData.anim && (h.userData.anim.wpn = kind || null);
   if (!WEAPON_GEO[kind]) return;
   const w = new THREE.Mesh(wCache[kind] || (wCache[kind] = WEAPON_GEO[kind]()), WMAT);
   w.castShadow = true;
-  // held in the fist, pointing forward from the hand
-  w.position.set(0, -0.31, 0.03); w.rotation.x = Math.PI / 2;
-  foreR.add(w); foreR.userData.weapon = w;
+  // held in the fist, pointing forward from the hand. v0.51: the fist is a wrist joint, so attacks can
+  // flex the weapon forward/back (x) and roll it around the forearm (y) — a chop ends pointing down, a slash flat
+  const wrist = new THREE.Group(); wrist.position.set(0, -0.31, 0.03); w.rotation.x = Math.PI / 2; wrist.add(w);
+  foreR.add(wrist); foreR.userData.weapon = wrist; foreR.userData.wrist = wrist;
+  if (h.userData.vrm) vrmHooks.weapon(h, wrist);
 }
+// v0.51: anime models (vrm.js) wear the puppet; it registers here so this file doesn't import it
+export const vrmHooks = { sync: null, weapon: null };
 
 /* ---------- Animation ----------
   Procedural, human-like motion (all angles in radians):
@@ -436,69 +440,105 @@ export function giveWeapon(h, kind) {
   • Zombies: an uneven shamble — one stiff dragging leg, lolling head, arms reaching, lurching torso.
 */
 const lerp = (a, b, t) => a + (b - a) * t;
-/* ---------- Melee move poses (v0.43) ----------
-  Each move runs wind-up → strike (at m.hit) → recover. w = wind-up amount, s = strike, r = how much of the
-  pose is still held while recovering. Right arm holds the weapon; two-handed moves bring the left hand on. */
-function movePose(p, M, wpn) {
-  const t = M.t, h = M.hit ?? 0.45;
-  const w = t < h ? ease(t / h) * (t < h * 0.75 ? 1 : 1 - (t - h * 0.75) / (h * 0.25)) : 0;
-  const s = t < h * 0.75 ? 0 : 1 - Math.pow(1 - Math.min(1, (t - h * 0.75) / (h * 0.25 + 0.06)), 3);   // v0.50: fast ease-out, the blade arrives hard
-  const r = t < h + 0.15 ? 1 : Math.max(0, 1 - (t - h - 0.15) / (1 - h - 0.15));
-  const two = M.two, R = p.armR, FR = p.foreR, L = p.armL, FL = p.foreL, T = p.torso;
-  const lead = k => { if (two) { L.rotation.x = R.rotation.x * 0.92; L.rotation.z = 0.5 * k; FL.rotation.x = -1.1; } };
-  switch (M.pose) {
-    case 'jab': R.rotation.x = (-0.6 - 0.95 * s) * r - 0.25 * w; FR.rotation.x = -1.6 + 1.55 * s * r; T.rotation.y += (0.2 * w - 0.4 * s) * r; L.rotation.x = -1.1; FL.rotation.x = -1.5; break;
-    case 'cross': L.rotation.x = (-0.6 - 0.95 * s) * r - 0.25 * w; FL.rotation.x = -1.6 + 1.55 * s * r; T.rotation.y += (-0.25 * w + 0.5 * s) * r; R.rotation.x = -1.1; FR.rotation.x = -1.5; p.legR.rotation.x -= 0.2 * s * r; break;
-    case 'hook': R.rotation.x = -1.35 * r; R.rotation.z = (0.9 * w - 0.6 * s) * r; FR.rotation.x = -1.3; FR.rotation.y = -0.6 * s * r; T.rotation.y += (0.6 * w - 0.75 * s) * r; L.rotation.x = -1.1; FL.rotation.x = -1.5; break;
-    case 'uppercut': R.rotation.x = (-0.1 * w - 2.5 * s) * r; FR.rotation.x = -1.7 + 0.3 * s; T.rotation.x += (0.3 * w - 0.35 * s) * r; T.rotation.y += -0.3 * s * r; p.body.position.y -= (0.12 * w - 0.06 * s) * r;
-      p.shinL.rotation.x += 0.5 * w; p.shinR.rotation.x += 0.5 * w; p.legL.rotation.x -= 0.3 * w; L.rotation.x = -1.1; FL.rotation.x = -1.5; break;
-    case 'kick': p.legR.rotation.x = (-0.5 * w - 1.45 * s) * r; p.shinR.rotation.x = (1.6 * w + 0.1 * s) * r; T.rotation.x -= 0.3 * s * r; p.body.position.z = -0.1 * s * r;
-      R.rotation.x = 0.5 * s * r; R.rotation.z = 0.6 * s * r; L.rotation.x = -0.9 * r; L.rotation.z = -0.5 * r; p.legL.rotation.x += 0.15 * s * r; p.shinL.rotation.x += 0.25 * r; break;
-    case 'slashR': T.rotation.y += (0.95 * w - 1.0 * s) * r; R.rotation.x = -1.45 * Math.max(w, s * r) - 0.4; R.rotation.z = (0.8 * w - 0.25 * s) * r; FR.rotation.x = -0.6 * w - 0.15;
-      p.legL.rotation.x += 0.25 * s * r; p.legR.rotation.x -= 0.15 * s * r; lead(-0.4 + 0.8 * s); break;
-    case 'slashL': T.rotation.y += (-0.85 * w + 0.95 * s) * r; R.rotation.x = -1.4 * Math.max(w, s * r) - 0.35; R.rotation.z = (-0.7 * w + 0.75 * s) * r; FR.rotation.x = -1.3 * w - 0.2;
-      p.legR.rotation.x += 0.2 * s * r; lead(0.6 - 0.9 * s); break;
-    case 'overhead': R.rotation.x = (-2.9 * w + (-2.9 + 2.2 * s) * (1 - w)) * r; FR.rotation.x = -0.7 * w - 0.1; R.rotation.z = -0.15 * r; T.rotation.x += (-0.25 * w + 0.4 * s) * r;
-      p.body.position.y -= 0.1 * s * r; p.legL.rotation.x -= 0.45 * s * r; p.shinL.rotation.x += 0.4 * s * r; p.legR.rotation.x += 0.3 * s * r; lead(0.35); if (!two) { L.rotation.x = -0.5 * r; L.rotation.z = -0.4 * r; } break;
-    case 'thrust': R.rotation.x = (-0.8 * w - 1.5 * s) * r - 0.2; FR.rotation.x = (-1.7 * w - 0.05) * (1 - s) - 0.05 * s; T.rotation.y += (0.35 * w - 0.4 * s) * r; T.rotation.x += 0.15 * s * r;
-      p.body.position.z = 0.22 * s * r; p.legL.rotation.x -= 0.4 * s * r; p.shinL.rotation.x += 0.3 * s * r; p.legR.rotation.x += 0.35 * s * r; if (two) { L.rotation.x = R.rotation.x * 0.9; L.rotation.z = 0.35; FL.rotation.x = -0.6; } else { L.rotation.x = 0.3 * s * r; } break;
-    case 'spin': { const sp = t < h * 0.6 ? -0.4 * ease(t / (h * 0.6)) : -0.4 + (Math.PI * 2 + 0.4) * ease(Math.min(1, (t - h * 0.6) / (1 - h * 0.6) * 1.15));
-      p.body.rotation.y += sp; R.rotation.x = -1.5 * Math.min(1, t * 4) * r; R.rotation.z = 0.35 * r; FR.rotation.x = -0.15;
-      if (two) { L.rotation.x = -1.4 * r; L.rotation.z = 0.7 * r; FL.rotation.x = -1.0; } else { L.rotation.x = -1.3 * r; L.rotation.z = -0.6 * r; }
-      p.body.position.y -= 0.08 * r; p.shinL.rotation.x += 0.3 * r; p.shinR.rotation.x += 0.3 * r; break; }
-    case 'slam': R.rotation.x = (-3.0 * w + (-3.0 + 2.6 * s) * (1 - w)) * r; FR.rotation.x = -0.4; L.rotation.x = R.rotation.x; L.rotation.z = 0.4; FL.rotation.x = -0.6;
-      T.rotation.x += (-0.3 * w + 0.6 * s) * r; p.body.position.y -= (0.05 * w + 0.3 * s) * r; p.shinL.rotation.x += 0.9 * s * r; p.shinR.rotation.x += 0.9 * s * r; p.legL.rotation.x -= 0.6 * s * r; p.legR.rotation.x -= 0.4 * s * r; break;
-    case 'shove': R.rotation.x = (-0.7 * w - 1.45 * s) * r; L.rotation.x = R.rotation.x; FR.rotation.x = FL.rotation.x = -1.6 * (1 - s) - 0.1; R.rotation.z = -0.25; L.rotation.z = 0.25;
-      T.rotation.x += 0.2 * s * r; p.body.position.z = 0.2 * s * r; p.legL.rotation.x -= 0.5 * s * r; p.legR.rotation.x += 0.35 * s * r; break;
-    case 'iai': T.rotation.y += (-0.9 * w + 1.15 * s) * r; R.rotation.x = -1.2 * Math.max(w, s * r); R.rotation.z = (-0.9 * w + 1.3 * s) * r; FR.rotation.x = -0.9 * w;
-      T.rotation.x += 0.35 * Math.max(w, s) * r; p.body.position.y -= 0.18 * Math.max(w, s) * r; p.legL.rotation.x -= 0.8 * s * r; p.shinL.rotation.x += 0.6 * s * r; p.legR.rotation.x += 0.7 * s * r; L.rotation.x = 0.4 * s * r; L.rotation.z = -0.4 * r; break;
-    case 'leap': { // v0.50 sprint attack: jump in with the weapon high, chop down as you land
-      const air = Math.sin(Math.min(1, t / (h + 0.05)) * Math.PI);
-      p.body.position.y += 0.45 * air; p.legL.rotation.x -= 0.9 * air; p.shinL.rotation.x += 1.2 * air; p.legR.rotation.x += 0.5 * air; p.shinR.rotation.x += 1.0 * air;
-      R.rotation.x = (-3.0 * w + (-3.0 + 2.4 * s) * (1 - w)) * r; FR.rotation.x = -0.5 * w; T.rotation.x += (-0.35 * w + 0.55 * s) * r; lead(0.35);
-      if (!two) { L.rotation.x = -0.6 * r; L.rotation.z = -0.7 * r; } p.body.position.y -= 0.18 * s * r; break; }
-    case 'stab': // v0.50 execution: kneel and drive the weapon down into a zombie on the ground
-      p.body.position.y -= (0.25 * w + 0.35 * s) * r; p.legL.rotation.x -= 0.9 * Math.max(w, s) * r; p.shinL.rotation.x += 1.3 * Math.max(w, s) * r; p.legR.rotation.x += 0.2 * r; p.shinR.rotation.x += 1.6 * Math.max(w, s) * r;
-      T.rotation.x += (0.2 * w + 0.75 * s) * r; R.rotation.x = (-2.6 * w + (-2.6 + 2.0 * s) * (1 - w)) * r; FR.rotation.x = -0.3; L.rotation.x = R.rotation.x * 0.95; L.rotation.z = 0.35; FL.rotation.x = -0.5; break;
-    case 'grabbed': { const j = Math.sin(t * Math.PI * 2); T.rotation.x -= 0.2; T.rotation.y += j * 0.25; R.rotation.x = -1.2 + j * 0.3; L.rotation.x = -1.2 - j * 0.3; FR.rotation.x = FL.rotation.x = -1.2; p.head.rotation.x = 0.2; break; }
+/* ---------- Melee choreography (v0.51) ----------
+  Every move is a set of whole-body keyframes, not an arm swing with extras: hips (body), torso, head,
+  both arms and forearms, both thighs and shins, and where the pelvis sits. Keys are at points of the move
+  (0 = start, M.hit = contact, 1 = end); the move starts and ends in the guard stance, and everything not
+  named in a key returns toward guard. The segment that arrives at contact is a fast ease-out (the snap);
+  the others are smooth. Heavy weapons have slower moves (melee.js), so the same keys read as weighty.
+  Channels: by bx bz = hips turn/lean/tilt (added), px py pz = pelvis offset (added), tx ty tz = torso,
+  hx hy = head, wf / wy = wrist flex (+ tips the weapon forward and down) and roll, Rx Ry Rz / rx = weapon arm and forearm, Lx Ly Lz / lx = off arm, gLx gLz gRx gRz = thighs,
+  sL sR = knees. Signs: negative arm x raises the arm forward, positive ty turns the weapon side back,
+  negative thigh x steps that leg forward, positive knee bends it, positive tx leans forward. */
+const GUARD = { py: -0.06, tx: 0.1, hx: 0.02, Rx: -0.55, Rz: 0.12, rx: -1.05, Lx: -0.75, Lz: 0.25, lx: -1.45, gLx: -0.28, gLz: -0.06, gRx: 0.18, gRz: 0.08, sL: 0.32, sR: 0.34 };
+const CH = ['wf', 'wy', 'by', 'bx', 'bz', 'px', 'py', 'pz', 'tx', 'ty', 'tz', 'hx', 'hy', 'Rx', 'Ry', 'Rz', 'rx', 'Lx', 'Ly', 'Lz', 'lx', 'gLx', 'gLz', 'gRx', 'gRz', 'sL', 'sR'];
+// keys: [time (number) or 'h' / 'h+0.12' (relative to contact), values]. The key that lands on contact is the snap.
+const MOVES = {
+  // ---- fists: quick, the whole body turns behind each punch
+  jab: [['w0.55', { ty: 0.3, by: 0.12, Rx: -0.9, rx: -1.9, Lx: -1.3, lx: -1.6, gLx: -0.35, sL: 0.4, py: -0.08 }],
+        ['h', { ty: -0.45, by: -0.18, tx: 0.2, Rx: -1.62, rx: -0.08, Rz: 0, Lx: -1.25, lx: -1.7, gLx: -0.6, sL: 0.5, gRx: 0.38, sR: 0.28, pz: 0.14, py: -0.1, hy: 0.3 }],
+        ['h+0.15', { ty: -0.35, tx: 0.18, Rx: -1.45, rx: -0.35, Lx: -1.25, lx: -1.7, gLx: -0.55, sL: 0.45, gRx: 0.35, pz: 0.12 }]],
+  cross: [['w0.55', { ty: -0.35, by: -0.15, Lx: -0.8, lx: -1.9, Rx: -1.2, rx: -1.7, gRx: 0.35, sR: 0.45, py: -0.08 }],
+          ['h', { ty: 0.65, by: 0.3, tx: 0.22, Lx: -1.62, lx: -0.08, Lz: 0, Rx: -1.15, rx: -1.8, gLx: -0.55, sL: 0.45, gRx: 0.55, gRz: 0.15, sR: 0.2, pz: 0.16, py: -0.11, hy: -0.35 }],
+          ['h+0.15', { ty: 0.5, tx: 0.18, Lx: -1.45, lx: -0.35, Rx: -1.15, rx: -1.8, gLx: -0.5, gRx: 0.5, pz: 0.14 }]],
+  hook: [['w0.6', { ty: 0.75, by: 0.25, Rx: -1.3, Rz: 1.0, rx: -1.3, Lx: -1.3, lx: -1.6, py: -0.1, sL: 0.45, sR: 0.45, gLx: -0.3 }],
+         ['h', { ty: -0.75, by: -0.35, tx: 0.15, Rx: -1.45, Rz: -0.45, rx: -1.45, Lx: -1.2, lx: -1.6, gLx: -0.45, gRx: 0.4, gRz: 0.2, sL: 0.5, sR: 0.3, py: -0.12, bz: -0.08, hy: 0.4 }],
+         ['h+0.15', { ty: -0.9, by: -0.4, Rx: -1.35, Rz: -0.7, rx: -1.4, gLx: -0.45, gRx: 0.4, py: -0.11 }]],
+  uppercut: [['w0.6', { py: -0.22, tx: 0.35, ty: 0.45, by: 0.2, sL: 0.85, sR: 0.85, gLx: -0.55, gRx: -0.2, Rx: -0.15, rx: -2.1, Lx: -1.2, lx: -1.6, hx: -0.15 }],
+             ['h', { py: 0.12, tx: -0.3, ty: -0.35, by: -0.15, sL: 0.05, sR: 0.25, gLx: -0.3, gRx: 0.1, Rx: -2.75, rx: -0.45, Lx: -0.5, Lz: -0.3, lx: -1.2, hx: -0.35, pz: 0.12 }],
+             ['h+0.18', { py: 0.08, tx: -0.25, Rx: -2.6, rx: -0.6, Lx: -0.6, lx: -1.2, sL: 0.15, sR: 0.25, hx: -0.25 }]],
+  kick: [['w0.55', { gRx: -0.55, sR: 1.9, tx: -0.15, ty: 0.25, Lx: -1.1, lx: -1.5, Rx: -0.9, rx: -1.4, sL: 0.4, py: -0.05 }],
+         ['h', { gRx: -1.65, sR: 0.08, tx: -0.38, ty: -0.2, by: -0.25, bz: 0.08, Rx: 0.35, Rz: 0.7, rx: -0.6, Lx: -0.9, Lz: -0.55, lx: -1.2, gLx: 0.15, sL: 0.3, pz: 0.1, hx: 0.2 }],
+         ['h+0.15', { gRx: -1.3, sR: 0.7, tx: -0.3, Rx: 0.2, Rz: 0.6, Lx: -0.9, Lz: -0.5, sL: 0.3 }]],
+  // ---- blades and bats: hips lead, torso whips, the off arm swings the other way for balance
+  slashR: [['w0.7', { wf: -0.3, wy: 1.2, by: 0.35, ty: 0.95, tx: -0.05, bz: 0.05, Rx: -1.95, Rz: 0.95, rx: -0.95, Lx: -1.05, Lz: 0.35, lx: -1.1, gLx: -0.1, sL: 0.42, gRx: 0.3, sR: 0.5, py: -0.09, pz: -0.05, hy: -0.6 }],
+           ['h', { wy: 1.4, by: -0.25, ty: -0.6, tx: 0.2, bz: -0.06, Rx: -1.4, Rz: -0.3, rx: -0.2, Lx: 0.35, Lz: -0.65, lx: -0.6, gLx: -0.78, sL: 0.52, gRx: 0.48, gRz: 0.12, sR: 0.25, py: -0.15, pz: 0.2, hy: 0.25 }],
+           ['h+0.16', { wy: 1.3, by: -0.4, ty: -1.1, tx: 0.24, Rx: -1.0, Rz: -0.95, rx: -0.3, Lx: 0.5, Lz: -0.5, lx: -0.6, gLx: -0.72, sL: 0.56, gRx: 0.5, sR: 0.35, py: -0.16, pz: 0.22, hy: 0.4 }],
+           [0.86, { wy: 0.6, by: -0.15, ty: -0.45, tx: 0.15, Rx: -0.8, Rz: -0.35, rx: -0.8, gLx: -0.5, sL: 0.45, gRx: 0.3, py: -0.1, pz: 0.12 }]],
+  slashL: [['w0.7', { wf: -0.3, wy: -1.2, by: -0.32, ty: -0.95, tx: -0.03, bz: -0.05, Rx: -1.7, Rz: -0.95, rx: -1.7, Lx: -0.6, Lz: 0.55, lx: -1.5, gRx: -0.1, sR: 0.42, gLx: 0.3, sL: 0.5, py: -0.09, hy: 0.55 }],
+           ['h', { wy: -1.4, by: 0.28, ty: 0.65, tx: 0.2, bz: 0.06, Rx: -1.45, Rz: 0.6, rx: -0.25, Lx: 0.3, Lz: 0.6, lx: -0.7, gRx: -0.75, gRz: 0.1, sR: 0.52, gLx: 0.45, sL: 0.25, py: -0.15, pz: 0.2, hy: -0.25 }],
+           ['h+0.16', { wy: -1.3, by: 0.42, ty: 1.1, tx: 0.24, Rx: -1.15, Rz: 1.05, rx: -0.3, Lx: 0.45, Lz: 0.45, gRx: -0.7, sR: 0.56, gLx: 0.5, sL: 0.35, py: -0.16, pz: 0.22, hy: -0.4 }],
+           [0.86, { wy: -0.6, by: 0.15, ty: 0.45, tx: 0.15, Rx: -0.85, Rz: 0.5, rx: -0.8, gRx: -0.45, sR: 0.45, gLx: 0.3, py: -0.1, pz: 0.12 }]],
+  overhead: [['w0.68', { wf: -0.5, tx: -0.38, ty: 0.3, by: 0.15, py: -0.02, Rx: -3.05, Rz: 0.1, rx: -0.85, Lx: -1.2, Lz: -0.3, lx: -1.2, gLx: -0.45, sL: 0.25, gRx: 0.28, sR: 0.3, hx: -0.25, pz: -0.06 }],
+             ['h', { wf: 0.8, tx: 0.6, ty: -0.1, by: -0.05, py: -0.27, Rx: -0.55, Rz: -0.05, rx: -0.1, Lx: 0.2, Lz: -0.5, lx: -0.8, gLx: -0.95, sL: 1.0, gRx: 0.62, sR: 0.42, pz: 0.26, hx: 0.35 }],
+             ['h+0.18', { wf: 0.9, tx: 0.68, py: -0.3, Rx: -0.25, rx: -0.1, Lx: 0.3, Lz: -0.5, gLx: -0.95, sL: 1.05, gRx: 0.62, sR: 0.45, pz: 0.27, hx: 0.4 }],
+             [0.88, { wf: 0.5, tx: 0.3, py: -0.15, Rx: -0.6, rx: -0.6, gLx: -0.6, sL: 0.6, gRx: 0.4, pz: 0.15 }]],
+  thrust: [['w0.68', { wf: 1.5, wy: -1.5, ty: 0.65, by: 0.3, tx: -0.05, Rx: -1.0, Rz: 0.35, rx: -2.05, Lx: -1.3, Lz: -0.2, lx: -1.0, pz: -0.1, gRx: 0.35, sR: 0.55, gLx: -0.2, sL: 0.42, py: -0.1, hy: -0.45 }],
+           ['h', { wf: 1.4, wy: 0.6, ty: -0.45, by: -0.22, tx: 0.28, Rx: -1.65, Rz: 0, rx: -0.04, Lx: 0.45, Lz: -0.45, lx: -0.5, gLx: -0.95, sL: 0.62, gRx: 0.65, sR: 0.18, pz: 0.38, py: -0.17, hy: 0.25 }],
+           ['h+0.16', { wf: 1.4, wy: 0.6, ty: -0.4, tx: 0.3, Rx: -1.6, rx: -0.1, Lx: 0.45, Lz: -0.4, gLx: -0.95, sL: 0.62, gRx: 0.65, sR: 0.2, pz: 0.38, py: -0.17 }]],
+  spin: [['w0.55', { wy: 1.3, by: -0.7, ty: 0.7, py: -0.14, sL: 0.65, sR: 0.65, gLx: -0.35, gRx: 0.25, Rx: -1.45, Rz: 1.25, rx: -0.2, Lx: -1.35, Lz: -1.2, lx: -0.3, tx: 0.15 }],
+         ['h', { wy: 1.45, by: 2.0, ty: -0.2, py: 0.02, sL: 0.3, sR: 0.45, gLx: -0.15, gRx: 0.1, Rx: -1.55, Rz: 1.45, rx: -0.1, Lx: -1.45, Lz: -1.3, lx: -0.2, tx: 0.05, bz: -0.12 }],
+         ['h+0.2', { wy: 1.45, by: 4.4, ty: -0.4, py: -0.1, sL: 0.55, sR: 0.55, Rx: -1.5, Rz: 1.3, rx: -0.2, Lx: -1.4, Lz: -1.25, tx: 0.12, bz: -0.06 }],
+         [0.9, { wy: 0.7, by: 6.283, py: -0.12, sL: 0.5, sR: 0.5, Rx: -0.9, Rz: 0.6, rx: -0.6, tx: 0.12 }]],
+  slam: [['w0.66', { wf: -0.5, tx: -0.45, py: 0.06, Rx: -3.15, rx: -0.6, Lx: -3.05, Lz: 0.2, lx: -0.6, gLx: -0.25, sL: 0.1, gRx: 0.2, sR: 0.12, hx: -0.3 }],
+         ['h', { wf: 0.9, tx: 0.6, py: -0.42, Rx: -1.0, rx: -0.1, Lx: -1.0, Lz: 0.35, lx: -0.3, gLx: -1.05, sL: 1.3, gRx: -0.15, sR: 1.35, pz: 0.22, hx: 0.45 }],
+         ['h+0.2', { wf: 0.95, tx: 0.62, py: -0.45, Rx: -0.95, Lx: -0.95, Lz: 0.35, gLx: -1.05, sL: 1.35, gRx: -0.15, sR: 1.4, pz: 0.22, hx: 0.5 }],
+         [0.9, { wf: 0.5, tx: 0.4, py: -0.2, Rx: -0.7, Lx: -0.7, gLx: -0.6, sL: 0.7, sR: 0.7, pz: 0.12 }]],
+  shove: [['w0.6', { tx: -0.12, py: -0.12, Rx: -0.8, Lx: -0.8, rx: -1.75, lx: -1.75, Rz: -0.2, Lz: 0.2, gRx: 0.3, sR: 0.5, sL: 0.5 }],
+          ['h', { tx: 0.35, py: -0.14, Rx: -1.55, Lx: -1.55, rx: -0.1, lx: -0.1, Rz: -0.25, Lz: 0.25, gLx: -0.75, sL: 0.42, gRx: 0.55, sR: 0.2, pz: 0.28, hx: 0.15 }],
+          ['h+0.15', { tx: 0.3, Rx: -1.5, Lx: -1.5, rx: -0.15, lx: -0.15, gLx: -0.7, gRx: 0.5, pz: 0.26 }]],
+  iai: [['w0.68', { wy: -1.3, wf: -0.4, py: -0.24, tx: 0.48, ty: -0.95, by: -0.3, Rx: -0.55, Rz: -0.95, rx: -1.0, Lx: -0.45, Lz: 0.4, lx: -1.3, gLx: -0.95, sL: 1.05, gRx: 0.62, sR: 0.65, hy: 0.7 }],
+        ['h', { wf: -1.5, py: -0.26, tx: 0.3, ty: 1.0, by: 0.45, Rx: -1.45, Rz: 1.25, rx: -0.08, Lx: 0.45, Lz: -0.55, lx: -0.6, gLx: -1.0, sL: 0.85, gRx: 0.75, sR: 0.35, pz: 0.32, bz: 0.08, hy: -0.4 }],
+        ['h+0.2', { wf: -1.5, py: -0.24, tx: 0.25, ty: 1.3, by: 0.5, Rx: -1.2, Rz: 1.55, rx: -0.1, Lx: 0.5, Lz: -0.5, gLx: -1.0, sL: 0.9, gRx: 0.75, sR: 0.4, pz: 0.32, hy: -0.5 }]],
+  leap: [['w0.4', { py: -0.18, tx: 0.3, sL: 0.9, sR: 0.9, gLx: -0.4, gRx: -0.2, Rx: -1.0, Lx: -0.9, rx: -1.2, lx: -1.2 }],
+         ['w0.85', { wf: -0.45, py: 0.55, tx: -0.3, gLx: -1.05, sL: 1.35, gRx: 0.35, sR: 1.45, Rx: -3.05, rx: -0.7, Lx: -2.7, Lz: -0.4, lx: -0.8, hx: -0.2 }],
+         ['h', { wf: 0.2, py: -0.28, tx: 0.75, gLx: -0.95, sL: 1.15, gRx: 0.55, sR: 0.95, Rx: -0.45, rx: -0.1, Lx: 0.2, Lz: -0.6, lx: -0.7, pz: 0.2, hx: 0.4 }],
+         ['h+0.2', { wf: 0.25, py: -0.3, tx: 0.78, gLx: -0.95, sL: 1.2, gRx: 0.55, sR: 1.0, Rx: -0.3, Lx: 0.25, Lz: -0.6, pz: 0.2, hx: 0.45 }]],
+  stab: [['w0.65', { wf: 0.8, py: -0.34, tx: 0.2, gLx: -1.1, sL: 1.45, gRx: 0.3, sR: 1.75, Rx: -2.85, rx: -0.4, Lx: -2.75, Lz: 0.15, lx: -0.4, hx: 0.2 }],
+         ['h', { wf: 1.2, py: -0.5, tx: 0.85, gLx: -1.15, sL: 1.6, gRx: 0.35, sR: 1.9, Rx: -0.35, rx: -0.15, Lx: -0.35, Lz: 0.2, lx: -0.15, hx: 0.55 }],
+         ['h+0.25', { wf: 1.2, py: -0.5, tx: 0.9, gLx: -1.15, sL: 1.6, gRx: 0.35, sR: 1.9, Rx: -0.3, Lx: -0.3, Lz: 0.2, hx: 0.6 }]]
+};
+const easeOut = t => 1 - Math.pow(1 - t, 3);
+const keyCache = new Map();
+function keysFor(pose, h) {
+  const id = pose + h.toFixed(3); if (keyCache.has(id)) return keyCache.get(id);
+  const ks = [[0, GUARD, false]];
+  for (const [at, v] of MOVES[pose]) {
+    const t = typeof at === 'number' ? at : at === 'h' ? h : at[0] === 'w' ? parseFloat(at.slice(1)) * h : h + parseFloat(at.slice(1));
+    ks.push([Math.min(0.97, t), { ...GUARD, ...v }, at === 'h']);
   }
-  /* v0.50 whole body: the swing starts in the legs. Wind-up sinks and coils away from the target,
-     the strike steps the front foot in and drives the hips through, then the body overshoots a little
-     (follow-through) and settles. Moves that already plant their own feet only get the hip and head part. */
-  const BODY = BODY_MOTION[M.pose]; if (!BODY) return;
-  const [step, coil, sink] = BODY, sr = s * r;
-  const over = t > h && t < h + 0.25 ? Math.sin((t - h) / 0.25 * Math.PI) : 0;   // follow-through bump just after the hit
-  p.body.position.y -= (0.07 * w + 0.05 * sr) * sink;
-  p.shinL.rotation.x += 0.35 * w * sink; p.shinR.rotation.x += 0.3 * w * sink;
-  T.rotation.x += (-0.12 * w + 0.16 * sr + 0.06 * over) * coil;
-  T.rotation.y += coil * (BODY[3] || 0) * (0.25 * w - 0.2 * over);
-  p.head.rotation.x -= 0.1 * sr * coil; p.head.rotation.y -= (T.rotation.y - 0) * 0.35;   // eyes stay on the target
-  if (step) { p.legL.rotation.x -= 0.45 * sr * step; p.shinL.rotation.x += 0.25 * sr * step; p.legR.rotation.x += 0.3 * sr * step; p.body.position.z += 0.12 * sr * step; }
+  ks.push([1, GUARD, false]); ks.sort((a, b) => a[0] - b[0]);
+  keyCache.set(id, ks); return ks;
 }
-// [front-foot step, coil (torso lean/twist), sink (knee bend), twist direction]
-const BODY_MOTION = { jab: [0.6, 0.6, 0.6, 1], cross: [0.8, 0.8, 0.7, -1], hook: [0.5, 1, 0.8, 1], uppercut: [0, 0.6, 0, 0], kick: [0, 0.4, 0, 0],
-  slashR: [1, 1, 1, 1], slashL: [0.8, 1, 1, -1], overhead: [0, 0.8, 0.6, 0], thrust: [0, 0.7, 0.8, 1], spin: [0, 0.5, 0.6, 0], iai: [0, 0.4, 0, 0],
-  slam: [0, 0.3, 0, 0], shove: [0, 0.6, 0.8, 0], leap: [0, 0.4, 0, 0], stab: [0, 0.2, 0, 0] };
+function movePose(p, M) {
+  const t = M.t, h = M.hit ?? 0.45, R = p.armR, FR = p.foreR, L = p.armL, FL = p.foreL, T = p.torso;
+  if (M.pose === 'grabbed') { const j = Math.sin(t * Math.PI * 2); T.rotation.x -= 0.2; T.rotation.y += j * 0.25; R.rotation.x = -1.2 + j * 0.3; L.rotation.x = -1.2 - j * 0.3; FR.rotation.x = FL.rotation.x = -1.2; p.head.rotation.x = 0.2; return; }
+  if (!MOVES[M.pose]) return;
+  const ks = keysFor(M.pose, h);
+  let i = 0; while (i < ks.length - 2 && t > ks[i + 1][0]) i++;
+  const [t0, a] = ks[i], [t1, b, snap] = ks[i + 1], u = Math.max(0, Math.min(1, (t - t0) / Math.max(1e-4, t1 - t0)));
+  const k = snap ? easeOut(u) : ease(u), V = {};
+  for (const c of CH) { let d = (b[c] || 0) - (a[c] || 0); if (c === 'by') d = Math.atan2(Math.sin(d), Math.cos(d)); V[c] = (a[c] || 0) + d * k; }   // hips turn the short way (a full spin ends where it began)
+  // the two-handed hold: the off hand rides along the weapon arm
+  if (M.two && !['slam', 'stab', 'leap'].includes(M.pose)) { V.Lx = V.Rx * 0.92; V.Lz = 0.5 - V.Rz * 0.35; V.lx = -1.15; V.Ly = 0; }
+  p.body.rotation.y += V.by; p.body.rotation.x += V.bx; p.body.rotation.z += V.bz;
+  p.body.position.y += V.py; p.body.position.z += V.pz; p.body.position.x += V.px;
+  T.rotation.set(V.tx, V.ty, V.tz); p.head.rotation.x = V.hx; p.head.rotation.y = V.hy;
+  R.rotation.set(V.Rx, V.Ry, V.Rz); FR.rotation.x = V.rx; L.rotation.set(V.Lx, V.Ly, V.Lz); FL.rotation.x = V.lx;
+  p.legL.rotation.x = V.gLx; p.legL.rotation.z = V.gLz; p.legR.rotation.x = V.gRx; p.legR.rotation.z = V.gRz;
+  p.shinL.rotation.x = V.sL; p.shinR.rotation.x = V.sR;
+  const A = p.body.parent?.userData?.anim; if (A) { A.wf = V.wf; A.wy = V.wy; }
+}
 
 /* ---------- Faces ----------
   Blinks every few seconds; mouth flaps while talking (A.talk > 0 or a cinematic line);
@@ -563,6 +603,9 @@ export function animateHuman(h, dt, speed, o = {}) {
   bp.y = A.pose[i] + (bp.y - A.pose[i]) * ky; A.pose[i++] = bp.y;
   bp.z = A.pose[i] + (bp.z - A.pose[i]) * k; A.pose[i++] = bp.z;
   if (rolling) A.pose[BLEND_PARTS.indexOf('body') * 3] = 0;   // after a roll, blend back from upright
+  const wr = p.foreR.userData.wrist;
+  if (wr) { const tf = o.move ? (A.wf || 0) : 0, ty = o.move ? (A.wy || 0) : 0; wr.rotation.x += (tf - wr.rotation.x) * k; wr.rotation.y += (ty - wr.rotation.y) * k; }
+  if (h.userData.vrm) vrmHooks.sync(h, dt, o, speed);
 }
 function poseHuman(h, dt, speed, o = {}) {
   const { zombie = false, attack = 0, aim = false, roll = 0, block = false, stagger = 0, swim = false, sprint = false, hurt = 0, combo = 0, move: mv = null } = o;
@@ -735,7 +778,7 @@ function poseHuman(h, dt, speed, o = {}) {
     }
     if (combo === 0 && attack > 1) p.body.position.y -= 0.05;            // finisher: a deeper step-in
   }
-  if (mv) movePose(p, mv, wpn);
+  if (mv) movePose(p, mv);
   // ---------- guard
   if (block && !mv) {
     p.armL.rotation.x = -1.35; p.armR.rotation.x = -1.35; p.armL.rotation.z = -(-0.35); p.armR.rotation.z = -(0.35);

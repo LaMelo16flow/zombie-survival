@@ -1,3 +1,4 @@
+import { wear, isReal, SURVIVORS } from './vrm.js';
 import * as THREE from '../lib/three.module.min.js';
 import { G } from './state.js';
 import { heightAt, collide } from './world.js';
@@ -61,6 +62,7 @@ export function spawnNPC(opts) {
   mesh.position.set(opts.x, heightAt(opts.x, opts.z), opts.z);
   G.scene.add(mesh);
   if (opts.weapon) giveWeapon(mesh, opts.weapon);
+  if (isReal()) { const L = SURVIVORS[look.build === 'f' ? 'f' : 'm']; wear(mesh, L[Math.floor(Math.random() * L.length)]).catch(e => console.warn('real model', e)); }
   const n = Object.assign({ hp: opts.hp || 80, maxHp: opts.hp || 80, rot: Math.random() * 6, cd: 0, attackT: 0, speed: 0, home: { x: opts.x, z: opts.z }, alive: true, wanderT: 0, stagger: 0, lastHit: -99, healCd: 0 }, opts, { mesh, pos: mesh.position });
   n.hurt = (dmg, from) => {
     if (!n.alive) return;

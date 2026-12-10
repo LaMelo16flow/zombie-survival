@@ -6,6 +6,9 @@ import { pressed, addTouchButton } from './input.js';
 import { toast, showModal, showHub, closeModal, esc } from './ui.js';
 import { sfx } from './audio.js';
 import { DIFFICULTY } from './difficulty.js';
+import { openRealCreator, animateRealPreview } from './creator.js';
+import { isReal, wear, undress } from './vrm.js';
+import { skillsHTML } from './pz.js';
 
 /*
   CHARACTER CREATOR + SKILLS
@@ -42,16 +45,18 @@ export function addXP(n, why) {
   const st = G.save.stats;
   st.xp = (st.xp || 0) + n;
   while (st.xp >= need(st.level || 1)) {
-    st.xp -= need(st.level || 1); st.level = (st.level || 1) + 1; st.points = (st.points || 0) + 1;
+    st.xp -= need(st.level || 1); st.level = (st.level || 1) + 1;
     applyMaxHp(); st.hp = st.maxHp;
-    G.banner?.('Level ' + st.level, 'LEVEL UP — PRESS K TO SPEND A SKILL POINT', 3); sfx.discover();
+    G.banner?.('Level ' + st.level, 'LEVEL UP — +5 MAX HEALTH', 3); sfx.discover();
   }
 }
 function applyMaxHp() { const st = G.save.stats; st.maxHp = 100 + ((st.level || 1) - 1) * 5 + (G.save.skills?.tough || 0) * 15; }
 export const xpInfo = () => { const st = G.save.stats; return { level: st.level || 1, xp: st.xp || 0, need: need(st.level || 1), points: st.points || 0 }; };
 
 // One multiplier the rest of the game asks for
-export function skillMul(type) {
+export function skillMul(type) { return legacyMul(type) * (G.pzMul ? G.pzMul(type) : 1); }
+// older skill ranks and backgrounds still count for saves made before v0.51
+function legacyMul(type) {
   const sk = G.save.skills || {}, perk = G.save.player.perk;
   switch (type) {
     case 'melee': return 1 + (sk.brawler || 0) * 0.15 + (perk === 'fighter' ? 0.2 : 0);
@@ -65,27 +70,22 @@ export function skillMul(type) {
 }
 
 export function openSkills() {
-  const sk = G.save.skills = G.save.skills || {}, x = xpInfo();
-  const branches = ['Combat', 'Survival', 'Crafting'].map(b => `<h3>${b}</h3>` + Object.entries(SKILLS).filter(([, s]) => s.branch === b).map(([id, s]) =>
-    `<div class="row"><span><b>${s.name}</b> ${'●'.repeat(sk[id] || 0)}${'○'.repeat(MAX_RANK - (sk[id] || 0))}<br><small style="opacity:.75">${s.desc}</small></span>
-      <button class="small ${x.points && (sk[id] || 0) < MAX_RANK ? 'primary' : ''}" data-sk="${id}" ${x.points && (sk[id] || 0) < MAX_RANK ? '' : 'disabled'}>+1</button></div>`).join('')).join('');
-  const perk = PERKS[G.save.player.perk];
+  // v0.51: skills grow by use (Project Zomboid style); your level only raises max health now
+  const sk = G.save.skills || {}, x = xpInfo(), old = Object.entries(SKILLS).filter(([id]) => sk[id]);
   showHub('skills', `<div class="panel"><h2>${esc(G.save.player.name)} — level ${x.level}</h2>
-    <p>${perk ? `<b>${perk.name}:</b> ${perk.desc}<br>` : ''}XP ${x.xp} / ${x.need} · <b style="color:var(--gold)">${x.points} skill point${x.points === 1 ? '' : 's'}</b></p>
+    <p>XP ${x.xp} / ${x.need} — each level adds 5 max health.</p>
     <div class="xpbar"><i style="width:${x.xp / x.need * 100}%"></i></div>
-    ${branches}
-    <p style="font-size:12px;opacity:.6">Earn XP by killing zombies and bosses, hunting, gathering, crafting, exploring and finishing missions.</p>
+    <h3>Skills</h3><p style="font-size:13px;opacity:.75;margin-top:0">You get better at what you do: fight with blades or clubs, shoot, sprint, sneak past zombies, build, cook, bandage, gather and loot.</p>
+    ${skillsHTML()}
+    ${old.length ? `<h3>Earlier training</h3><p style="font-size:13px">${old.map(([id, s]) => `${s.name} ${'●'.repeat(sk[id])}`).join(' · ')}</p>` : ''}
     <button class="primary" id="sk-close">Close</button></div>`);
-  document.querySelectorAll('[data-sk]').forEach(b => b.onclick = () => {
-    const id = b.dataset.sk; if (!G.save.stats.points) return;
-    sk[id] = (sk[id] || 0) + 1; G.save.stats.points--; applyMaxHp(); sfx.pickup(); openSkills();
-  });
   document.getElementById('sk-close').onclick = closeModal;
 }
 
 /* ---------- Character creator ---------- */
 let preview = null;
-export function openCreator(onDone) {
+export function openCreator(onDone, opts = {}) {
+  if (isReal()) return openRealCreator(onDone, { perks: PERKS, ...opts });
   const look = { skin: 0x8d5a3b, hair: 0x1c1a22, hairStyle: 'curly', shirt: 0xc0503a, pants: 0x2f3e55, outfit: 'jacket', headwear: 'none', build: 'm', shoes: 0xe8e4e0 };
   const SHOES = [0xe8e4e0, 0x2a2a30, 0xd1495b, 0x3a6fa5, 0xe0a34a];
   let name = '', perk = 'fighter', difficulty = 'normal';
@@ -133,13 +133,23 @@ export function openCreator(onDone) {
   };
   rebuild(); render();
 }
-export function animatePreview(dt) { if (preview) { animateHuman(preview, dt, 0); preview.rotation.y += dt * 0.25; } }
+export function animatePreview(dt) { animateRealPreview(dt); if (preview) { animateHuman(preview, dt, 0); preview.rotation.y += dt * 0.25; } }
+
+/* ---------- Wardrobe (camp): change your look ---------- */
+export function openWardrobe() {
+  if (!isReal()) return toast('Switch Settings > Characters to Realistic to use the wardrobe.');
+  const P = G.player, look = G.save.player.look || {};
+  openRealCreator(({ look: nl }) => {
+    G.save.player.look = nl; undress(P.mesh);
+    wear(P.mesh, nl.real.person, null, nl.real).then(() => toast('New look saved')).catch(e => console.warn('wardrobe', e));
+  }, { wardrobe: true, look });
+}
 
 /* ---------- System ---------- */
 export const characterSystem = {
   init() {
     G.save.skills = G.save.skills || {};
-    G.skillMul = skillMul; G.addXP = addXP; G.openSkills = openSkills;
+    G.skillMul = skillMul; G.addXP = addXP; G.openSkills = openSkills; G.openWardrobe = openWardrobe;
     applyMaxHp();
     addTouchButton('SKILLS', 'skills', true);
     G.on('zombieKilled', zb => addXP(zb.bossId ? 500 : zb.k.scale ? 25 : 10));

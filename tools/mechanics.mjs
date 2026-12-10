@@ -27,7 +27,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME || '/
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
 const page = await ctx.newPage();
 const errs = [];
-page.on('pageerror', e => errs.push(e.message));
+page.on('pageerror', e => errs.push(e.message)); page.on('crash', () => console.log('  !! page crashed'));
 page.on('console', m => { if (m.type() === 'error' && !/fonts\.g|favicon|403|404/.test(m.text())) errs.push(m.text()); });
 await page.addInitScript(VIRTUAL);
 
@@ -38,7 +38,7 @@ const key = async (code, s = 0.1) => { await page.keyboard.down(code); await ste
 // ---------- start a fresh game on Normal, skip the opening story choice ----------
 await page.goto(base, { waitUntil: 'load' });
 await page.click('#btn-new'); await page.waitForSelector('#cc-go');
-await page.click('[data-diff="normal"]'); await page.click('#cc-go');
+await page.click('[data-tab="story"]').catch(() => {}); await page.click('[data-diff="normal"]'); await page.click('#cc-go');
 await page.waitForFunction(() => window.G && G.player && G.save, null, { timeout: 90000 });
 await page.waitForSelector('#modal .choices [data-c]', { timeout: 20000 });
 await js(() => { __goVirtual(); document.querySelector('#modal [data-c="0"]').click(); });
@@ -53,7 +53,8 @@ await js(async () => {
   window.T = {
     reset(over = {}) {
       for (const z of Z.zombies) { z.alive = false; G.scene.remove(z.mesh); } Z.zombies.length = 0;
-      const s = G.save.stats; Object.assign(s, { hp: s.maxHp, hunger: 100, thirst: 100, stamina: 100 });
+      const s = G.save.stats; Object.assign(s, { hp: s.maxHp, hunger: 100, thirst: 100, stamina: 100, fatigue: 0 });
+      if (G.save.player.pz) Object.assign(G.save.player.pz, { wounds: [], infection: 0, wet: 0, panic: 0 });   // no bleeding left over from earlier sections
       G.save.guide = { i: 99 }; G.guide = null;   // the first-steps guide has its own section
       __E.endRescue(); __E.endHorde(); G.save.world.nextRescue = G.save.world.nextHorde = 1e9;   // no surprise rescues or hordes mid-test
       G.dead = false; G.lockModal = false; G.paused = false; document.getElementById('modal').classList.add('hidden');
@@ -422,11 +423,14 @@ section('xp', async () => {
   await step(0.2); await key('KeyF'); await step(0.6);
   const x = await js(() => ({ alive: __z.alive, xp: G.save.stats.xp }));
   check(!x.alive && x.xp > 0, 'killing a zombie gives XP', x.xp);
-  const lv = await js(() => { const m0 = G.save.stats.maxHp; G.addXP(5000); return { lv: G.save.stats.level, pts: G.save.stats.points, hp: G.save.stats.maxHp, m0 }; });
-  check(lv.lv > 1 && lv.pts > 0, 'enough XP levels you up and gives skill points', `level ${lv.lv}, ${lv.pts} points`);
+  const lv = await js(() => { const m0 = G.save.stats.maxHp; G.addXP(5000); return { lv: G.save.stats.level, hp: G.save.stats.maxHp, m0 }; });
+  check(lv.lv > 1 && lv.hp > lv.m0, 'enough XP levels you up and raises max health', `level ${lv.lv}, max health ${lv.m0} → ${lv.hp}`);
+  // skills level by use (Project Zomboid style): the katana kill trained Blade
+  const bl = await js(() => { const pz = G.save.player.pz || {}; return { lv: pz.skills?.blade || 0, xp: pz.xp?.blade || 0 }; });
+  check(bl.lv > 0 || bl.xp > 0, 'hitting with a blade trains the Blade skill', JSON.stringify(bl));
   await key('KeyK'); await step(0.2);
-  const sp = await js(() => { const b = [...document.querySelectorAll('#modal button')].find(b => /^(learn|\+|buy|spend|unlock)/i.test(b.textContent.trim()) && !b.disabled); const p0 = G.save.stats.points; b?.click(); return { found: !!b, p0, p1: G.save.stats.points }; });
-  check(sp.found && sp.p1 === sp.p0 - 1, 'a skill point can be spent in the skills menu', JSON.stringify(sp));
+  const rows = await js(() => document.querySelectorAll('#modal .pz-skill').length);
+  check(rows >= 10, 'the skills menu lists every skill with its level', rows);
   await key('Escape');
 });
 
@@ -663,6 +667,7 @@ section('v049', async () => {
   check(r0.n === 7 && r0.drift, 'a rescue puts 7 zombies around the survivor', r0.n);
   await step(4);   // you are 90 m away, out of their sight
   const ring = await js(() => Math.max(...__r.zs.map(z => Math.hypot(z.pos.x - __r.x, z.pos.z - __r.z))));
+  if (ring >= 12) console.log('   __dbgring', await js(() => JSON.stringify({ zs: __r.zs.map(z => [z.state, Math.round(Math.hypot(z.pos.x - __r.x, z.pos.z - __r.z)), !!z.drift, z.target ? (z.target.name || 'npc') : null]), npcs: __N.npcs?.filter(n => n.alive !== false).map(n => [n.name, n.follow || n.role || n.state, Math.round(Math.hypot(n.pos.x - __r.x, n.pos.z - __r.z))]) })));
   check(ring < 12, 'the zombies stay around the survivor instead of wandering off', ring.toFixed(1) + ' m');
   await js(() => { for (const z of __r.zs) __Z.hitZombie(z, 9999, z.pos.x, z.pos.z - 1); G.player.pos.set(__r.x, __W.heightAt(__r.x, __r.z - 6), __r.z - 6); });
   await step(1);

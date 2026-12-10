@@ -9,7 +9,7 @@ import { DIFFICULTY } from './difficulty.js';
 */
 const KEY = 'deadground.settings';
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
-export const settings = Object.assign({ quality: 'auto', outlines: true, sens: 1, invertY: false, fps: false, tips: true, voices: true, cinematic: true, hudScale: 1, lefty: false, shake: true }, load());
+export const settings = Object.assign({ quality: 'auto', outlines: true, sens: 1, invertY: false, fps: false, tips: true, voices: true, cinematic: true, hudScale: 1, lefty: false, shake: true, people: 'real' }, load());
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch {} };
 
 const LEVELS = ['low', 'medium', 'high'];
@@ -75,6 +75,8 @@ export function openGameSettings(back) {
     <h3>Cinematic conversations</h3><div class="tabs">${opt('cinematic', true, 'On')}${opt('cinematic', false, 'Off')}</div>
     <h3>HUD size</h3><div class="tabs">${opt('hudScale', 0.85, 'Small')}${opt('hudScale', 1, 'Normal')}${opt('hudScale', 1.2, 'Large')}</div>
     ${isTouch ? `<h3>Controls</h3><div class="tabs">${opt('lefty', false, 'Right-handed')}${opt('lefty', true, 'Left-handed (mirrored)')}</div>` : ''}
+    <h3>Characters</h3><div class="tabs">${opt('people', 'real', 'Realistic')}${opt('people', 'classic', 'Classic (lighter)')}</div>
+    <p style="font-size:12px;opacity:.75;margin:2px 0 0">Realistic people download the first time they appear (2–4 MB each). The change shows on people met after it.</p>
     <h3>Screen shake</h3><div class="tabs">${opt('shake', true, 'On')}${opt('shake', false, 'Off')}</div>
     <h3>Tutorial tips</h3><div class="tabs">${opt('tips', true, 'On')}${opt('tips', false, 'Off')}</div>
     <button class="primary" id="st-back">Done</button></div>`);

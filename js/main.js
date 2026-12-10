@@ -31,6 +31,7 @@ import { gatherSystem } from './gather.js';
 import { animalSystem } from './animals.js';
 import { bossSystem } from './boss.js';
 import { characterSystem, openCreator, animatePreview, PERKS } from './character.js';
+import { pzSystem, startProfile } from './pz.js';
 import { missionSystem } from './missions.js';
 import { placesSystem } from './places.js';
 import { eventsSystem } from './events.js';
@@ -91,7 +92,7 @@ function startGame(save) {
   document.getElementById('title').classList.add('hidden');
   document.getElementById('hud').classList.remove('hidden');
   createPlayer();
-  G.systems = [combatSystem, weatherSystem, dayNight, survival, zombieSystem, meleeSystem, interactSystem, locationSystem, npcSystem, factionSystem, storySystem, storageSystem, effectsSystem, buildingSystem, vehicleSystem, craftingSystem, gatherSystem, animalSystem, bossSystem, characterSystem, missionSystem, placesSystem, eventsSystem, regionSystem, defenseSystem, propSystem, survivorSystem, storiesSystem, hordeSystem, tutorialSystem, uiSystem];
+  G.systems = [combatSystem, weatherSystem, dayNight, survival, zombieSystem, meleeSystem, interactSystem, locationSystem, npcSystem, factionSystem, storySystem, storageSystem, effectsSystem, buildingSystem, vehicleSystem, craftingSystem, gatherSystem, animalSystem, bossSystem, characterSystem, pzSystem, missionSystem, placesSystem, eventsSystem, regionSystem, defenseSystem, propSystem, survivorSystem, storiesSystem, hordeSystem, tutorialSystem, uiSystem];
   for (const s of G.systems) s.init?.();
   initHUD();
   input.enabled = true;
@@ -115,6 +116,7 @@ function loop(now) {
     updateHUD(dt);
   }
   endFrame();
+  if (G.running && G.creating) animatePreview(dt);   // v0.51: the wardrobe at camp
   if (!G.running && G.creating) { G.time += dt; G.sky.update(G.camera, dt); animatePreview(dt); }
   else if (!G.running) { G.time += dt; G.sky.update(G.camera, dt); G.water.time.value += dt; G.camera.position.set(Math.sin(G.time * 0.05) * 60, 30, Math.cos(G.time * 0.05) * 60); G.camera.lookAt(0, 8, 0); }
   updateCulling(dt, G.camera.position, G.scene.fog.far, G.drawScale || 1);
@@ -133,9 +135,11 @@ initSettings();
 initInstall();
 initView();
 G.camera.position.set(30, 40, 30); G.camera.lookAt(0, 0, 0);
-document.getElementById('btn-new').onclick = () => openCreator(({ name, look, perk, difficulty }) => {
+document.getElementById('btn-new').onclick = () => openCreator(({ name, look, perk, difficulty, occupation, traits }) => {
   clearLocal();
-  const s = newSave(name); s.player.look = look; s.player.perk = perk; s.difficulty = difficulty || 'normal'; PERKS[perk].kit(s.inv);
+  const s = newSave(name); s.player.look = look; s.difficulty = difficulty || 'normal';
+  if (occupation) startProfile(s, occupation, traits || []);          // v0.51: job + traits (realistic creator)
+  else { s.player.perk = perk; PERKS[perk].kit(s.inv); }
   startGame(s);
 });
 const local = loadLocal();

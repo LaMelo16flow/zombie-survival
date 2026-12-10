@@ -25,7 +25,7 @@ async function newGame(page, difficulty) {
   await page.waitForSelector('#btn-new', { timeout: 30000 });
   await page.click('#btn-new');
   await page.waitForSelector('#cc-go', { timeout: 15000 });
-  if (difficulty) await page.click(`[data-diff="${difficulty}"]`);
+  if (difficulty) { await page.click('[data-tab="story"]').catch(() => {}); await page.click(`[data-diff="${difficulty}"]`); }
   await page.click('#cc-go');
   await page.waitForFunction(() => window.G && G.player && G.save && G.running !== false, null, { timeout: 90000 });
   await page.waitForSelector('#modal .choices [data-c]', { timeout: 20000 });   // Day 1 — The Radio

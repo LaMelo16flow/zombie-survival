@@ -7,6 +7,60 @@ Every round follows the same loop: **playtest → pick the biggest problems → 
 
 ---
 
+## v0.51 — Realistic people, a real character creator, Project Zomboid survival
+
+**Why:** Melo asked to make the characters better with Hugging Face, then said he didn't want anime-style characters: everyone should look realistic. Next he asked for a much better character creator, for arms that never go inside the body, and for a clean rig and real animation even after you change the body. The AI-made gear (hats, bags) looked wrong, so he dropped it. Last, he asked for features from Project Zomboid and picked seven: jobs, traits with points, clothing by slot, hair and beard styles, moodles, body injuries, and skills that level by use.
+
+**Realistic people**
+- Every person in the game is now a realistic 3D model: you, the survivors and the zombies. They come from Microsoft Rocketbox (MIT licence), a free library of 115 rigged people. The game ships 27 of them, plus four lighter zombie versions for hordes on phones.
+- They move with real motion capture from the same library: idle, walk, run and sprint, and a shamble and lurch for zombies. Attacks, blocking, aiming, rolls, swimming and climbing still use the game's own animation on the upper body or the whole body, so combat works as before.
+- The arms hang from the model's T-pose and are pushed out from the body by a width profile, so hands no longer go inside the hips or chest.
+- Zombies are the same people with dead skin, dirty clothes and blood, made from Hugging Face textures (FLUX.1-schnell).
+- Hugging Face also made the scar, dirt and beard textures.
+- The old characters are still there: Settings → Characters → Classic (lighter), or `?classic` in the address.
+
+**The character creator**
+- A big 3D preview of your survivor. Drag to turn, scroll or pinch to zoom, frame the body or the face, and see them idle, walk, run or in a fighting pose.
+- **Person:** pick from 27 people (filter women or men).
+- **Clothes:** wear another person's top, trousers or skirt, shoes or hair, piece by piece.
+- **Colours:** skin, hair, top, bottom and shoes, or "As made".
+- **Body:** height, build, shoulders and head size. These change the model's shape directly, without stretching bones, so the rig stays clean and the animations still fit.
+- **Face & marks:** stubble, short or full beard, a scar on the cheek or brow, and dirt.
+- **Job, Traits and Name** (new game only).
+- "Surprise me" picks a random look.
+- A **wardrobe** you can build in camp (6 wood, 2 cloth, 1 scrap) opens the same creator to change your look later.
+- On a sideways phone the tabs scroll in one row and the Start button stays on screen.
+
+**Project Zomboid features**
+- **Jobs:** Unemployed, Police, Firefighter, Nurse, Builder, Soldier, Chef, Hunter, Burglar, Athlete. Each starts some skills higher, gives a starting kit, and costs or gives trait points.
+- **Traits with points:** good traits cost points, bad traits give points (for example Strong +15% melee damage, Keen hearing, Thick skinned, Fast learner). Opposite traits can't be taken together, and you can't start with fewer than 0 points.
+- **Moodles:** small icons on the right edge for hungry, thirsty, tired, panic, wet, bleeding, pain, sick and winded, each with four levels.
+- **Body injuries:** zombie hits leave a scratch, cut or bite on a body part. Open wounds bleed until bandaged. Bites can infect you. A medkit cures an infection under 60%; above that it only slows it.
+- **Health screen** (U, or the Health tab): a body map with each wound, buttons to bandage, and how you feel.
+- **Skills that level by use:** Blade, Blunt, Aiming, Fitness, Sneaking, Carpentry, Cooking, First aid, Foraging and Scavenging, levels 0 to 10. You train them by doing them. Levelling up your character now raises your max health by 5 instead of giving skill points.
+- Sleep resets tiredness. Rain makes you wet unless you are an Outdoorsman. Panic grows with zombies nearby.
+
+**Attacks**
+- Every melee move is now a set of whole-body keyframes (hips, torso, head, both arms, both legs and where the pelvis sits) instead of an arm swing with extras. Heavy weapons play the same keys slower, so they feel heavier.
+
+**Tested**
+- `tools/mechanics.mjs` checks 155 rules, and all pass. The XP checks now test the new rules: levelling up raises max health, a blade kill trains the Blade skill, and the skills menu lists all ten skills.
+- `tools/playtest.mjs` (menus and screens, PC and iPhone): all checks pass, no console errors.
+- I looked at screenshots of the creator (every tab) on a computer and a sideways phone, the game with the realistic cast, the moodles and the Health screen.
+- Fixed while testing:
+  - Pressing Start while the preview was still dressing did nothing; now the game starts as soon as it's ready.
+  - On a sideways phone, Start was cut off below the screen.
+  - Wounds and tiredness carried over between test sections, so one section's bleeding made another section's check fail. The test now clears them.
+
+**Known limits**
+- Swapping hair between very different heads can leave a small gap or make the hair float.
+- The realistic cast makes the download much bigger (about 30 MB or more for one game).
+- One check (zombies stay around a rescued survivor) failed once in a full run and never on its own. The test now prints every zombie's state if it fails again.
+
+**Next:** Melo sent THE LAST BREATH story bible. The game will be renamed THE LAST BREATH, with oxygen and masks, an orange sky and ash storms, the Burned instead of zombies, and the new factions and people. Story first, then punchier hits and motion-capture attacks, enterable towns with grid building and barricades, and a first/third-person toggle.
+
+---
+
 ## v0.50 — Anime UI, sharper attacks, anime faces, a real trailer
 
 **Why:** Melo said the trailer was too short and asked for a better UI and UX. Then he asked for better attack animations and character design. His choices: a 90 s to 2 min trailer in 16:9; all four UI areas (HUD, phone controls, menus, backpack and crafting) in a bold anime style; new looks for the player, zombies and survivors in a more detailed anime style; and swings that look less stiff, hits that feel stronger, and more moves. All in one release.

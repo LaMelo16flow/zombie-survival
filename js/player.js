@@ -6,6 +6,7 @@ import { WATER } from './world.js';
 import { sfx } from './audio.js';
 import { settleY, surfaceAt } from './interiors.js';
 import { makeHuman, animateHuman } from './characters.js';
+import { wear, isReal } from './vrm.js';
 import { clamp } from './util.js';
 import { damage } from './survival.js';
 import { zombies } from './zombies.js';
@@ -47,6 +48,7 @@ export function createPlayer() {
   const look = G.save.player.look || { shirt: 0xc0503a, pants: 0x2f3e55, skin: 0x8d5a3b, hair: 0x1c1a22, hairStyle: 'spiky' };
   const mesh = makeHuman({ outfit: 'jacket', headwear: 'none', build: 'm', shoes: 0xe8e4e0, ...look, scarf: 0xf2e6c9, pack: 0x6b5a3a });
   G.scene.add(mesh);
+  if (isReal()) wear(mesh, look.real?.person || ((look.build || 'm') === 'f' ? 'rb-female-adult-01' : 'rb-male-01'), null, look.real).catch(e => console.warn('real model', e));
   const s = G.save.player;
   mesh.position.set(s.x, heightAt(s.x, s.z), s.z);
   mesh.rotation.y = s.rot;
