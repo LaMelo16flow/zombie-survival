@@ -63,7 +63,11 @@ function rawHeight(x, z) {
   const b = biome(x, z);
   if (b.ridge > 0) h += b.ridge * (26 + fbm(x / 80, z / 80, SEED + 9, 3) * 48);                    // the scorched ridge
   if (b.eden > 0) h += b.eden * (18 + fbm(x / 60, z / 60, SEED + 13, 2) * 22);                      // Eden's hills
-  if (b.dust > 0) h = h * (1 - b.dust) + b.dust * (11 + fbm(x / 50, z / 50, SEED + 4, 2) * 3);      // flat dust plain
+  if (b.dust > 0) {                                                                                 // dust plain with long wind-blown dunes
+    const w = x * 0.8 + z * 0.6 + fbm(x / 90, z / 90, SEED + 5, 2) * 70, ph = (w / 70) % 1, saw = ph < 0 ? ph + 1 : ph;
+    const dune = Math.pow(saw < 0.75 ? saw / 0.75 : (1 - saw) / 0.25, 1.6) * 3.2 * ss(0.35, 0.65, fbm(x / 160, z / 160, SEED + 6, 2));   // gentle windward side, steep lee
+    h = h * (1 - b.dust) + b.dust * (11 + fbm(x / 50, z / 50, SEED + 4, 2) * 3 + dune);
+  }
   if (b.city > 0) h = h * (1 - b.city) + b.city * CITY_H;                                          // flat city ground
   if (b.river > 0) h = h * (1 - b.river) + b.river * (WATER - 1.6);                                // the river channel
   const d = (WATER + 1.5) - h;           // dig lakes deeper so shores are crisp
@@ -216,7 +220,8 @@ export function buildTerrain(scene) {
     if (bm.city > 0.6) col.set(n > 0.5 ? 0x5e5a57 : 0x55514e).lerp(C_ASH, ash > 0.6 ? 0.35 : 0);       // cracked asphalt under ash
     else if (h > 46 || bm.ridge > 0.6 && h > 30) col.set(n > 0.5 ? 0x7a6a5e : 0x5e4f46);                // scorched rock
     else if (h < WATER + 0.9) col.set(h < WATER - 0.3 ? 0x5a4e40 : 0x8a7c66);                          // river mud / grey sand
-    else if (bm.dust > 0.5) col.set(n > 0.55 ? 0xb99a6c : 0xa8885c).lerp(C_ASH, ash > 0.65 ? 0.3 : 0);  // dust plain
+    else if (bm.dust > 0.5) { col.set(n > 0.55 ? 0xa88a5e : 0x967650).lerp(C_ASH, ash > 0.65 ? 0.3 : 0);  // dust plain
+      if (fbm(x / 35, z / 35, 71, 2) > 0.6) col.lerp(SOIL, 0.5); }                         // darker cracked hardpan between the dunes
     else { col.copy(GRASS[n < 0.42 ? 2 : n < 0.6 ? 0 : 1]);
       const fine = fbm(x / 7, z / 7, 31, 2), dryP = fbm(x / 60, z / 60, 57, 2);
       col.multiplyScalar(0.9 + fine * 0.16);
@@ -229,8 +234,9 @@ export function buildTerrain(scene) {
     // which photo texture shows here: asphalt in the ruins, dust on the flats, dirt on rock, mud and bare patches, dead grass elsewhere
     const sm = (a, b, v) => Math.max(0, Math.min(1, (v - a) / (b - a)));
     const asph = sm(0.45, 0.7, bm.city), dust = sm(0.35, 0.6, bm.dust) * (1 - asph);
+    const pan = dust * sm(0.55, 0.65, fbm(x / 35, z / 35, 71, 2));                     // hardpan shows the cracked dirt texture
     const bare = Math.max(h > 46 || h < WATER + 0.9 ? 1 : 0, sm(0.5, 0.7, fbm(x / 30, z / 30, 23, 2)), ash > 0.62 ? 0.6 : 0) * (1 - asph - dust);
-    surf.set([Math.max(0, 1 - asph - dust - bare), bare, asph, dust], i * 4);
+    surf.set([Math.max(0, 1 - asph - dust - bare), bare + pan, asph, dust - pan], i * 4);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.setAttribute('surf', new THREE.BufferAttribute(surf, 4));
@@ -511,4 +517,31 @@ export function buildForest(scene, avoid = () => false) {
   }
   bushes.count = nb; dots.count = nd;
   splitInstanced(scene, bushes, 200); splitInstanced(scene, dots, 120);
+
+  // The dust flats: bleached dead trees, sandstone, half-buried car wrecks and lines of old fence posts
+  const inDust = (x, z) => biome(x, z).dust > 0.65 && !avoid(x, z) && dry(x, z);
+  const pick = () => { for (let t = 0; t < 60; t++) { const x = -HALF + 30 + r() * (HALF - 400), z = (r() - 0.5) * (WORLD_SIZE - 80); if (inDust(x, z)) return [x, z]; } return null; };
+  const deadT = new THREE.InstancedMesh(trunkGeo, toon(0xffffff, { vertexColors: true }), 160); let nd2 = 0;
+  for (let i = 0; i < 160; i++) { const at = pick(); if (!at) continue; const [x, z] = at, sc = 0.8 + r() * 0.7;
+    m.compose(p.set(x, heightAt(x, z) - 0.4, z), q.setFromEuler(new THREE.Euler((r() - 0.5) * 0.3, r() * 6.28, (r() - 0.5) * 0.3)), s.set(sc, sc, sc));
+    deadT.setMatrixAt(nd2, m); deadT.setColorAt(nd2++, c.setHSL(0.08, 0.08, 0.55 + r() * 0.15)); addCircle(x, z, 0.4 * sc); }
+  deadT.count = nd2; deadT.castShadow = true; splitInstanced(scene, deadT, 260);
+  const stones = new THREE.InstancedMesh(rockGeo, toon(0xffffff, { vertexColors: true }), 260); let ns = 0;
+  for (let i = 0; i < 260; i++) { const at = pick(); if (!at) continue; const [x, z] = at, sc = 0.4 + Math.pow(r(), 2) * 2.4;
+    m.compose(p.set(x, heightAt(x, z) - sc * 0.3, z), q.setFromEuler(new THREE.Euler(r() * 3, r() * 3, r() * 3)), s.set(sc * 1.3, sc * 0.55, sc));
+    stones.setMatrixAt(ns, m); stones.setColorAt(ns++, c.setHSL(0.07 + r() * 0.02, 0.3, 0.45 + r() * 0.12)); if (sc > 1) addCircle(x, z, sc); }
+  stones.count = ns; stones.castShadow = true; splitInstanced(scene, stones, 260);
+  const carGeo = shade(merge([new THREE.BoxGeometry(4.2, 0.9, 1.9).translate(0, 0.75, 0), new THREE.BoxGeometry(2.2, 0.75, 1.7).translate(-0.3, 1.55, 0),
+    new THREE.CylinderGeometry(0.42, 0.42, 0.3, 10).rotateX(Math.PI / 2).translate(1.35, 0.42, 0.95), new THREE.CylinderGeometry(0.42, 0.42, 0.3, 10).rotateX(Math.PI / 2).translate(-1.35, 0.42, -0.95)]), 0.5, 1.0, 0, 2, 0.12, 17);
+  const cars = new THREE.InstancedMesh(carGeo, toon(0xffffff, { vertexColors: true }), 36); let nc = 0;
+  for (let i = 0; i < 36; i++) { const at = pick(); if (!at) continue; const [x, z] = at;
+    m.compose(p.set(x, heightAt(x, z) - 0.5 - r() * 0.5, z), q.setFromEuler(new THREE.Euler((r() - 0.5) * 0.35, r() * 6.28, (r() - 0.5) * 0.4)), s.set(1, 1, 1));   // sunk and tilted in the sand
+    cars.setMatrixAt(nc, m); cars.setColorAt(nc++, c.setHSL(0.05 + r() * 0.04, 0.45, 0.28 + r() * 0.1)); addCircle(x, z, 2.1); }
+  cars.count = nc; cars.castShadow = true; splitInstanced(scene, cars, 260);
+  const postGeo = new THREE.BoxGeometry(0.16, 1.3, 0.16).translate(0, 0.65, 0), posts = new THREE.InstancedMesh(postGeo, toon(0xffffff), 400); let npo = 0;
+  for (let l = 0; l < 14 && npo < 380; l++) { const at = pick(); if (!at) continue; let [x, z] = at; const a = r() * 6.28, dx = Math.cos(a) * 3.2, dz = Math.sin(a) * 3.2;
+    for (let k = 0; k < 26 && npo < 400; k++, x += dx, z += dz) { if (!inDust(x, z) || r() < 0.25) continue;   // gaps where posts fell or got buried
+      m.compose(p.set(x, heightAt(x, z) - r() * 0.6, z), q.setFromEuler(new THREE.Euler((r() - 0.5) * 0.4, r(), (r() - 0.5) * 0.4)), s.set(1, 0.6 + r() * 0.5, 1));
+      posts.setMatrixAt(npo, m); posts.setColorAt(npo++, c.setHSL(0.07, 0.2, 0.3 + r() * 0.12)); } }
+  posts.count = npo; posts.castShadow = true; splitInstanced(scene, posts, 200);
 }

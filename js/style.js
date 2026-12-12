@@ -53,8 +53,8 @@ export function realTex(name, rep = true) {
   return t;
 }
 const SURF = { tGrass: { value: realTex('grass') }, tDirt: { value: realTex('dirt') }, tAsph: { value: realTex('asphalt') }, tDust: { value: realTex('dust') }, tConc: { value: realTex('concrete') } };
-export function grimy() {
-  const m = new THREE.MeshLambertMaterial({ vertexColors: true });
+export function grimy(color) {   // with a colour: a plain coloured surface with the same grime
+  const m = new THREE.MeshLambertMaterial(color === undefined ? { vertexColors: true } : { color });
   m.onBeforeCompile = sh => {
     sh.uniforms.tConc = SURF.tConc;
     sh.vertexShader = 'varying vec3 vGW2; varying vec3 vGN2;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>

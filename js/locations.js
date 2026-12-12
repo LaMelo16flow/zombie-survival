@@ -685,7 +685,8 @@ G.giveLoot = giveLoot;
    Story hooks: G.emit('shelter', { what }) for 'radio', 'plant', 'door'; story.js decides what happens. */
 function buildShelter(scene, L, id) {
   const W = 20, D = 14, H = 3.2, T = 0.4, y0 = heightAt(L.x, L.z), C = 0x8a8680, IN = 0xa8a49c;
-  const box = (w, h, d, x, y, z, col, solid = true) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M(col)); m.position.set(L.x + x, y0 + y, L.z + z); m.castShadow = m.receiveShadow = true; scene.add(m); if (solid) addBox(L.x + x, L.z + z, w, d); return m; };
+  const GM = {}, gm = c => GM[c] || (GM[c] = grimy(c));   // stained concrete and paint
+  const box = (w, h, d, x, y, z, col, solid = true) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), gm(col)); m.position.set(L.x + x, y0 + y, L.z + z); m.castShadow = m.receiveShadow = true; scene.add(m); if (solid) addBox(L.x + x, L.z + z, w, d); return m; };
   // outer walls (the north wall has the blast door gap) and the roof slab with earth piled on it
   box(W, H, T, 0, H / 2, D / 2, C); box(T, H, D, -W / 2, H / 2, 0, C); box(T, H, D, W / 2, H / 2, 0, C);
   box((W - 3.6) / 2, H, T, -(W + 3.6) / 4, H / 2, -D / 2, C); box((W - 3.6) / 2, H, T, (W + 3.6) / 4, H / 2, -D / 2, C);
@@ -697,7 +698,7 @@ function buildShelter(scene, L, id) {
   box(seg, H, 0.2, -(seg / 2 + 1), H / 2, 1.6, IN); box(seg, H, 0.2, seg / 2 + 1, H / 2, 1.6, IN);
   box(0.2, H, 5.8, -3.2, H / 2, -3.6, IN); box(0.2, H, 5.8, 3.2, H / 2, -3.6, IN);
   // floor and lights: red emergency light, it flickers in story.js while the plant is down
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(W - 0.4, 0.1, D - 0.4), M(0x5a5854)); floor.position.set(L.x, y0 + 0.05, L.z); floor.receiveShadow = true; scene.add(floor);
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(W - 0.4, 0.1, D - 0.4), gm(0x5a5854)); floor.position.set(L.x, y0 + 0.05, L.z); floor.receiveShadow = true; scene.add(floor);
   const red = new THREE.PointLight(0xff3020, 2.2, 22, 1.4); red.position.set(L.x, y0 + 2.8, L.z); scene.add(red); G.shelterLight = red;
   // dormitory: cots and lockers (your gear is in the last locker)
   for (let i = 0; i < 4; i++) furniture(scene, 'bed', L.x - 7.5 + i * 3.4, y0 + 0.1, L.z + 4.6, 0, 'shelter', 'shelter9');
@@ -725,4 +726,40 @@ function buildShelter(scene, L, id) {
   roofs.push({ x: L.x, z: L.z, hw: W / 2, hd: D / 2, ceil: y0 + H, objs: [roofSlab, earth, ...vents] });
   houses.push({ x: L.x, z: L.z, hw: W / 2, hd: D / 2 });   // indoor camera inside
   G.shelterSpot = { bed: { x: L.x - 7.5, z: L.z + 3.2 }, x: L.x, z: L.z };
+  shelterDetail(scene, L, y0, W, D, H, box, gm);
+}
+
+// Shelter 9's insides: pipes, caged lamps, shelves of supplies, crates, barrels, hazard paint and a stencilled sign
+function shelterDetail(scene, L, y0, W, D, H, box, gm) {
+  const add = (geo, col, x, y, z, ry = 0, mat) => { const m = new THREE.Mesh(geo, mat || gm(col)); m.position.set(L.x + x, y0 + y, L.z + z); m.rotation.y = ry; m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
+  const pipe = (len, r, x, y, z, along, col = 0x5e6a6c) => { const g = new THREE.CylinderGeometry(r, r, len, 8); along === 'x' ? g.rotateZ(Math.PI / 2) : along === 'z' ? g.rotateX(Math.PI / 2) : 0; return add(g, col, x, y, z); };
+  // pipes under the ceiling along the long walls, and down into the air plant
+  for (const [z, s] of [[D / 2 - 0.35, 1], [-D / 2 + 0.35, -1]]) { pipe(W - 0.8, 0.12, 0, H - 0.35, z, 'x'); pipe(W - 0.8, 0.07, 0, H - 0.6, z - s * 0.05, 'x', 0x7a5a3a); }
+  pipe(D - 0.8, 0.1, -9.6, H - 0.35, 0, 'z'); pipe(0.7, 0.15, -8.2, 2.95, -5.4, 'y'); pipe(0.7, 0.15, -5, 2.95, -5.4, 'y');   // from the plant up into the ceiling
+  for (let x = -9; x <= 9; x += 3) add(new THREE.BoxGeometry(0.06, 0.4, 0.3), 0x3a3c3c, x, H - 0.3, D / 2 - 0.35);   // pipe brackets
+  // caged lamps: one still gives a weak, warm light over the bunks
+  const glow = new THREE.MeshBasicMaterial({ color: 0xffc070 }), dead = new THREE.MeshBasicMaterial({ color: 0x4a4436 });
+  [[-6, 6.7], [0, 6.7], [6, 6.7], [0, -0.2]].forEach(([x, z], i) => { add(new THREE.BoxGeometry(0.5, 0.18, 0.22), 0, x, H - 0.9, z, 0, i === 1 ? glow : dead); add(new THREE.BoxGeometry(0.56, 0.24, 0.28), 0x2a2a28, x, H - 0.9, z + (z > 0 ? 0.04 : 0)).material.wireframe = true; });
+  const warm = new THREE.PointLight(0xffb060, 1.1, 11, 1.6); warm.position.set(L.x, y0 + H - 1.1, L.z + 5.6); scene.add(warm); G.shelterWarm = warm;
+  // dorm: a shelf of supplies on the west wall, a footlocker by each cot
+  for (let lv = 0; lv < 3; lv++) add(new THREE.BoxGeometry(0.45, 0.05, 2.4), 0x5a4a38, -9.5, 0.5 + lv * 0.62, 4.6);
+  add(new THREE.BoxGeometry(0.45, 1.9, 0.05), 0x4a3c2e, -9.5, 0.95, 3.4); add(new THREE.BoxGeometry(0.45, 1.9, 0.05), 0x4a3c2e, -9.5, 0.95, 5.8);
+  const can = new THREE.CylinderGeometry(0.07, 0.07, 0.16, 8), CANS = [0x8a3a2a, 0x9a8a5a, 0x5a6a4a, 0xb0a898];
+  for (let lv = 0; lv < 3; lv++) for (let k = 0; k < 7; k++) if ((lv * 7 + k) % 3) add(can, CANS[(lv + k) % 4], -9.45 + (k % 2) * 0.12, 0.61 + lv * 0.62, 3.6 + k * 0.3);
+  for (let i = 0; i < 4; i++) add(new THREE.BoxGeometry(0.9, 0.4, 0.5), 0x4a5040, -7.5 + i * 3.4, 0.3, 2.3);
+  // corridor: stacked crates and water barrels, a mop bucket
+  const crate = new THREE.BoxGeometry(0.8, 0.7, 0.8);
+  add(crate, 0x6a5238, 8.9, 0.45, 0.3, 0.2); add(crate, 0x6a5238, 8.9, 1.15, 0.3, -0.1); add(crate, 0x5e4a34, 8.9, 0.45, -0.6, 0.4);
+  const barrel = new THREE.CylinderGeometry(0.32, 0.32, 0.95, 12);
+  for (const [x, z, c] of [[-2.7, -6.4, 0x3a5a6a], [-2.7, -5.7, 0x3a5a6a], [1.8, 0.8, 0x6a3a2a]]) add(barrel, c, x, 0.55, z);
+  // yellow-and-black hazard paint around the air plant and on the blast-door frame
+  const stripe = (w, x, z, ry = 0) => { for (let i = 0; i < w / 0.5; i++) add(new THREE.BoxGeometry(0.25, 0.02, 0.5), i % 2 ? 0x1c1c1c : 0xd8a820, x - w / 2 + 0.25 + i * 0.5, 0.12, z, ry); };
+  stripe(5.4, -6.6, -3.7); add(new THREE.BoxGeometry(0.25, 2.9, 0.08), 0xd8a820, -1.95, 1.45, -D / 2 + 0.25); add(new THREE.BoxGeometry(0.25, 2.9, 0.08), 0xd8a820, 1.95, 1.45, -D / 2 + 0.25);
+  // gauges on the dead machine
+  for (let i = 0; i < 3; i++) add(new THREE.CylinderGeometry(0.16, 0.16, 0.05, 14).rotateX(Math.PI / 2), 0xd8d0b8, -8 + i * 0.7, 2.2, -4.15);
+  // stencilled sign on the dorm wall
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const x2 = cv.getContext('2d');
+  x2.fillStyle = '#c9b48a'; x2.font = 'bold 84px Arial, sans-serif'; x2.textAlign = 'center'; x2.textBaseline = 'middle'; x2.globalAlpha = 0.85; x2.fillText('SHELTER 9', 256, 66);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  add(new THREE.PlaneGeometry(3.2, 0.8), 0, 0, 2.3, 1.72, 0, new THREE.MeshLambertMaterial({ map: tex, transparent: true, depthWrite: false }));
 }
