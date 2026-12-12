@@ -36,7 +36,7 @@ const GUIDE = [
     target: () => guideZ?.alive ? guideZ.pos : null },
   { title: 'First steps 3/5', text: 'Open your backpack and eat or drink something', ev: 'bagOpened', target: () => null },
   { title: 'First steps 4/5', text: 'Chop a tree for wood', ev: 'gathered', target: () => nearest(spots.tree) },
-  { title: 'First steps 5/5', text: 'Find the survivors at Riverside Haven', target: () => ({ x: -330, z: -30 }), done: () => Math.hypot(G.player.pos.x + 330, G.player.pos.z + 30) < 35 }
+  { title: 'First steps 5/5', text: 'Find the survivors at Greyhaven', target: () => ({ x: -330, z: -30 }), done: () => Math.hypot(G.player.pos.x + 330, G.player.pos.z + 30) < 35 }
 ];
 let guideZ = null;
 function nearest(list) { const P = G.player.pos; let b = null, bd = 1e9; for (const p of list) { const d = Math.hypot(p.x - P.x, p.z - P.z); if (d < bd) { bd = d; b = p; } } return b; }

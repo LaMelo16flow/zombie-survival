@@ -12,7 +12,7 @@ import { sfx } from './audio.js';
 
 /*
   MISSIONS
-  • Faction story chains — 3 missions each from Mara (Haven), Kane (Iron Wolves) and Brother Elias (the Order).
+  • Faction story chains — 3 missions each from Mara (Haven), Kane (Ash Walkers) and Brother Elias (the Order).
   • Side missions — ask survivors you meet "Do you need help?".
   • Track one mission at a time: a gold beacon and a star on the minimap lead you there (J for the journal).
   Mission types: fetch, go-to, clear a horde, rescue + escort, hunt, kill specific zombies, kill a boss.
@@ -26,18 +26,18 @@ const ITEMNAME = { meds: 'medkits', fuel: 'fuel cans', water: 'water', food: 'fo
 const CHAINS = {
   haven: [
     { title: 'Medicine run', desc: 'Mara needs 3 medkits for the sick children.', type: 'fetch', needs: { meds: 3 }, reward: { food: 4, water: 4 }, rep: 12, xp: 80 },
-    { title: 'The lost scout', desc: 'Haven\'s scout Ellie went to Miller Farm and never came back. Find her and bring her home.', type: 'rescue', at: 'farm', name: 'Ellie', back: 'haven', reward: { meds: 2, seeds: 4 }, rep: 15, xp: 140 },
-    { title: 'Defend the Haven', desc: 'A horde is marching on Riverside Haven. Clear it before it breaks the walls.', type: 'clear', at: 'haven', count: 14, kinds: ['walker', 'runner', 'brute', 'exploder'], reward: { meds: 4, seeds: 6, metal: 4 }, rep: 30, xp: 300, done: 'Mara offers Haven\'s full support. (Alliance unlocked if you have a faction.)' }
+    { title: 'The lost scout', desc: 'Haven\'s scout Ellie went to Kerr Farm and never came back. Find her and bring her home.', type: 'rescue', at: 'farm', name: 'Ellie', back: 'haven', reward: { meds: 2, seeds: 4 }, rep: 15, xp: 140 },
+    { title: 'Defend the Haven', desc: 'A horde is marching on Greyhaven. Clear it before it breaks the walls.', type: 'clear', at: 'haven', count: 14, kinds: ['walker', 'runner', 'brute', 'exploder'], reward: { meds: 4, seeds: 6, metal: 4 }, rep: 30, xp: 300, done: 'Mara offers Haven\'s full support. (Alliance unlocked if you have a faction.)' }
   ],
   wolves: [
     { title: 'Fuel for the pack', desc: 'Kane wants 3 fuel cans for the bikes.', type: 'fetch', needs: { fuel: 3 }, reward: { ammo: 15 }, rep: 12, xp: 80 },
     { title: 'Prove your teeth', desc: 'Kill 5 armoured riot zombies. Kane respects only strength.', type: 'kill', kind: 'armored', count: 5, reward: { ammo: 20, metal: 3 }, rep: 15, xp: 160 },
-    { title: 'Take the fort', desc: 'Kill The Colonel at Fort Kessler so the Wolves can claim it.', type: 'boss', boss: 'colonel', reward: { ammo: 40, fuel: 3 }, rep: 30, xp: 300, done: 'The Iron Wolves raise their banner over Fort Kessler.' }
+    { title: 'Take the fort', desc: 'Kill The Colonel at the Great Air Plant so the Ash Walkers can claim it.', type: 'boss', boss: 'colonel', reward: { ammo: 40, fuel: 3 }, rep: 30, xp: 300, done: 'The Ash Walkers raise their banner over the Great Air Plant.' }
   ],
   order: [
     { title: 'Silence the screamers', desc: 'Brother Elias says the screamers "disturb the Signal". Kill 3 of them.', type: 'kill', kind: 'screamer', count: 3, reward: { herbs: 6, meds: 1 }, rep: 12, xp: 100 },
-    { title: 'The old radio', desc: 'Fetch the old school radio from Pine Valley School — the faithful want it.', type: 'goto', at: 'school', item: 'the old school radio', reward: { meds: 2, water: 3 }, rep: 15, xp: 120 },
-    { title: 'Face the source', desc: 'Elias says the Signal demands the death of Patient Zero, deep in Helix Lab.', type: 'boss', boss: 'zero', reward: { meds: 5, herbs: 5 }, rep: 30, xp: 300, done: 'Elias falls silent. "Then the Signal… lied to us?"' }
+    { title: 'The old radio', desc: 'Fetch the old school radio from Ashford High — the faithful want it.', type: 'goto', at: 'school', item: 'the old school radio', reward: { meds: 2, water: 3 }, rep: 15, xp: 120 },
+    { title: 'Face the source', desc: 'Elias says the Signal demands the death of Patient Zero, deep in the Glasshouse.', type: 'boss', boss: 'zero', reward: { meds: 5, herbs: 5 }, rep: 30, xp: 300, done: 'Elias falls silent. "Then the Signal… lied to us?"' }
   ]
 };
 const GIVER = { haven: 'Mara', wolves: 'Kane', order: 'Brother Elias' };

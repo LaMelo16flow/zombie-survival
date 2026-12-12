@@ -50,11 +50,11 @@ export const SKILLS = {
 const GOODS = ['food', 'water', 'meds', 'ammo', 'scrap', 'wood', 'cloth', 'fuel'];
 const GOOD_NAME = { food: 'food', water: 'water', meds: 'medicine', ammo: 'ammo', scrap: 'scrap', wood: 'wood', cloth: 'cloth', fuel: 'fuel' };
 const BACKSTORY = {
-  medic: ['was an emergency nurse at St. Mary\'s until the night it fell.', 'was a vet. "Dogs, people — stitches are stitches."'],
-  mechanic: ['ran a garage on Route 9 and can fix anything with an engine.', 'drove trucks for twenty years and knows every road in the county.'],
+  medic: ['was an emergency nurse at St. Agnes until the night it fell.', 'was a vet. "Dogs, people — stitches are stitches."'],
+  mechanic: ['ran a garage on Route 4 and can fix anything with an engine.', 'drove trucks for twenty years and knows every road in the county.'],
   hunter: ['grew up hunting in the pines with their grandfather.', 'was a park ranger and knows where the animals drink.'],
   cook: ['ran a diner and still hums while cooking over a tin can.', 'was a school cook who fed four hundred kids a day.'],
-  builder: ['was a carpenter who built half the houses in Pine Hollow.', 'was a roofer — not scared of heights or hard work.'],
+  builder: ['was a carpenter who built half the houses in Ashford Southside.', 'was a roofer — not scared of heights or hard work.'],
   scout: ['was a courier who knows every shortcut in the region.', 'ran cross-country. Nobody outruns the dead like they do.']
 };
 const PLIGHT = ['is hiding behind a car, clutching an empty water bottle.', 'is limping — a bad fall, they swear, not a bite.',

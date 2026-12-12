@@ -2,7 +2,7 @@
   SURVIVOR STORIES — small events that come out of the people you know, every choice with a cost.
   • A quarrel: two of your members fall out over food. Take a side, share, or stay out of it.
   • A knock in the night: a stranger with a bloody bandage begs to come inside your base or a camp.
-  • A shakedown: Iron Wolves lean on a camp you helped build. Pay, fight, or look away.
+  • A shakedown: Ash Walkers lean on a camp you helped build. Pay, fight, or look away.
   • A grave: after someone in your crew dies, the others gather. Say a few words, or keep moving.
   • A keepsake: a Loyal survivor gives you something that was theirs.
   At most one a day, never two of the same kind in a row. Everything goes in the journal.
@@ -79,10 +79,10 @@ const EVENTS = {
     run() {
       const p = pick(people().filter(q => q.out >= 2 && !q.dead && !q.member));
       const n = npcOf(p); if (n) say(p, 'quest_offer', n);
-      tell(`${esc(p.name)}'s camp`, `${esc(p.name)} runs up to you, out of breath. Iron Wolves are at the camp you helped build. They want 6 scrap by tomorrow — or they take everything.`, [
-        { label: 'Pay for them', note: '6 scrap', disabled: (G.save.inv.scrap || 0) < 6, fn: () => { G.save.inv.scrap -= 6; bond(p, 15); changeRep('wolves', 3, true); log(`Paid the Wolves to leave ${p.name}'s camp alone.`); } },
+      tell(`${esc(p.name)}'s camp`, `${esc(p.name)} runs up to you, out of breath. Ash Walkers are at the camp you helped build. They want 6 scrap by tomorrow — or they take everything.`, [
+        { label: 'Pay for them', note: '6 scrap', disabled: (G.save.inv.scrap || 0) < 6, fn: () => { G.save.inv.scrap -= 6; bond(p, 15); changeRep('wolves', 3, true); log(`Paid the Ash Walkers to leave ${p.name}'s camp alone.`); } },
         { label: 'Fight them off', note: 'Raiders wait at the camp — go before tomorrow', fn: () => startRaid(p) },
-        { label: 'Not my problem', fn: () => { bond(p, -20); p.stash = {}; for (const x of crew()) bond(x.p, x.p.heart === 'greedy' ? 2 : -3, true); log(`Let the Wolves rob ${p.name}'s camp.`); } }
+        { label: 'Not my problem', fn: () => { bond(p, -20); p.stash = {}; for (const x of crew()) bond(x.p, x.p.heart === 'greedy' ? 2 : -3, true); log(`Let the Ash Walkers rob ${p.name}'s camp.`); } }
       ], n);
     }
   },
@@ -116,8 +116,8 @@ function startRaid(p) {
   for (const r of raiders) { r.forceHostile = true; r.home = { x: p.hx, z: p.hz }; }
   S().raid = { pid: p.id, until: day() + 1 };
   raidNPCs = raiders;
-  toast(`The Wolves are waiting at ${esc(p.name)}'s camp. ${'\u{1F5E1}'}`, 3);
-  log(`Went to fight the Wolves at ${p.name}'s camp.`);
+  toast(`The Ash Walkers are waiting at ${esc(p.name)}'s camp. ${'\u{1F5E1}'}`, 3);
+  log(`Went to fight the Ash Walkers at ${p.name}'s camp.`);
 }
 let raidNPCs = [];
 function checkRaid() {
@@ -127,10 +127,10 @@ function checkRaid() {
   if (raidNPCs.length && raidNPCs.every(n => !n.alive)) {
     S().raid = null; raidNPCs = []; bond(p, 20); changeRep('wolves', -10);
     const n = npcOf(p); if (n) say(p, 'quest_done', n);
-    toast(`You drove the Wolves off ${esc(p.name)}'s camp.`, 3.5); log(`Drove the Wolves away from ${p.name}'s camp.`);
+    toast(`You drove the Ash Walkers off ${esc(p.name)}'s camp.`, 3.5); log(`Drove the Ash Walkers away from ${p.name}'s camp.`);
   } else if (day() > r.until) {
     S().raid = null; for (const n of raidNPCs) if (n.alive) removeNPC(n); raidNPCs = [];
-    p.stash = {}; bond(p, -15); toast(`You never came. The Wolves emptied ${esc(p.name)}'s camp.`, 4); log(`The Wolves robbed ${p.name}'s camp while you were away.`);
+    p.stash = {}; bond(p, -15); toast(`You never came. The Ash Walkers emptied ${esc(p.name)}'s camp.`, 4); log(`The Ash Walkers robbed ${p.name}'s camp while you were away.`);
   }
 }
 

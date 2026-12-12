@@ -11,16 +11,16 @@ import { diff } from './difficulty.js';
 
 /*
   BOSSES
-  • The Colonel — Fort Kessler. A giant in military armour. Charges at you (watch for the red flash, then dodge),
+  • The Colonel — The Great Air Plant. A giant in military armour. Charges at you (watch for the red flash, then dodge),
     slams the ground when you are close, calls soldier zombies at half health.
-  • Patient Zero — Helix Research Lab. The first infected. Blinks behind you, spits acid, calls runners.
+  • Patient Zero — The Glasshouse. The first infected. Blinks behind you, spits acid, calls runners.
   Each drops great loot and changes the world when it dies. Their state is saved.
 */
 const loc = id => LOCATIONS.find(l => l.id === id);
 const BOSSES = {
-  colonel: { name: 'THE COLONEL', title: 'Fort Kessler', loc: 'fort', hp: 1500,
+  colonel: { name: 'THE COLONEL', title: 'The Great Air Plant', loc: 'fort', hp: 1500,
     k: { hp: 1500, speed: 1.6, chase: 3.3, dmg: 26, shirts: [0x3d4630, 0x3d4630, 0x3d4630, 0x3d4630], skin: 0x7d8f6a, scale: 2.2, look: { hairStyle: 'buzz', hat: 0x2f3a28 }, armored: false } },
-  zero:    { name: 'PATIENT ZERO', title: 'Helix Lab', loc: 'lab', hp: 1200,
+  zero:    { name: 'PATIENT ZERO', title: 'The Glasshouse', loc: 'lab', hp: 1200,
     k: { hp: 1200, speed: 2, chase: 4.2, dmg: 18, shirts: [0xe8e4e0, 0xe8e4e0, 0xe8e4e0, 0xe8e4e0], skin: 0x9a7ad0, scale: 1.6, look: { hairStyle: 'long', hair: 0x2a1f3d } } }
 };
 

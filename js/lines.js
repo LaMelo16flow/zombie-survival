@@ -36,7 +36,7 @@ export const LINES = {
     greet2: "For you, I'd even share. Don't tell anyone.",
     chat0: 'Everything has a price now. Water, bullets, loyalty.',
     chat1: 'I had a stash once. Somebody found it. Never again.',
-    chat2: 'The Wolves pay well for information. Just saying.',
+    chat2: 'The Ash Walkers pay well for information. Just saying.',
     gift_love: "Now that's what I'm talking about!",
     gift_ok: "Huh. Not bad. I'll take it.",
     gift_bad: 'What am I supposed to do with this junk?',
@@ -136,6 +136,6 @@ export const LINE_KEYS = Object.keys(LINES.kind);
 // Faction leaders greet you by how they see you.
 export const LEADER_LINES = {
   haven: { neutral: "State your business. We help people here, but we're not fools.", friendly: 'Good to see you, friend. The children keep asking about you.', ally: 'Our people stand with yours. Whatever comes, we face it together.' },
-  wolves: { neutral: "You've got guts, walking in here. Talk fast.", friendly: 'Look who it is. The Wolves remember who is useful.', ally: 'Say the word, and the Wolves ride with you.' },
+  wolves: { neutral: "You've got guts, walking in here. Talk fast.", friendly: 'Look who it is. The Ash Walkers remember who is useful.', ally: 'Say the word, and the Ash Walkers ride with you.' },
   order: { neutral: 'The Signal told me you would come. Speak, child.', friendly: 'The Signal smiles on you. Few are so blessed.', ally: 'Together we will carry the Signal to every corner of this dead world.' }
 };
