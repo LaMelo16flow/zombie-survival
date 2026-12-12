@@ -20,7 +20,7 @@ function iosSteps() {
       <li>Tap the <b>Share</b> button — the square with an arrow pointing up.</li>
       <li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li>
     </ol>
-    <p style="color:var(--dim);font-size:13px">Your saves stay on this iPhone and, if you set it up, in your GitHub repo.</p>
+    <p style="color:var(--dim);font-size:13px">Your saves stay on this iPhone.</p>
     <button class="primary" id="ios-ok">Got it</button></div>`, 'dialog');
   document.getElementById('ios-ok').onclick = closeModal;
 }

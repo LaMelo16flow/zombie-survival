@@ -6,7 +6,7 @@ export const G = {
   player: null,          // runtime player object (mesh, velocity…)
   systems: [],           // objects with update(dt) called every frame
   time: 0,
-  save: null,            // plain JSON — this is what gets written to GitHub
+  save: null,            // plain JSON — this is what gets saved on the device
   // tiny event bus so systems can react to each other
   _ev: {},
   on(name, fn) { (this._ev[name] = this._ev[name] || []).push(fn); },

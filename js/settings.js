@@ -15,9 +15,23 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(settings)); 
 const LEVELS = ['low', 'medium', 'high'];
 let level = settings.quality === 'auto' ? (isTouch ? 'medium' : 'high') : settings.quality;
 export const quality = () => level;
+// Auto on a PC: guess a starting level from the graphics chip, so a laptop with built-in graphics
+// doesn't start on High and stutter until Auto catches up.
+let guessed = false;
+function guessLevel(r) {
+  let name = '';
+  try { const gl = r.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'); name = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch {}
+  name = String(name).toLowerCase(); G.gpuName = name;
+  const mem = navigator.deviceMemory || 8, cores = navigator.hardwareConcurrency || 8;
+  // e.g. "ANGLE (Intel, Intel(R) HD Graphics 4000 Direct3D11 ...)": old Intel HD and software rendering → Low; newer built-in chips → Medium
+  if (/swiftshader|llvmpipe|software|basic render|(^|[^u])hd graphics|gma /.test(name) || mem <= 2) return 'low';
+  if (/intel|uhd|iris|radeon\(tm\) graphics|radeon graphics|vega [0-9]+ graphics|apple m1|adreno|mali/.test(name) || mem <= 4 || cores <= 4) return 'medium';
+  return 'high';
+}
 
 export function applyGraphics() {
   const r = G.renderer; if (!r) return;
+  if (settings.quality === 'auto' && !guessed && !isTouch) { guessed = true; level = guessLevel(r); }
   const dpr = devicePixelRatio || 1;
   r.setPixelRatio({ low: Math.min(dpr, 0.8), medium: Math.min(dpr, isTouch ? 1.1 : 1.25), high: Math.min(dpr, isTouch ? 1.5 : 1.75) }[level]);
   r.setSize(innerWidth, innerHeight);
@@ -30,7 +44,7 @@ export function applyGraphics() {
     if (sc.right !== S) { Object.assign(sc, { left: -S, right: S, top: S, bottom: -S }); sc.updateProjectionMatrix(); }
   }
   for (const m of G.grassMeshes || []) { m.userData.off = level === 'low'; m.visible = level !== 'low'; }
-  if (G.scene?.fog) G.drawScale = level === 'low' ? 0.75 : 1;
+  if (G.scene?.fog) G.drawScale = level === 'low' ? 0.65 : level === 'medium' ? 0.85 : 1;
 }
 
 // Auto quality: if the frame rate stays low, step down (never back up in the same session, to avoid flicker)
@@ -66,7 +80,7 @@ export function openGameSettings(back) {
       : `<h3>Difficulty</h3><div class="tabs">${Object.entries(DIFFICULTY).map(([id, d]) => `<button class="small ${G.save.difficulty === id ? 'on' : ''}" data-diff="${id}">${d.name}</button>`).join('')}</div>
     <p style="font-size:12px;opacity:.7">${(DIFFICULTY[G.save.difficulty] || DIFFICULTY.normal).desc}</p>`) : ''}
     <h3>Graphics</h3><div class="tabs">${opt('quality', 'auto', 'Auto')}${opt('quality', 'low', 'Low')}${opt('quality', 'medium', 'Medium')}${opt('quality', 'high', 'High')}</div>
-    <p style="font-size:12px;opacity:.7">Now running: ${level}. Low turns off shadows and grass for older phones.</p>
+    <p style="font-size:12px;opacity:.7">Now running: ${level}. Low turns off shadows, grass and the film look, and draws less far: best for laptops with built-in graphics.</p>
     <h3>Film look (grade, haze, grain)</h3><div class="tabs">${opt('outlines', true, 'On')}${opt('outlines', false, 'Off (faster)')}</div>
     <h3>Look sensitivity</h3><input type="range" id="st-sens" min="0.3" max="2.5" step="0.1" value="${settings.sens}">
     <h3>Invert look up/down</h3><div class="tabs">${opt('invertY', false, 'Normal')}${opt('invertY', true, 'Inverted')}</div>

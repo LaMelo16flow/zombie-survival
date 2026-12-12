@@ -2,7 +2,7 @@ import * as THREE from '../lib/three.module.min.js';
 import { G, VERSION, newSave } from './state.js';
 import { initInput, endFrame, input, trigger } from './input.js';
 import { buildTerrain, buildForest, waterUniforms, G_grass, updateCulling, nearGrass } from './world.js';
-import { settings, initSettings, trackFrame, openGameSettings } from './settings.js';
+import { settings, initSettings, trackFrame, openGameSettings, quality } from './settings.js';
 import { tutorialSystem } from './tutorial.js';
 import { initInstall } from './install.js';
 import { regionSystem } from './regions.js';
@@ -41,7 +41,7 @@ import { missionSystem } from './missions.js';
 import { placesSystem } from './places.js';
 import { eventsSystem } from './events.js';
 import { sfx, unlock } from './audio.js';
-import { storageSystem, loadLocal, takeBootSave, openLoadList, openSettings, clearLocal, saveLocal } from './storage.js';
+import { storageSystem, loadLocal, takeBootSave, clearLocal, saveLocal } from './storage.js';
 import { registerFlats, buildLocations, locationSystem, nearLocation } from './locations.js';
 import { dayNight } from './daynight.js';
 import { survival } from './survival.js';
@@ -52,7 +52,7 @@ const canvas = document.getElementById('game');
 document.getElementById('ver').textContent = 'v' + VERSION;
 
 function initRenderer() {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });   // laptops with two graphics chips use the faster one
   renderer.setPixelRatio(Math.min(devicePixelRatio, ('ontouchstart' in window) ? 1.25 : 1.5));
   renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = true;
@@ -129,7 +129,7 @@ function loop(now) {
   if (G.player) nearGrass.update(G.player.pos.x, G.player.pos.z);
   trackFrame(dt);
   cinematic.update(dt);
-  if (settings.outlines) G.outline.render(G.scene, G.camera); else G.renderer.render(G.scene, G.camera);
+  if (settings.outlines && quality() !== 'low') G.outline.render(G.scene, G.camera); else G.renderer.render(G.scene, G.camera);   // Low skips the film pass (a full-screen shader)
 }
 
 initRenderer();
@@ -153,8 +153,6 @@ const local = loadLocal();
 const extra = document.getElementById('title-extra');
 const btn = (label, fn, cls = '') => { const b = document.createElement('button'); b.textContent = label; b.className = cls; b.onclick = fn; extra.appendChild(b); extra.appendChild(document.createElement('br')); };
 if (local) btn(`Continue (day ${local.world.day})`, () => startGame(local), 'primary');
-btn('Load from GitHub', () => openLoadList());
-btn('GitHub storage', () => openSettings());
 if (!local) document.getElementById('title').classList.add('fresh');
 const boot = takeBootSave();
 if (boot) startGame(boot);

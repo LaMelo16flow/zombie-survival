@@ -15,7 +15,7 @@ import { burst } from './effects.js';
   Pick a piece, it appears as a ghost in front of you (green = OK, red = can't), rotate, place.
   Walls and doors block zombies (they will claw through them, so repair!), spike traps hurt them,
   campfires heal you and light the night, beds let you sleep, the workbench crafts, boxes store loot.
-  Everything is saved with your game (and to GitHub).
+  Everything is saved with your game.
 */
 
 const MAT = grimy();   // weathered: grime from a concrete photo texture
