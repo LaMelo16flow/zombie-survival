@@ -265,7 +265,8 @@ function openJournal() {
 }
 
 export function newStory(save) { const sh = LOCATIONS.find(l => l.id === 'shelter'); save.player.x = sh.x - 7.5; save.player.z = sh.z + 3.2;   // on a cot in Shelter 9
-  save.lb = { ch: 1, step: null, flags: {}, people: {}, log: [], jobs: {}, prologue: false }; save.guide = { i: 99 }; }
+  save.lb = { ch: 1, step: null, flags: {}, people: {}, log: [], jobs: {}, prologue: false }; save.guide = { i: 99 };
+  save.world.regions = ['city']; }   // you wake up in Ashford's ruins: no first-visit XP for the city, or a new game starts at Level 2
 
 export const breathSystem = {
   init() {
