@@ -11,7 +11,6 @@ const FILES = [
   'js/air.js',
   'js/animals.js',
   'js/audio.js',
-  'js/boss.js',
   'js/breath.js',
   'js/building.js',
   'js/character.js',

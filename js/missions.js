@@ -12,7 +12,7 @@ import { sfx } from './audio.js';
 
 /*
   MISSIONS
-  • Faction story chains — 3 missions each from Mara (Haven), Kane (Ash Walkers) and Brother Elias (the Order).
+  • Faction story chains — 3 missions from Mara (Haven), 2 from Rook (Ash Walkers). The Iron Order has none yet.
   • Side missions — ask survivors you meet "Do you need help?".
   • Track one mission at a time: a gold beacon and a star on the minimap lead you there (J for the journal).
   Mission types: fetch, go-to, clear a horde, rescue + escort, hunt, kill specific zombies, kill a boss.
@@ -30,17 +30,12 @@ const CHAINS = {
     { title: 'Defend the Haven', desc: 'A horde is marching on Greyhaven. Clear it before it breaks the walls.', type: 'clear', at: 'haven', count: 14, kinds: ['walker', 'runner', 'brute', 'exploder'], reward: { meds: 4, seeds: 6, metal: 4 }, rep: 30, xp: 300, done: 'Mara offers Haven\'s full support. (Alliance unlocked if you have a faction.)' }
   ],
   wolves: [
-    { title: 'Fuel for the pack', desc: 'Kane wants 3 fuel cans for the bikes.', type: 'fetch', needs: { fuel: 3 }, reward: { ammo: 15 }, rep: 12, xp: 80 },
-    { title: 'Prove your teeth', desc: 'Kill 5 armoured riot zombies. Kane respects only strength.', type: 'kill', kind: 'armored', count: 5, reward: { ammo: 20, metal: 3 }, rep: 15, xp: 160 },
-    { title: 'Take the fort', desc: 'Kill The Colonel at the Great Air Plant so the Ash Walkers can claim it.', type: 'boss', boss: 'colonel', reward: { ammo: 40, fuel: 3 }, rep: 30, xp: 300, done: 'The Ash Walkers raise their banner over the Great Air Plant.' }
+    { title: 'Fuel for the pack', desc: 'Rook wants 3 fuel cans for the bikes.', type: 'fetch', needs: { fuel: 3 }, reward: { ammo: 15 }, rep: 12, xp: 80 },
+    { title: 'Prove your teeth', desc: 'Kill 5 armoured riot zombies. Rook respects only strength.', type: 'kill', kind: 'armored', count: 5, reward: { ammo: 20, metal: 3 }, rep: 15, xp: 160 }
   ],
-  order: [
-    { title: 'Silence the screamers', desc: 'Brother Elias says the screamers "disturb the Signal". Kill 3 of them.', type: 'kill', kind: 'screamer', count: 3, reward: { herbs: 6, meds: 1 }, rep: 12, xp: 100 },
-    { title: 'The old radio', desc: 'Fetch the old school radio from Ashford High — the faithful want it.', type: 'goto', at: 'school', item: 'the old school radio', reward: { meds: 2, water: 3 }, rep: 15, xp: 120 },
-    { title: 'Face the source', desc: 'Elias says the Signal demands the death of Patient Zero, deep in the Glasshouse.', type: 'boss', boss: 'zero', reward: { meds: 5, herbs: 5 }, rep: 30, xp: 300, done: 'Elias falls silent. "Then the Signal… lied to us?"' }
-  ]
+  order: []   // the old Order chain (Elias, the Signal, Patient Zero) was removed: it belonged to the old story
 };
-const GIVER = { haven: 'Mara', wolves: 'Kane', order: 'Brother Elias' };
+const GIVER = { haven: 'Mara', wolves: 'Rook' };
 
 /* ---------- Side missions from survivors ---------- */
 function sideMission(giverName) {
@@ -86,9 +81,9 @@ export function leaderChoice(f) {
       fn: () => { for (const [k, v] of Object.entries(act.needs)) G.save.inv[k] -= v; complete(act); } };
     return { label: `Mission: ${act.title} — in progress`, note: act.desc, disabled: true };
   }
-  if (step >= chain.length) return null;
+  if (!chain || step >= chain.length) return null;
   const m = chain[step];
-  return { label: `Story mission ${step + 1}/3: ${m.title}`, note: m.desc, fn: () => start({ ...m, chain: f, step, giver: GIVER[f] }) };
+  return { label: `Story mission ${step + 1}/${chain.length}: ${m.title}`, note: m.desc, fn: () => start({ ...m, chain: f, step, giver: GIVER[f] }) };
 }
 export function wandererChoice(n) {
   const act = M().active.find(m => m.giverId === n.uid);
@@ -120,7 +115,7 @@ export function objectiveText(m) {
     case 'clear': return m.spawned ? `Clear the horde: ${m.left ?? m.count} left` : `Go to ${loc(m.at).name}`;
     case 'rescue': return m.stage === 0 ? `Find ${m.name} at ${loc(m.at).name}` : `Bring ${m.name} back${m.back ? ' to ' + loc(m.back).name : ''}`;
     case 'goto': return `Go to ${loc(m.at).name} and find ${m.item}`;
-    case 'boss': return `Kill ${m.boss === 'colonel' ? 'The Colonel' : 'Patient Zero'}`;
+    case 'boss': return 'Kill the boss';   // only in old saves: the bosses were removed
   }
   return '';
 }

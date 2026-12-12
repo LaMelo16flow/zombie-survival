@@ -30,7 +30,6 @@ import { craftingSystem } from './crafting.js';
 import { gatherSystem } from './gather.js';
 import { fellingSystem } from './felling.js';
 import { animalSystem } from './animals.js';
-import { bossSystem } from './boss.js';
 import { characterSystem, openCreator, animatePreview, PERKS } from './character.js';
 import { pzSystem, startProfile } from './pz.js';
 import { airSystem } from './air.js';
@@ -97,7 +96,7 @@ function startGame(save) {
   document.getElementById('title').classList.add('hidden');
   document.getElementById('hud').classList.remove('hidden');
   createPlayer();
-  G.systems = [combatSystem, weatherSystem, dayNight, survival, zombieSystem, meleeSystem, interactSystem, locationSystem, npcSystem, factionSystem, storySystem, storageSystem, effectsSystem, buildingSystem, vehicleSystem, craftingSystem, gatherSystem, fellingSystem, animalSystem, bossSystem, characterSystem, pzSystem, airSystem, missionSystem, placesSystem, eventsSystem, regionSystem, defenseSystem, propSystem, survivorSystem, storiesSystem, hordeSystem, tutorialSystem, breathSystem, compassSystem, wheelSystem, uiSystem];
+  G.systems = [combatSystem, weatherSystem, dayNight, survival, zombieSystem, meleeSystem, interactSystem, locationSystem, npcSystem, factionSystem, storySystem, storageSystem, effectsSystem, buildingSystem, vehicleSystem, craftingSystem, gatherSystem, fellingSystem, animalSystem, characterSystem, pzSystem, airSystem, missionSystem, placesSystem, eventsSystem, regionSystem, defenseSystem, propSystem, survivorSystem, storiesSystem, hordeSystem, tutorialSystem, breathSystem, compassSystem, wheelSystem, uiSystem];
   for (const s of G.systems) s.init?.();
   initHUD();
   input.enabled = true;

@@ -12,7 +12,6 @@ import { showChoice, toast, esc } from './ui.js';
   Harrow End     — Ruth Calloway: crawlers in the corn → who gets the harvest?
   Blackmoor Works  — Officer Dana Price: clear the yard → what about the living prisoners in Cell Block C?
   The Ashford Galleria      — Dev: find the generator fuse → light the mall, give it to Haven, or sell it to the Ash Walkers?
-  The Great Air Plant       — Sgt. Mike Okoye: kill the riot squad → who gets the armoury?
 */
 const loc = id => LOCATIONS.find(l => l.id === id);
 const Q = () => (G.save.places = G.save.places || {});
@@ -56,17 +55,6 @@ const QUESTS = {
       { label: 'Light up the mall', note: 'A beacon for survivors', fn: () => { karma(1); G.save.story.flags.mallLit = true; log('Turned the lights back on in the Ashford Galleria.'); toast('The Ashford Galleria glows in the dark. ' + give({ food: 3, water: 3 }), 2.5); } },
       { label: 'Give the fuse to Greyhaven', note: 'Their pumps will run again', disabled: gone('haven'), fn: () => { changeRep('haven', 15); log('Gave the mall\'s generator fuse to Greyhaven.'); toast('+' + give({ meds: 2, water: 4 }), 2); } },
       { label: 'Sell it to the Ash Walkers', note: 'They pay in bullets', disabled: gone('wolves'), fn: () => { changeRep('wolves', 10); karma(-1); log('Sold the mall\'s generator fuse to the Ash Walkers.'); toast('+' + give({ ammo: 15 }), 2); } }
-    ]
-  },
-  fort: {
-    giver: { name: 'Sgt. Mike Okoye', shirt: 0x5d6b47, outfit: 'vest', build: 'm', headwear: 'helmet', hatColor: 0x3d4630, dx: -6, dz: 14, weapon: 'rifle' },
-    hello: `"Hold it. ...Sergeant Okoye, the Great Air Plant. What's left of it. The riot squad turned during the evacuation and they still guard the armoury. Take down four of them and the armoury is open."`,
-    mission: { title: 'Dead man\'s switch', desc: 'Kill 4 riot zombies for Sgt. Okoye so the armoury at the Great Air Plant can be opened.', type: 'kill', kind: 'armored', count: 4, reward: { ammo: 15 }, xp: 220 },
-    after: `Okoye punches in the code and the armoury door hisses open. <i>"Rifles, armour, ammo. Too much for one person. Greyhaven has kids to protect. The Ash Walkers will take it by force sooner or later. Who gets it?"</i>`,
-    choices: () => [
-      { label: 'Arm Greyhaven', note: 'Haven can defend itself', disabled: gone('haven'), fn: () => { changeRep('haven', 20); changeRep('wolves', -10); karma(1); log('Gave the Great Air Plant\'s armoury to Greyhaven.'); toast('+' + give({ ammo: 10, meds: 1 }), 2); } },
-      { label: 'Hand it to the Ash Walkers', note: 'They\'ll owe you', disabled: gone('wolves'), fn: () => { changeRep('wolves', 20); changeRep('haven', -10); log('Handed the Great Air Plant\'s armoury to the Ash Walkers.'); toast('+' + give({ ammo: 30 }), 2); } },
-      { label: 'Keep it', note: 'Military armour for you', fn: () => { karma(-1); own('ownedArmor', 'military'); log('Kept the Great Air Plant\'s armoury.'); toast('+ Military armour, ' + give({ ammo: 20 }), 2.5); } }
     ]
   }
 };
