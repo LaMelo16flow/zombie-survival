@@ -137,5 +137,5 @@ export const LINE_KEYS = Object.keys(LINES.kind);
 export const LEADER_LINES = {
   haven: { neutral: "State your business. We help people here, but we're not fools.", friendly: 'Good to see you, friend. The children keep asking about you.', ally: 'Our people stand with yours. Whatever comes, we face it together.' },
   wolves: { neutral: "You've got guts, walking in here. Talk fast.", friendly: 'Look who it is. The Ash Walkers remember who is useful.', ally: 'Say the word, and the Ash Walkers ride with you.' },
-  order: { neutral: 'The Signal told me you would come. Speak, child.', friendly: 'The Signal smiles on you. Few are so blessed.', ally: 'Together we will carry the Signal to every corner of this dead world.' }
+  order: { neutral: 'Out here, order keeps people breathing. Explain yourself.', friendly: 'You follow rules. That makes you rare.', ally: 'Together we bring order back to this air.' }   // Commander Viktor Hale
 };
