@@ -183,6 +183,13 @@ export function collide(pos, r, y) {
   const lim = HALF - 8;
   pos.x = clamp(pos.x, -lim, lim); pos.z = clamp(pos.z, -lim, lim);
 }
+// Is a wall (or anything solid) between two points? Used so the Burned can't hit you through walls.
+export function wallBetween(ax, az, bx, bz, y) {
+  const d = Math.hypot(bx - ax, bz - az), n = Math.floor(d / 0.3), p = { x: 0, z: 0 };
+  for (let i = 1; i < n; i++) { const t = i / n; if (t * d < 0.3 || (1 - t) * d < 0.3) continue;
+    p.x = ax + (bx - ax) * t; p.z = az + (bz - az) * t; const x0 = p.x, z0 = p.z; collide(p, 0.05, y); if (Math.abs(p.x - x0) + Math.abs(p.z - z0) > 0.01) return true; }
+  return false;
+}
 // The highest top of anything you could stand on at x,z (no higher than maxY), or -Infinity.
 export function topAt(x, z, maxY, r = 0.15) {
   const list = grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL))); let best = -Infinity;

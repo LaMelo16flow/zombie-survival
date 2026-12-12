@@ -31,6 +31,7 @@ async function newGame(page, difficulty) {
   // THE LAST BREATH: skip the prologue, then bring up the shelter radio's choice (the first story decision)
   await page.waitForSelector('#lb-skip', { state: 'visible', timeout: 60000 }); await page.click('#lb-skip');
   await page.waitForFunction(() => G.save.lb?.step === 'wake', null, { timeout: 60000 });
+  await page.waitForTimeout(800); await page.evaluate(() => document.getElementById('lb-skip')?.click()); await page.waitForFunction(() => !document.body.classList.contains('lb-pro'), null, { timeout: 60000 });   // skip the wake-up cut-scene
   await page.evaluate(() => { G.save.lb.step = 'gear'; G.emit('shelter', { what: 'radio' }); });
   await page.waitForSelector('#modal .choices [data-c]', { timeout: 20000 });
 }

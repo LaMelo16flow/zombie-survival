@@ -13,7 +13,7 @@ export const CAST = {
   kind: { f: 'kind_f', m: 'kind_m' }, greedy: { f: 'greedy_f', m: 'greedy_m' }, cheerful: { f: 'cheerful_f', m: 'cheerful_m' },
   grim: { f: 'grim_f', m: 'grim_m' }, quiet: { f: 'quiet_f', m: 'quiet_m' }
 };
-export const LEADER_VOICE = { haven: 'mara', wolves: 'kane', order: 'elias' };
+export const LEADER_VOICE = { haven: 'mara', wolves: 'kane', order: 'lb_hale' };   // THE LAST BREATH: Hale's voice (the old cult leader's is gone)
 
 export const norm = t => String(t).replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '')
   .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
@@ -35,7 +35,7 @@ export function speakText(voice, text, { who = null, volume = 1 } = {}) {
   cur = { a, who };
   return a;
 }
-export function stop() { if (cur) { cur.a.pause(); cur = null; } }
+export function stop() { if (cur) { cur.a.pause(); cur.a.onended = null; cur = null; } }
 export const speaking = who => !!cur && !cur.a.paused && !cur.a.ended && (!who || cur.who === who);
 export const voiceOf = p => CAST[p.heart]?.[p.sex || 'm'];
 
@@ -50,6 +50,35 @@ export function initVoice() {
     },
     leader: (f, text) => speakText(LEADER_VOICE[f], text, { who: 'leader:' + f }),
     narrate: text => speakText('narrator', text, { who: 'narrator' }),
+    lines: (who, html) => speakSeq(dialogueLines(who, html)), say: (voice, text) => speakText(voice, text, { who: voice }), stopSeq, lineLength,
     speakText, stop, speaking, has
   };
+}
+
+/* ---------- THE LAST BREATH: story dialogue, cut-scene narration and tutorial tips ----------
+  A story dialogue box can hold several people's lines: each <i>"…"</i> is spoken by the box's speaker, or by
+  whoever is named just before it ("Ted, from the stores: <i>"…"</i>"). tools/voices.py lists the same lines for recording. */
+const LABELS = [[/^Ted\b/, 'ted'], [/^Dr\. Okoye/, 'imani'], [/^Elias\b/, 'elias'], [/^Mara\b/, 'mara'], [/^Jun\b/, 'jun'], [/^Sol\b/, 'sol'], [/^A woman\b/, 'mara'], [/^Then another\b/, 'warner']];
+export function dialogueLines(who, html) {
+  const out = [], re = /<i>"([\s\S]+?)"<\/i>/g; let m;
+  while ((m = re.exec(html))) {
+    const lab = html.slice(Math.max(0, m.index - 160), m.index).match(/(?:^|<br>|\n|\.\s)\s*([A-Z][^<>:\n]{1,48}):\s*$/);
+    const id = lab ? (LABELS.find(([r]) => r.test(lab[1]))?.[1] ?? who) : who;
+    if (id) out.push({ voice: 'lb_' + id, text: m[1] });
+  }
+  return out;
+}
+// play lines one after another (a new call, or closing the dialogue, stops the rest)
+let seq = 0;
+export function speakSeq(lines, { onEach } = {}) {
+  const my = ++seq; const list = lines.filter(l => has(l.voice, l.text)); if (G.settings?.voices === false) return;
+  const next = i => { if (my !== seq || i >= list.length) return; onEach?.(list[i]); const a = speakText(list[i].voice, list[i].text, { who: list[i].voice }); if (!a) return next(i + 1); a.onended = () => setTimeout(() => next(i + 1), 250); };
+  next(0);
+  if (G.voiceMissing) for (const l of lines) if (!has(l.voice, l.text)) G.voiceMissing.push(l);   // the tests collect lines with no recording
+}
+export const stopSeq = () => { seq++; stop(); };
+// how long a recording runs (for cut-scene timing); resolves to 0 if there is none
+export function lineLength(voice, text) {
+  if (G.settings?.voices === false || !has(voice, text)) return Promise.resolve(0);
+  return new Promise(res => { const a = new Audio(`audio/voice/${voice}/${hash(norm(text))}.mp3`); a.preload = 'metadata'; a.onloadedmetadata = () => res(a.duration || 0); a.onerror = () => res(0); });
 }

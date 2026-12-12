@@ -28,13 +28,13 @@ const day = () => G.save.world.day + (G.save.world.hour || 0) / 24;
 let sc = null;
 export const sceneActive = () => !!sc;
 // shots: [{ from:[x,y,z], to:[x,y,z], look:[x,y,z], dur, cap, small }]; coordinates relative to `at` ({x,z}), y above the ground there
-function scene(at, shots, done) {
+export function scene(at, shots, done) {
   if (G.settings?.cinematic === false) { for (const s of shots) if (s.cap && s.log) A.log(s.cap); done?.(); return; }
   const y0 = heightAt(at.x, at.z);
   document.body.classList.add('cine', 'lb-pro');
   let el = document.getElementById('lb-cap'); if (!el) { el = document.createElement('div'); el.id = 'lb-cap'; document.body.appendChild(el); }
   let sk = document.getElementById('lb-skip'); if (!sk) { sk = document.createElement('button'); sk.id = 'lb-skip'; sk.className = 'small'; sk.textContent = 'Skip'; document.body.appendChild(sk); }
-  sk.hidden = false; sk.onclick = () => { if (sc) sc.skip = true; };
+  sk.hidden = false; sk.onclick = () => { if (sc) { sc.skip = true; G.voice?.stopSeq(); } };
   sc = { at, y0, shots, i: -1, t: 0, done, el, hold: G.player.pos.clone() };
 }
 function sceneTick(dt) {
@@ -43,6 +43,7 @@ function sceneTick(dt) {
     if (s.skip || s.i + 1 >= s.shots.length) { s.el.className = ''; document.getElementById('lb-skip').hidden = true; document.body.classList.remove('cine', 'lb-pro'); sc = null; s.done?.(); return; }
     s.i++; s.t = 0; const sh = s.shots[s.i];
     s.el.innerHTML = sh.cap ? `${sh.small ? `<small>${sh.small}</small>` : ''}<span>${sh.cap}</span>` : ''; s.el.className = sh.cap ? 'on' : '';
+    if (sh.cap && G.voice) { const want = sh; G.voice.say('lb_narrator', sh.cap); G.voice.lineLength('lb_narrator', sh.cap).then(d => { if (d) want.dur = Math.max(want.dur, d + 0.8); }); }   // the shot lasts as long as the narration
   }
   const sh = s.shots[s.i], k = Math.min(1, s.t / sh.dur), e = k * k * (3 - 2 * k), to = sh.to || sh.from;
   const v = i => sh.from[i] + (to[i] - sh.from[i]) * e;
@@ -103,7 +104,7 @@ function convoyTick() {
   }
   if (c.stage === 2 && !c.camp && A.dist(p, PEN) < 45) {
     c.camp = true; setupCamp();
-    scene(PEN, [{ from: [26, 7, 22], to: [14, 4, 12], look: [0, 1.2, 0], dur: 6, cap: 'A camp of tarps and scrap. Children cough by the fire. The convoy crates are stacked under guard — and Rook is waiting for you.' }]);
+    scene(PEN, [{ from: [26, 7, 22], to: [14, 4, 12], look: [0, 1.2, 0], dur: 6, cap: 'A camp of tarps and scrap. Children cough by the fire. The convoy\'s crates sit under guard. Rook is waiting for you.' }]);
   }
   // nobody came: the world decides
   if (day() > c.until && c.stage < 3) {
@@ -131,7 +132,7 @@ function convoyEnd(outcome, text) {
 function rookAtCamp() {
   const fed = (G.save.inv.food || 0) >= 5 && (G.save.inv.water || 0) >= 5, inv = G.save.inv;
   A.say('rook', 'Rook', `Lean, scarred, smiling like he already knows how this ends.<br><br>
-    <i>"Greyhaven's errand runner. Before you start shooting: look at the fire. Eleven kids, two with ash lung. Mara's truck had what they need. So — what are you going to do about it?"</i><br><br>
+    <i>"Greyhaven's errand runner. Before you start shooting: look at the fire. Eleven kids, two with ash lung. Mara's truck had what they need. So what are you going to do about it?"</i><br><br>
     Sol, the driver, tied to a post behind him: <i>"They didn't hurt us. Just… took it."</i>`, [
     { label: 'Fight for the convoy', note: 'His guards will open fire. Rook will remember', fn: () => {
       for (const n of camp) { n.forceHostile = true; n.mode = 'chase'; }
@@ -146,12 +147,12 @@ function rookAtCamp() {
       inv.food -= 5; inv.water -= 5; changeRep('wolves', 20); A.remember('rook', 'paid fair for what we took', 20);
       inv.meds = (inv.meds || 0) + 2; inv.filter = (inv.filter || 0) + 2;
       convoyEnd('paid', 'Paid Rook in food and water. The whole convoy came back to Greyhaven.');
-      A.say('rook', 'Rook', '<i>"A trade. Look at that — civilisation."</i> The crates are yours.', [{ label: 'Load up', fn: () => { if (A.live.sol) A.live.sol.home = { x: A.haven().x - 20, z: A.haven().z + 8 }; } }]); } },
+      A.say('rook', 'Rook', '<i>"A trade. Look at that. Civilisation."</i> The crates are yours.', [{ label: 'Load up', fn: () => { if (A.live.sol) A.live.sol.home = { x: A.haven().x - 20, z: A.haven().z + 8 }; } }]); } },
     { label: 'Let them keep it', note: 'Rook will owe you. Mara won\'t like it', fn: () => {
       changeRep('wolves', 25); A.remember('rook', 'let my people keep the medicine', 25); A.remember('mara', 'gave the convoy away', -10); A.flag('solJoinedWalkers');
       convoyEnd('gave', 'Let the Ash Walkers keep the convoy for their sick children. Sol stayed with them.');
       A.say('rook', 'Rook', '<i>"…You mean it."</i> For a second he doesn\'t smile. <i>"Then I owe you. The Walkers pay their debts."</i><br><br>Sol shrugs: <i>"They\'ve got a doctor\'s job going. I\'m staying."</i>', [{ label: 'Leave', fn: () => {} }]); } },
-    { label: 'Take it all — for yourself', note: 'Medicine and filters. Nobody will thank you', fn: () => {
+    { label: 'Take it all for yourself', note: 'Medicine and filters. Nobody will thank you', fn: () => {
       for (const n of camp) { n.forceHostile = true; n.mode = 'chase'; }
       changeRep('wolves', -15); A.remember('rook', 'stole the convoy back for themselves', -20); A.remember('mara', 'kept the convoy\'s cargo', -15);
       inv.meds = (inv.meds || 0) + 4; inv.filter = (inv.filter || 0) + 3; inv.tank = (inv.tank || 0) + 1;
@@ -178,9 +179,9 @@ function hospitalSetup() {
 function witnessScene() {
   const sh = SHED(); A.person('nell', sh.x - 2, sh.z + 4.5); A.person('dane', sh.x + 2.5, sh.z + 4.5);
   A.say('nell', 'Nell Hargrove', `A nurse's tunic under a filthy coat. She has a scalpel and isn't afraid to show it.<br><br>
-    <i>"I was a nurse here. Six weeks ago Iron Order trucks came. Soldiers in masks dragged people out — healthy people, I checked them myself. A girl with a red scarf fought them. They put a bag over her head."</i>`,
+    <i>"I was a nurse here. Six weeks ago Iron Order trucks came. Soldiers in masks dragged people out. Healthy people. I checked them myself. A girl with a red scarf fought them. They put a bag over her head."</i>`,
     [{ label: 'Hear the other one', fn: () => A.say('dane', 'Dane Mercer', `Order fatigues with the patches cut off. He keeps his hands where you can see them.<br><br>
-      <i>"Corporal. Was. Those people were exposed — coughing ash, skin cracking. The Order took them to quarantine so the rest of this place could live. Nell won't say it, but she locked half of them in the east wing herself."</i>`,
+      <i>"Corporal. Was. Those people were exposed. Coughing ash, skin cracking. The Order took them to quarantine so the rest of this place could live. Nell won't say it, but she locked half of them in the east wing herself."</i>`,
       [{ label: 'Look at Elias', fn: eliasReacts }]) }]);
 }
 function eliasReacts() {
@@ -199,8 +200,8 @@ function truth() {
   A.flag('truthHospital'); A.remember('elias', 'dug out the truth about Anna', 15); A.remember('nell', 'didn\'t let me lie', 5); A.remember('dane', 'didn\'t let me lie', 5);
   A.log('At St. Agnes, found the truth: some were exposed, some weren\'t. Anna was sent on to the Ascension.');
   A.say(null, 'The truth, or most of it', `You put the transfer sheet in front of them. Nell reads the <b>NEGATIVE</b> marks; Dane reads the quarantine tape she painted.<br><br>
-    Both were telling the truth — half of it each. The Order screened everyone and took all twelve. The sick ones went to quarantine at Kilo.<br><br>
-    The healthy ones were sent somewhere else. The last line, in different ink: <b>"Transfer 3 to the Glasshouse — attn. Dr. S. Venn."</b> The third name is <b>Anna</b>.`,
+    They were both telling the truth, half of it each. The Order screened everyone and took all twelve. The sick ones went to quarantine at Kilo.<br><br>
+    The healthy ones were sent somewhere else. The last line, in different ink: <b>"Transfer 3 to the Glasshouse, attn. Dr. S. Venn."</b> The third name is <b>Anna</b>.`,
     [{ label: '"The Glasshouse. The Ascension."', fn: () => A.say('elias', 'Elias', '<i>"Then she\'s alive. Or she was."</i> He looks at you like he hasn\'t before. <i>"Thank you."</i><br><br>Nell and Dane exchange a look. Neither apologises. Both ask to come to Greyhaven.',
       [{ label: 'Bring them both', fn: () => { nellJoins(); daneJoins(); } }]) }]);
 }
@@ -211,7 +212,7 @@ let regAsked = false;
 function regulatorLater() { if (regAsked) return; regAsked = true; setTimeout(regulator, 400); }
 function regulator() {
   A.say(null, 'The oxygen plant', 'Behind the shed, St. Agnes\'s oxygen plant still turns over. Its <b>regulator</b> would keep Greyhaven\'s scrubber running for months. Without it, this place goes dark for good.', [
-    { label: 'Take the regulator for Greyhaven', note: 'Greyhaven\'s air problem is solved — for now', fn: () => { A.flag('tookRegulator'); A.remember('mara', 'brought St. Agnes\'s regulator home', 15); A.log('Took St. Agnes\'s oxygen regulator for Greyhaven.'); A.next('home3'); } },
+    { label: 'Take the regulator for Greyhaven', note: 'Greyhaven can breathe for a few months', fn: () => { A.flag('tookRegulator'); A.remember('mara', 'brought St. Agnes\'s regulator home', 15); A.log('Took St. Agnes\'s oxygen regulator for Greyhaven.'); A.next('home3'); } },
     { label: 'Leave it running', note: 'A safe room for whoever comes next', fn: () => { A.flag('leftRegulator'); A.remember('elias', 'left the hospital\'s air on for strangers', 5); A.log('Left St. Agnes\'s oxygen plant running for other survivors.'); A.next('home3'); } }
   ]);
 }
@@ -226,8 +227,8 @@ function meetHale() {
   A.say('hale', 'Commander Viktor Hale', `Grey hair cut to the scalp, a pressed uniform in a world of rags. He doesn't offer a hand.<br><br>
     <i>"Greyhaven sends a stranger. Interesting. You were at St. Agnes."</i> ${A.has('believedNell') ? 'His eyes go cold. <i>"I hear you call my people kidnappers."</i>' : A.has('believedDane') ? '<i>"Corporal Mercer says you listened. Rare."</i>' : ''}<br><br>
     <i>"Here is the offer. The Iron Order runs Station Kilo and the Great Air Plant. Every settlement that accepts our law gets air, guns and order. Freedom killed the old world. Order is the last form of civilisation."</i>`, [
-    { label: '"Greyhaven could work with you."', note: 'The Order grows closer', fn: () => { met().hale = 'ally'; changeRep('order', 20); A.remember('hale', 'offered to work with the Order', 15); A.log('Told Commander Hale that Greyhaven could work with the Iron Order.'); afterMeet('hale', '<i>"Good. Then we will speak again — on my terms."</i>'); } },
-    { label: '"Greyhaven stays free."', note: 'Neutral, for now', fn: () => { met().hale = 'neutral'; A.remember('hale', 'refused the Order\'s law, politely', 0); A.log('Told Commander Hale that Greyhaven stays independent.'); afterMeet('hale', '<i>"Free. Until the air runs out."</i>'); } },
+    { label: '"Greyhaven could work with you."', note: 'The Order grows closer', fn: () => { met().hale = 'ally'; changeRep('order', 20); A.remember('hale', 'offered to work with the Order', 15); A.log('Told Commander Hale that Greyhaven could work with the Iron Order.'); afterMeet('hale', '<i>"Good. Then we will speak again, on my terms."</i>'); } },
+    { label: '"Greyhaven stays free."', note: 'Neutral, for now', fn: () => { met().hale = 'neutral'; A.remember('hale', 'refused the Order\'s law, politely', 0); A.log('Told Commander Hale that Greyhaven stays independent.'); afterMeet('hale', '<i>"Free. Until your air runs out."</i>'); } },
     { label: '"You took people from St. Agnes."', note: 'He will not like this', fn: () => { met().hale = 'enemy'; changeRep('order', -20); A.remember('hale', 'accused me to my face', -20); A.log('Accused Commander Hale of taking people from St. Agnes.');
       afterMeet('hale', `<i>"I took people who were dying and kept them from killing the rest."</i> A pause. <i>"And those who weren't went where they could be of use. Get off my station."</i>${dane ? '<br><br>Behind you, Dane flinches.' : ''}`); } },
     ...(nell || dane ? [{ label: `Offer to hand over ${dane ? 'Dane, the deserter' : 'Nell, his accuser'}`, note: 'Buys his favour. Someone pays for it', fn: () => { met().hale = 'ally'; changeRep('order', 30); A.flag(dane ? 'gaveDane' : 'gaveNell'); A.remember(dane ? 'dane' : 'nell', 'sold me to the Iron Order', -50); A.remember('elias', 'sold out a survivor to Hale', -15);
@@ -238,7 +239,7 @@ function meetRook() {
   const cv = CV()?.outcome;
   const memo = { split: '<i>"You split it fair. I said I wouldn\'t forget."</i>', paid: '<i>"The trader! Come in."</i>', gave: '<i>"My creditor. Sit, sit."</i>', stolen: '<i>"The thief. You\'ve got a nerve walking in here."</i>', ignored: '<i>"Greyhaven didn\'t even come looking for its own truck. Tells me a lot."</i>' }[cv] || '';
   A.person('rook');
-  A.say('rook', 'Rook', `${memo}<br><br><i>"Mara wants to rebuild the old world. Hale wants to own it. I just want to live in it. No walls, no ration cards, no commanders. The world belongs to those who can take it — and the Walkers take care of their own."</i>`, [
+  A.say('rook', 'Rook', `${memo}<br><br><i>"Mara wants to rebuild the old world. Hale wants to own it. I just want to live in it. No walls, no ration cards, no commanders. The world belongs to those who can take it, and the Walkers take care of their own."</i>`, [
     { label: '"Greyhaven would trade with you."', fn: () => { met().rook = 'ally'; changeRep('wolves', 15); A.remember('rook', 'offered Greyhaven\'s trade', 10); A.log('Offered Rook trade between Greyhaven and the Ash Walkers.'); afterMeet('rook', '<i>"Trade. The only honest thing left."</i>'); } },
     { label: '"Stay away from Greyhaven."', fn: () => { met().rook = 'enemy'; changeRep('wolves', -15); A.remember('rook', 'warned me off', -10); A.log('Warned Rook to stay away from Greyhaven.'); afterMeet('rook', '<i>"Careful. Walls burn."</i>'); } },
     { label: '"What do you know about the Glasshouse?"', fn: () => { met().rook = 'neutral'; A.flag('rookOnGlass'); A.log('Rook says the Ascension pays scavengers for Burned bodies.'); afterMeet('rook', '<i>"The Ascension? They pay in clean air for Burned bodies. Alive if possible. I stopped selling to them. Even I have a line."</i>'); } }
@@ -249,9 +250,9 @@ function meetSilas() {
   const anna = A.has('truthHospital');
   A.say('silas', 'Dr. Silas Venn', `A white coat, kept impossibly clean. He talks the way a surgeon cuts.<br><br>
     <i>"Greyhaven's envoy. Welcome to the Glasshouse. Let me save us time: the ash in that sky has a manufacturing signature. This was not weather. Something was built, and it broke."</i><br><br>
-    <i>"The others want to go back. We study what comes next. The Burned are not all mindless — some remember. We call them Remnants. Evolution does not ask permission."</i>`, [
+    <i>"The others want to go back. We study what comes next. The Burned aren\'t all mindless. Some of them remember. We call them Remnants. Evolution does not ask permission."</i>`, [
     ...(anna ? [{ label: '"Anna. From St. Agnes. Where is she?"', note: 'He knows the name', fn: () => { met().silas = 'neutral'; A.flag('annaAtGlasshouse'); A.log('Silas Venn admitted Anna is at the Glasshouse, in an "exposure study".');
-      afterMeet('silas', '<i>"Anna volunteered. She is part of an exposure study, and she is — how shall I put it — doing remarkably. You may see her when you understand what you\'re looking at. Not before."</i>'); } }] : []),
+      afterMeet('silas', '<i>"Anna volunteered. She\'s in an exposure study, and she is doing… remarkably well. You may see her when you understand what you\'re looking at. Not before."</i>'); } }] : []),
     { label: '"Show me your research."', note: 'The Ascension starts to trust you', fn: () => { met().silas = 'ally'; A.remember('silas', 'wanted to see the work', 15); A.flag('sawRemnants'); A.log('Saw the Ascension\'s research: a Burned woman who recognised her own name.');
       afterMeet('silas', 'He shows you a sealed room. A Burned woman sits at a table. When Silas says <i>"Marion"</i>, she turns her head. <i>"She remembers her name,"</i> he says softly. <i>"Imagine what else."</i>'); } },
     { label: '"You experiment on people."', fn: () => { met().silas = 'enemy'; A.remember('silas', 'called my work butchery', -15); A.log('Accused Silas Venn of experimenting on people.'); afterMeet('silas', '<i>"Everyone experiments on people now. I take notes."</i>'); } }
@@ -264,8 +265,8 @@ function afterMeet(id, text) {
 }
 function council() {
   A.say('mara', 'The council', `The laundry again. Every seat taken. ${A.has('tookRegulator') ? 'The new regulator hums in the corner — for the first time in months nobody is counting breaths.' : 'The scrubber rattles. Everyone is counting breaths.'}<br><br>
-    Mara: <i>"Four powers are left in this valley. The Iron Order, the Ash Walkers, the Ascension — and us. They're all moving. I need someone they haven't made up their minds about. That's you. Go and hear them out."</i><br><br>
-    Jun bursts in: <i>"The convoy's late. Sol's truck — medicine and air tanks from Kerr Farm. Nothing on the radio since dawn."</i>`, [
+    Mara: <i>"Four powers are left in this valley. The Iron Order, the Ash Walkers, the Ascension, and us. They're all moving. I need someone they haven't made up their minds about. That's you. Go and hear them out."</i><br><br>
+    Jun bursts in: <i>"The convoy's late. Sol's truck. Medicine and air tanks from Kerr Farm. Nothing on the radio since dawn."</i>`, [
     { label: 'Go after the convoy first', note: 'The Missing Convoy', fn: () => { startConvoy(true); A.next('powers'); } },
     { label: 'The convoy can wait. The powers first.', note: 'It may not wait for you', fn: () => { startConvoy(false); A.next('powers'); } }
   ]);
@@ -289,7 +290,7 @@ function end4(path) {
   A.log({ order: 'Greyhaven stood with the Iron Order.', wolves: 'Greyhaven stood with the Ash Walkers.', ascension: 'Greyhaven opened its doors to the Ascension.', alone: 'Greyhaven chose to stand alone.' }[path]);
   const H = A.haven(), p = met(), shots = [];
   // the world moves, with or without you
-  shots.push({ from: [-60, 30, 40], to: [-40, 18, 20], look: [0, 3, 0], dur: 5.5, cap: { order: 'Within a week, Iron Order trucks bring filters to Greyhaven. Soldiers stand at the gate. Not everyone likes it.', wolves: 'Ash Walker bikes start stopping at Greyhaven. Trade picks up — and so do the arguments.', ascension: 'A white van from the Glasshouse parks outside the walls. Its people ask polite questions and take careful notes.', alone: 'Greyhaven closes its gate and counts its breaths. Proud. Alone.' }[path], small: 'THE WORLD MOVES' });
+  shots.push({ from: [-60, 30, 40], to: [-40, 18, 20], look: [0, 3, 0], dur: 5.5, cap: { order: 'Within a week, Iron Order trucks bring filters to Greyhaven. Soldiers stand at the gate. Not everyone likes it.', wolves: 'Ash Walker bikes start stopping at Greyhaven. Trade picks up, and so do the arguments.', ascension: 'A white van from the Glasshouse parks outside the walls. Its people ask polite questions and take careful notes.', alone: 'Greyhaven closes its gate and keeps counting its breaths. Nobody comes to help, and nobody gives orders.' }[path], small: 'THE WORLD MOVES' });
   if (p.hale === 'enemy' || path === 'wolves') shots.push({ from: [30, 40, -60], to: [10, 30, -40], look: [0, 0, 0], dur: 5, cap: 'At Station Kilo, Commander Hale moves soldiers toward the Great Air Plant. He means to own every breath in the valley.' });
   else shots.push({ from: [30, 40, -60], to: [10, 30, -40], look: [0, 0, 0], dur: 5, cap: 'Commander Hale\'s soldiers take the Great Air Plant without a shot. Every settlement will need his permission to breathe.' });
   if (A.has('annaAtGlasshouse')) shots.push({ from: [-20, 8, 30], to: [-10, 5, 16], look: [0, 1.5, 0], dur: 5, cap: S().toldElias ? 'Elias doesn\'t sleep. He sits at the gate facing north-west, toward the Glasshouse.' : 'Elias doesn\'t know yet where Anna is. You do.' });
@@ -338,12 +339,12 @@ export function installChapters(api) {
     // CHAPTER 3 — THE PRICE OF TRUST
     run: { goal: 'Go to St. Agnes Hospital with Elias.', target: () => HOS(),
       start() { S().ch = 3; G.banner?.('The Price of Trust', 'CHAPTER 3', 4); A.log('Left Greyhaven with Elias for St. Agnes Hospital.');
-        const H = A.haven(); scene(H, [{ from: [-40, 4, -8], to: [-55, 6, -14], look: [-28, 1.6, 0], dur: 5, cap: 'Before dawn. Elias checks his filter twice and doesn\'t look back at the gate.', small: 'GREYHAVEN' },
-          { from: [-90, 22, -40], to: [-110, 26, -70], look: [-160, 6, -200], dur: 4.5, cap: 'St. Agnes is three hours through the ruins. Anna walked this road three months ago.' }]); },
+        const H = A.haven(); scene(H, [{ from: [-40, 4, -8], to: [-55, 6, -14], look: [-28, 1.6, 0], dur: 5, cap: 'Before dawn. Elias checks his filter twice and walks out without looking back.', small: 'GREYHAVEN' },
+          { from: [-90, 22, -40], to: [-110, 26, -70], look: [-160, 6, -200], dur: 4.5, cap: 'St. Agnes is three hours away through the ruins. Anna took this road three months ago.' }]); },
       tick() { follow(); if (A.dist(A.P(), HOS()) < 60) return 'courtyard'; } },
     courtyard: { goal: 'The Burned have nested in the courtyard. Clear them out.', target: () => HOS(),
       start() { hospitalSetup(); const H = HOS();
-        scene(H, [{ from: [-30, 20, 50], to: [-12, 8, 32], look: [0, 4, 0], dur: 6, cap: 'St. Agnes Hospital. The red cross is still on the wall. Something moves behind every window.', small: 'ST. AGNES HOSPITAL' }],
+        scene(H, [{ from: [-30, 20, 50], to: [-12, 8, 32], look: [0, 4, 0], dur: 6, cap: 'St. Agnes Hospital. The red cross is still on the wall. There is movement behind the windows.', small: 'ST. AGNES HOSPITAL' }],
           () => { for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; spawnZombie(H.x + Math.sin(a) * 14, H.z + 12 + Math.cos(a) * 10, i % 3 ? 'walker' : 'runner', { state: 'chase' }); }
             spawnZombie(H.x + 22, H.z + 18, 'watcher'); S().ct = 0; }); },
       tick(dt) { follow(); S().ct = (S().ct || 0) + dt; const H = HOS(); const left = zombies.filter(z => z.alive && A.dist(z.pos, H) < 50).length; if (S().ct > 1 && (left <= 1 || S().ct > 150)) return 'search'; } },
@@ -359,20 +360,25 @@ export function installChapters(api) {
     // CHAPTER 4 — THE FOUR POWERS
     council: { goal: 'Mara has called a council. Find her.', target: () => A.live.mara?.pos,
       start() { S().ch = 4; const H = A.haven(); if (A.live.elias) A.live.elias.home = { x: H.x - 24, z: H.z - 1 };
-        G.banner?.('End of Chapter 3', 'THE PRICE OF TRUST', 3); A.log('Chapter 3 ends. Back at Greyhaven.');
-        setTimeout(() => G.banner?.('The Four Powers', 'CHAPTER 4', 4), 3500);
-        A.person('silas', GLASS().x + 2, GLASS().z + 10); } },
+        A.log('Chapter 3 ends. Back at Greyhaven.'); A.person('silas', GLASS().x + 2, GLASS().z + 10);
+        const brought = [A.has('nellGreyhaven') && 'Nell', A.has('daneGreyhaven') && 'Dane'].filter(Boolean);
+        scene(H, [   // the end of Chapter 3 and the start of Chapter 4
+          { from: [-70, 6, 10], to: [-48, 4, 4], look: [-28, 1.5, 0], dur: 5.5, small: 'END OF CHAPTER 3',
+            cap: A.has('tookRegulator') ? `You come back through the gate carrying St. Agnes's regulator${brought.length ? `, with ${brought.join(' and ')} behind you` : ''}. People stop what they're doing to watch.` : `You come back with nothing but what you saw${brought.length ? `, and with ${brought.join(' and ')}` : ''}. St. Agnes's lights are still on, for strangers.` },
+          { from: [-10, 26, 40], to: [10, 20, 25], look: [0, 2, 0], dur: 5.5, small: 'CHAPTER 4: THE FOUR POWERS',
+            cap: A.has('truthHospital') ? 'By morning everyone knows the name on that list. The Glasshouse. The Ascension. Elias hasn\'t slept.' : 'By morning the story of St. Agnes has changed three times in the telling. Mara calls a council.' }
+        ], () => G.banner?.('The Four Powers', 'CHAPTER 4', 4)); } },
     powers: { goal: () => metCount() < 3 ? `Hear out the other powers (${metCount()}/3): Commander Hale at Station Kilo, Rook at the Overpass, Dr. Silas Venn at the Glasshouse.` : 'You\'ve heard them all. Report to Mara at Greyhaven.',
       target: () => { if (metCount() === 3) return A.live.mara?.pos; const p = A.P(), opts = [['hale', KILO()], ['rook', OVER()], ['silas', GLASS()]].filter(([k]) => !met()[k]); opts.sort((a, b) => A.dist(p, a[1]) - A.dist(p, b[1])); const id = opts[0][0]; return (id === 'silas' ? A.live.silas?.pos : FACTIONS[id === 'hale' ? 'order' : 'wolves'].npc?.pos) || opts[0][1]; },
       start() { A.person('silas', GLASS().x + 2, GLASS().z + 10); if (FACTIONS.order.npc?.alive) A.person('hale'); if (FACTIONS.wolves.npc?.alive) A.person('rook'); },
       tick() { const p = A.P();
-        if (A.dist(p, KILO()) < 70) arrive('kilo', KILO(), 'Station Kilo. Searchlights, clean uniforms, a flag nobody salutes any more — except here.', 'THE IRON ORDER');
-        if (A.dist(p, OVER()) < 70) arrive('over', OVER(), 'The Overpass. Bikes, fires and music. The Ash Walkers live on the broken road.', 'THE ASH WALKERS');
-        if (A.dist(p, GLASS()) < 70) arrive('glass', GLASS(), 'The Glasshouse. White light behind sealed glass. The Ascension\'s gardens grow in filtered air.', 'THE ASCENSION');
+        if (A.dist(p, KILO()) < 70) arrive('kilo', KILO(), 'Station Kilo. Searchlights and clean uniforms. They still raise a flag here every morning.', 'THE IRON ORDER');
+        if (A.dist(p, OVER()) < 70) arrive('over', OVER(), 'The Overpass. The Ash Walkers live up on the broken road, with their bikes and their fires.', 'THE ASH WALKERS');
+        if (A.dist(p, GLASS()) < 70) arrive('glass', GLASS(), 'The Glasshouse. White light behind sealed glass, and gardens growing in filtered air.', 'THE ASCENSION');
         // a power whose leader is dead or gone can't be met: count it as heard
         if (!FACTIONS.order.npc?.alive && !met().hale) met().hale = 'gone';
         if (!FACTIONS.wolves.npc?.alive && !met().rook) met().rook = 'gone'; } },
-    end4: { goal: 'To be continued — Chapter 5: A Home of Your Own.', target: () => null }
+    end4: { goal: 'To be continued in Chapter 5: A Home of Your Own.', target: () => null }
   });
 }
 function follow() { const n = A.live.elias, p = A.P(); if (n && A.dist(n.pos, p) > 6) n.home = { x: p.x + 2.5, z: p.z + 2.5 }; }   // Elias sticks with you on the road

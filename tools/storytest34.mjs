@@ -13,6 +13,7 @@ await p.click('#btn-new'); await p.waitForSelector('#cc-go'); await p.waitForTim
 await p.click('[data-tab="story"]', { timeout: 4000 }).catch(() => {}); await p.click('[data-diff="story"]', { timeout: 3000 }).catch(() => {}); await p.click('#cc-go');
 await p.waitForSelector('#lb-skip', { state: 'visible', timeout: 180000 }); await p.click('#lb-skip');
 await p.waitForFunction(() => G.save.lb.step === 'wake', null, { timeout: 90000 });
+await p.waitForTimeout(800); await p.evaluate(() => document.getElementById('lb-skip')?.click()); await p.waitForTimeout(1500);
 let k = 0; const shot = async n => { await p.screenshot({ path: `${OUT}/s${String(k++).padStart(2, '0')}_${n}.jpg`, type: 'jpeg', quality: 75 }); };
 const info = () => p.evaluate(() => ({ step: G.save.lb.step, ch: G.save.lb.ch, modal: !document.getElementById('modal').classList.contains('hidden'), guide: G.guide?.text, scene: document.body.classList.contains('lb-pro') }));
 const useLabel = async re => {
@@ -27,11 +28,12 @@ const skipScene = async () => { for (let i = 0; i < 6; i++) { if (!(await info()
 const go = (x, z) => p.evaluate(async ([x, z]) => { const W = await import('./js/world.js'); const P = G.player.pos; P.x = x; P.z = z; P.y = W.heightAt(x, z) + 0.2; G.player.vy = 0; }, [x, z]);   // land on the ground (no fall damage)
 const L = id => p.evaluate(id => { const l = window.__locs?.find(l => l.id === id); return l; }, id);
 await p.evaluate(async () => { window.__locs = (await import('./js/locations.js')).LOCATIONS; });
+await p.evaluate(() => { G.voiceMissing = []; });   // story lines that have no recording
 await p.evaluate(() => setInterval(() => { const st = G.save.stats; st.hp = st.maxHp; st.air = 100; st.hunger = st.thirst = 90; }, 500));   // the test teleports through toxic air: keep the survivor alive
 
 // jump to the end of Chapter 2 at Greyhaven
-await p.evaluate(() => G.lbNext('elias')); await choose(0); await choose(0);   // meet Elias
-await p.evaluate(() => { G.save.lb.ch = 2; G.lbNext('gate'); }); await p.waitForTimeout(1500);
+await p.evaluate(() => G.lbNext('elias')); await p.waitForTimeout(1000); await skipScene(); await choose(0); await choose(0);   // meet Elias
+await p.evaluate(() => { G.save.lb.ch = 2; G.lbNext('gate'); }); await p.waitForTimeout(1500); await skipScene();
 await p.evaluate(() => { document.getElementById('modal').classList.add('hidden'); G.paused = false; G.lbNext('end2'); }); await p.waitForTimeout(2500); await skipScene();
 const H = await L('haven'); await go(H.x - 30, H.z - 2); await p.waitForTimeout(2000);
 await useLabel(/^Talk to Elias$/); await shot('end2'); check(await chooseText(/ready/), 'Elias offers the run to St. Agnes');
@@ -47,7 +49,7 @@ await useLabel(/hiding by the oxygen plant/i); await p.waitForTimeout(2500); awa
 await choose(0); await shot('dane'); await choose(0); await shot('elias-choice');
 check(await chooseText(/Lay out what you found/), 'the truth option is open with 2 clues'); await shot('truth'); await choose(0); await choose(0); await p.waitForTimeout(1200); await shot('regulator');
 check(await chooseText(/Take the regulator/), 'the regulator choice'); check(await p.evaluate(() => G.save.lb.flags.truthHospital && G.save.lb.flags.tookRegulator && G.save.lb.flags.nellGreyhaven && G.save.lb.flags.daneGreyhaven), 'choices remembered: truth, regulator, both survivors join');
-await go(H.x - 30, H.z); await p.waitForTimeout(3000); check((await info()).step === 'council' && (await info()).ch === 4, 'back at Greyhaven: Chapter 4 begins', JSON.stringify(await info()));
+await go(H.x - 30, H.z); await p.waitForTimeout(3000); check((await info()).scene, 'Chapter 3 ends and Chapter 4 opens with a cut-scene'); await skipScene(); check((await info()).step === 'council' && (await info()).ch === 4, 'back at Greyhaven: Chapter 4 begins', JSON.stringify(await info()));
 await p.waitForTimeout(4500); await useLabel(/^Talk to Mara Voss$/); await shot('council'); check(await chooseText(/convoy first/), 'the council: Jun reports the missing convoy');
 check(!!(await p.evaluate(() => G.guide?.title)).match(/Convoy/), 'the convoy takes the beacon', await p.evaluate(() => G.guide?.title));
 await go(-470, 300); await p.waitForTimeout(3000); await shot('wreck'); check(await p.evaluate(() => G.save.lb.convoy.stage) === 2, 'finding the wrecked truck'); await skipScene();
@@ -67,5 +69,7 @@ await useLabel(/^Talk to Mara Voss$/); await shot('finale'); check(await chooseT
 await p.waitForTimeout(2500); await shot('world-moves'); check((await info()).scene, 'the world moves (cut-scene)'); await skipScene(); await p.waitForTimeout(1500);
 check((await info()).step === 'end4', 'Chapter 4 ends');
 const j = await p.evaluate(() => { G.openJournal(); return document.querySelector('#modal').innerText.slice(0, 400); }); await shot('journal'); check(/Chapter 4/.test(j), 'the journal shows Chapter 4');
+const miss = await p.evaluate(() => [...new Set(G.voiceMissing.map(l => l.voice + ': ' + l.text.slice(0, 60)))]);
+check(miss.length === 0, 'every spoken line has a recording', miss.slice(0, 6).join(' | '));
 check(errs.length === 0, 'no console errors', errs.slice(0, 3).join(' | '));
 console.log(fails.length ? `${fails.length} FAILED` : 'All story checks passed'); await b.close(); process.exit(fails.length ? 1 : 0);

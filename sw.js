@@ -13,6 +13,7 @@ const FILES = [
   'js/audio.js',
   'js/breath.js',
   'js/building.js',
+  'js/chapters.js',
   'js/character.js',
   'js/characters.js',
   'js/cinematic.js',

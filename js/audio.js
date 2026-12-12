@@ -8,18 +8,19 @@ import { G } from './state.js';
 */
 
 let ctx = null, master, musicBus, sfxBus, ambBus, noiseBuf;
+const LOUD = 4.5;   // the synthesised sound peaked around -34 dB: far too quiet on laptop speakers. The compressor after it keeps loud hits from clipping
 const prefs = (() => { try { return JSON.parse(localStorage.getItem('deadground.audio')) || {}; } catch { return {}; } })();
 export const audioPrefs = { music: prefs.music ?? true, sfx: prefs.sfx ?? true, vol: { master: 80, music: 100, sfx: 100, amb: 100, voice: 100, ...(prefs.vol || {}) } };   // volumes 0–100
 G.audioVol = audioPrefs.vol;   // the voice player reads the voice and master volume from here
 export function savePrefs() { try { localStorage.setItem('deadground.audio', JSON.stringify(audioPrefs)); } catch {} applyPrefs(); }
 function applyPrefs() { if (!ctx) return; const v = audioPrefs.vol;
-  master.gain.value = v.master / 100; musicBus.gain.value = audioPrefs.music ? 0.32 * v.music / 100 : 0; sfxBus.gain.value = audioPrefs.sfx ? 0.8 * v.sfx / 100 : 0; ambBus.gain.value = audioPrefs.sfx ? 0.5 * v.amb / 100 : 0; }
+  master.gain.value = v.master / 100 * LOUD; musicBus.gain.value = audioPrefs.music ? 0.32 * v.music / 100 : 0; sfxBus.gain.value = audioPrefs.sfx ? 0.8 * v.sfx / 100 : 0; ambBus.gain.value = audioPrefs.sfx ? 0.5 * v.amb / 100 : 0; }
 
 export function unlock() {
   if (ctx) { if (ctx.state !== 'running') ctx.resume(); return; }
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
   ctx = new AC();
-  master = ctx.createGain(); master.gain.value = audioPrefs.vol.master / 100;
+  master = ctx.createGain(); master.gain.value = audioPrefs.vol.master / 100 * LOUD;
   const comp = ctx.createDynamicsCompressor(); master.connect(comp); comp.connect(ctx.destination);
   musicBus = ctx.createGain(); sfxBus = ctx.createGain(); ambBus = ctx.createGain();
   musicBus.connect(master); sfxBus.connect(master); ambBus.connect(master);

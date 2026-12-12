@@ -9,7 +9,8 @@ const GAME = path.join(__dirname, 'game');
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 app.setName('The Last Breath');
 app.commandLine.appendSwitch('force_high_performance_gpu');   // on laptops with two graphics chips, run on the faster one
-app.commandLine.appendSwitch('ignore-gpu-blocklist');           // older built-in graphics still get WebGL acceleration
+app.commandLine.appendSwitch('ignore-gpu-blocklist');
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');   // music, voices and sound start without waiting for a click           // older built-in graphics still get WebGL acceleration
 
 app.whenReady().then(() => {
   protocol.handle('app', req => {

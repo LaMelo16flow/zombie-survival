@@ -1,7 +1,7 @@
 import * as THREE from '../lib/three.module.min.js';
 import { G } from './state.js';
 import { pressed, down, addTouchButton } from './input.js';
-import { heightAt, collide, HALF, blockedAt, WATER, solidAt } from './world.js';
+import { heightAt, collide, HALF, blockedAt, WATER, solidAt, wallBetween } from './world.js';
 import { makeHuman, animateHuman, giveWeapon } from './characters.js';
 import { wear, isReal, ZOMBIES } from './vrm.js';
 import { isNight } from './daynight.js';
@@ -323,7 +323,7 @@ export const zombieSystem = {
         if (zb.roarT > 0) { zb.roarT -= dt; speed = 0; if (zb.roarT <= 0) { zb.chargeT = 1.3; zb.chargeDir = Math.atan2(tx - zb.pos.x, tz - zb.pos.z); zb.roarT = 0; } }
         if (zb.chargeT > 0) {
           zb.chargeT -= dt; zb.rot = zb.chargeDir; speed = 9.5; G.fx?.puff(zb.pos.x, zb.pos.y + 0.1, zb.pos.z, 0xcab89a, 1, 0.5, 1);
-          if (td < 1.7) { zb.chargeT = 0; zb.chargeCd = 7; if (target) target.hurt(zb.k.dmg * 1.4, zb); else if (!P.elevated && !(P.iframes > 0)) { P.hurt(zb.k.dmg * 1.4 * (mods.zDmg || 1), 'zombie', zb); P.knock = { x: Math.sin(zb.chargeDir) * 11, z: Math.cos(zb.chargeDir) * 11, t: 0.3 }; G.fx?.puff(P.pos.x, P.pos.y + 0.3, P.pos.z, 0xcab89a, 8, 0.5, 2); } }
+          if (td < 1.7 && !wallBetween(zb.pos.x, zb.pos.z, (target ? target.pos : P.pos).x, (target ? target.pos : P.pos).z, zb.pos.y + 0.5)) { zb.chargeT = 0; zb.chargeCd = 7; if (target) target.hurt(zb.k.dmg * 1.4, zb); else if (!P.elevated && !(P.iframes > 0)) { P.hurt(zb.k.dmg * 1.4 * (mods.zDmg || 1), 'zombie', zb); P.knock = { x: Math.sin(zb.chargeDir) * 11, z: Math.cos(zb.chargeDir) * 11, t: 0.3 }; G.fx?.puff(P.pos.x, P.pos.y + 0.3, P.pos.z, 0xcab89a, 8, 0.5, 2); } }
           else if (zb.chargeT <= 0) zb.chargeCd = 6;
         }
         // sidestep: runners hop out of the way of a big swing they can see coming
@@ -332,13 +332,15 @@ export const zombieSystem = {
         if (zb.hopT) zb.hopT = Math.max(0, zb.hopT - dt) || 0;
         // attacks are telegraphed: arms go up (wind-up), then the hit lands only if you're still in reach
         const windT = zb.kind === 'runner' ? 0.32 : zb.k.scale ? 0.6 : 0.45;
-        if (!zb.windT && !zb.chargeT && td <= reach + 0.25 && zb.atkCd <= 0 && Math.abs((target ? target.pos.y : P.pos.y) - zb.pos.y) < 1.6) { zb.windT = windT; zb.windTarget = target; }
+        const tp = target ? target.pos : P.pos, walled = td <= reach + 0.7 && wallBetween(zb.pos.x, zb.pos.z, tp.x, tp.z, zb.pos.y + 0.5);   // no hitting through walls
+        if (!walled && !zb.windT && !zb.chargeT && td <= reach + 0.25 && zb.atkCd <= 0 && Math.abs(tp.y - zb.pos.y) < 1.6) { zb.windT = windT; zb.windTarget = target; }
         if (zb.windT > 0) {
           zb.windT -= dt; speed = 0; zb.atkAnim = Math.min(1, 0.4 + (1 - zb.windT / windT) * 0.6);
           if (zb.windT <= 0) {
             zb.windT = 0; zb.atkCd = 1.15;
             const t2 = zb.windTarget, dd = t2 ? Math.hypot(t2.pos.x - zb.pos.x, t2.pos.z - zb.pos.z) : Math.hypot(P.pos.x - zb.pos.x, P.pos.z - zb.pos.z);
-            if (dd <= reach + 0.7) {
+            const tq = t2 ? t2.pos : P.pos;
+            if (dd <= reach + 0.7 && !wallBetween(zb.pos.x, zb.pos.z, tq.x, tq.z, zb.pos.y + 0.5)) {
               if (t2) t2.hurt(zb.k.dmg, zb);
               else if (!P.elevated) {
                 const grabbed = P.grabbed;

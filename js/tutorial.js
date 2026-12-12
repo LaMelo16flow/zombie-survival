@@ -12,11 +12,11 @@ import { spawnZombie } from './zombies.js';
 const T = isTouch;
 const STEPS = [
   { id: 'move', text: T ? 'Move with your <b>left thumb</b>. Push it far to sprint.' : 'Move with <b>WASD</b>. Hold <b>Shift</b> to sprint.', done: () => G.player.moving },
-  { id: 'heavy', text: T ? 'Tap <b>HIT</b> up to 4 times for a combo. <b>HEAVY</b> hits hard and breaks shields. HIT, HIT, HEAVY = special move.' : 'Click / <b>F</b> up to 4 times for a combo. <b>H</b> or middle-click = heavy (breaks shields). Light, light, heavy = special move.', done: () => !!G.meleeState?.()?.m?.heavy || !!G.meleeState?.()?.m?.spin },
-  { id: 'jump', text: T ? 'Tap <b>JUMP</b> to jump. Next to a fence, crate or car it vaults over or climbs up.' : 'Press <b>Space</b> to jump. Next to a fence, crate or car it vaults over or climbs up. Roll is now <b>Ctrl</b>.', done: () => G.player.air || !!G.player.mantle },
+  { id: 'heavy', text: T ? 'Tap <b>HIT</b> up to 4 times for a combo. <b>HEAVY</b> hits hard and breaks shields. HIT, HIT, HEAVY = special move.' : 'Click or press <b>F</b> up to 4 times for a combo. <b>H</b> or a middle-click is a heavy hit that breaks shields. Light, light, heavy does a special move.', done: () => !!G.meleeState?.()?.m?.heavy || !!G.meleeState?.()?.m?.spin },
+  { id: 'jump', text: T ? 'Tap <b>JUMP</b> to jump. Next to a fence, crate or car it vaults over or climbs up.' : 'Press <b>Space</b> to jump. Next to a fence, a crate or a car, you vault over it or climb up. Roll with <b>Ctrl</b>.', done: () => G.player.air || !!G.player.mantle },
   { id: 'look', text: T ? 'Drag on the <b>right side</b> of the screen to look around.' : '<b>Click</b> the game, then move the mouse to look around.', done: () => Math.abs(input.lookX) > 2 },
   { id: 'loot', text: 'Walk up to crates, cupboards and fridges and press ' + (T ? '<b>USE</b>' : '<b>E</b>') + ' to search them.', ev: 'looted' },
-  { id: 'fight', text: 'The Burned! Hit them with ' + (T ? '<b>HIT</b>' : '<b>F</b> or left click') + '. You turn to the closest one automatically.', ev: 'zombieKilled' },
+  { id: 'fight', text: 'The Burned! Hit them with ' + (T ? '<b>HIT</b>' : '<b>F</b> or a left click') + '. You turn to face the closest one by yourself.', ev: 'zombieKilled' },
   { id: 'bag', text: 'Open your backpack ' + (T ? 'from the <b>hub</b> (grid button, top right)' : 'with <b>I</b>, or the hub with <b>Tab</b>') + ' to eat, drink and heal. Keep the food and water rings full.', ev: 'bagOpened' },
   { id: 'gather', text: 'Chop trees and break rocks (' + (T ? 'USE' : 'E') + ') to get wood and stone.', ev: 'gathered' },
   { id: 'craft', text: 'Open crafting ' + (T ? 'in the <b>hub</b>' : 'with <b>C</b>') + ' to make bandages, weapons and more.', ev: 'crafted' },
@@ -44,10 +44,10 @@ function guideStep() { const g = G.save.guide; return g && g.i < GUIDE.length ? 
 function guideNext() {
   const g = G.save.guide; g.i++; const s = guideStep();
   if (s) { s.start?.(); G.guide = { title: s.title, text: s.text, target: s.target }; G.toast?.(s.text, 2.5); }
-  else { G.guide = null; G.toast?.('First steps done. You\'re on your own now — good luck.', 3); G.addXP?.(50, 'first steps'); }
+  else { G.guide = null; G.toast?.('First steps done. You\'re on your own now. Good luck.', 3); G.addXP?.(50, 'first steps'); }
 }
 
-let el, cur = null, shownT = 0;
+let el, cur = null, shownT = 0, spoken = null;
 const done = () => (G.save.tutorial = G.save.tutorial || []);
 
 function next() {
@@ -55,6 +55,7 @@ function next() {
   if (!cur || !settings.tips) { el.classList.add('hidden'); return; }
   el.innerHTML = `<span>${cur.text}</span><button class="small" id="tip-ok">Got it</button>`;
   el.classList.remove('hidden'); shownT = 0;
+  if (cur.id !== spoken && !G.voice?.speaking() && !document.body.classList.contains('lb-pro')) { spoken = cur.id; G.voice?.say('lb_narrator', cur.text); }   // the narrator reads the tip (once)
   document.getElementById('tip-ok').onclick = () => finish(cur.id);
 }
 function finish(id) { if (!done().includes(id)) done().push(id); if (cur && cur.id === id) { el.classList.add('hidden'); cur = null; setTimeout(next, 2500); } }

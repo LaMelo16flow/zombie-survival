@@ -43,6 +43,7 @@ await page.waitForFunction(() => window.G && G.player && G.save, null, { timeout
 // THE LAST BREATH: skip the prologue; the mechanics tests run without the story, in clean air
 await page.waitForSelector('#lb-skip', { state: 'visible', timeout: 60000 }); await page.click('#lb-skip');
 await page.waitForFunction(() => G.save.lb?.step === 'wake', null, { timeout: 60000 });
+await page.waitForTimeout(800); await page.evaluate(() => document.getElementById('lb-skip')?.click()); await page.waitForFunction(() => !document.body.classList.contains('lb-pro'), null, { timeout: 60000 });   // skip the wake-up cut-scene
 await js(() => { __goVirtual(); G.save.lb = null; G.guide = null; G.airOverride = 0; document.getElementById('modal').classList.add('hidden'); G.paused = false; });
 await step(1);
 

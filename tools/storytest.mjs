@@ -15,7 +15,9 @@ let k = 0; const shot = async n => { await p.screenshot({ path: `${OUT}/s${Strin
 await p.waitForFunction(() => window.G && G.player && G.save?.lb, null, { timeout: 180000 });
 await p.waitForTimeout(6000); await shot('prologue1');
 await p.waitForTimeout(12000); await shot('prologue2'); await p.click('#lb-skip');
-await p.waitForFunction(() => G.save.lb.step === 'wake', null, { timeout: 60000 }); await p.waitForTimeout(2500); await shot('wake');
+await p.waitForFunction(() => G.save.lb.step === 'wake', null, { timeout: 60000 }); await p.waitForTimeout(2500); await shot('wake-scene');
+const skipScene = async () => { for (let i = 0; i < 8; i++) { if (!await p.evaluate(() => document.body.classList.contains('lb-pro'))) return; await p.evaluate(() => document.getElementById('lb-skip')?.click()); await p.waitForTimeout(1200); } };
+await skipScene(); await shot('wake');
 const info = () => p.evaluate(() => ({ step: G.save.lb.step, air: Math.round(G.save.stats.air), hp: Math.round(G.save.stats.hp), modal: !document.getElementById('modal').classList.contains('hidden'), guide: G.guide?.text }));
 const useLabel = async re => { const ok = await p.evaluate(src => { const I = window.__I; return !!I; }, ''); 
   const r = await p.evaluate(async src => { const I = await import('./js/interact.js'); const re = new RegExp(src); const P = G.player.pos; let best = null, bd = 1e9;
@@ -29,15 +31,15 @@ await useLabel(/radio/i); await shot('radio'); check((await info()).step === 'ra
 await useLabel(/blast door/i); await p.waitForTimeout(2500); await shot('outside'); check((await info()).step === 'outside', 'the blast door opens onto the ruins');
 await p.evaluate(() => { const P = G.player.pos; P.z -= 60; }); await p.waitForTimeout(4000); await shot('ambush'); check(['ambush', 'elias'].includes((await info()).step), 'the Burned ambush you in the ruins');
 await p.evaluate(() => { const st = G.save.stats; st.hp = Math.min(st.hp, st.maxHp * 0.5); });   // the ambush also ends when you're hurt; software rendering is too slow to wait out its 18 s
-await p.waitForFunction(() => G.save.lb.step === 'elias', null, { timeout: 40000 }).catch(() => {}); const met = await p.waitForSelector('#modal .choices [data-c]', { timeout: 20000 }).then(() => true).catch(() => false); await shot('elias'); check(met, 'Elias saves you and asks who you are');
+await p.waitForFunction(() => G.save.lb.step === 'elias', null, { timeout: 40000 }).catch(() => {}); await p.waitForTimeout(1500); await skipScene(); const met = await p.waitForSelector('#modal .choices [data-c]', { timeout: 20000 }).then(() => true).catch(() => false); await shot('elias'); check(met, 'Elias saves you and asks who you are');
 await choose(0); await choose(0); check((await info()).step === 'escort' && await p.evaluate(() => G.save.lb.flags.eliasTruth), 'your answer to Elias is remembered');
-await p.evaluate(() => { const P = G.player.pos; P.x = 312; P.z = 90; }); await p.waitForTimeout(5000); await shot('gate'); check((await info()).step === 'gate', 'reaching Greyhaven starts Chapter 2');
+await p.evaluate(() => { const P = G.player.pos; P.x = 312; P.z = 90; }); await p.waitForTimeout(5000); await shot('gate-scene'); await skipScene(); await shot('gate'); check((await info()).step === 'gate', 'reaching Greyhaven starts Chapter 2');
 check(!!await useLabel(/^Talk to Mara Voss$/), 'Mara meets you at the gate'); await shot('mara'); await choose(0); await shot('vote'); await choose(0); check((await info()).step === 'settle', 'Greyhaven votes you in');
 await p.evaluate(() => { G.save.inv.cloth = 3; G.save.inv.water = 3; G.save.inv.scrap = 2; });
 await useLabel(/Okoye/); await choose(0); await useLabel(/scrubber/); check((await info()).step === 'anna', 'two jobs earn your air');
 await useLabel(/^Talk to Elias$/); await shot('anna'); await choose(0); check((await info()).step === 'ration' && await p.evaluate(() => G.save.lb.flags.promisedAnna), 'Elias tells you about Anna');
 await useLabel(/^Talk to Mara Voss$/); await shot('ration'); await choose(0); check(await p.evaluate(() => G.save.lb.flags.backedMara), 'the air ration choice is remembered');
-await useLabel(/^Talk to Jun$/); await shot('jun'); await choose(0); await p.waitForTimeout(1500); await shot('end2'); check((await info()).step === 'end2', 'the warning voice choice ends Chapter 2');
+await useLabel(/^Talk to Jun$/); await shot('jun'); await choose(0); await p.waitForTimeout(1500); await shot('end2-scene'); await skipScene(); await shot('end2'); check((await info()).step === 'end2', 'the warning voice choice ends Chapter 2');
 await p.keyboard.press('KeyJ'); await p.waitForTimeout(1500); await shot('journal');
 check(errs.length === 0, 'no console errors', errs.slice(0, 3).join(' | '));
 await b.close();

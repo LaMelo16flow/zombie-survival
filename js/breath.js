@@ -7,7 +7,7 @@ import { spawnZombie, zombies, hitZombie } from './zombies.js';
 import { addInteractable } from './interact.js';
 import { heightAt } from './world.js';
 import { toast, showChoice, showModal, closeModal, showHub, esc } from './ui.js';
-import { installChapters, sideGoal, chaptersInit, chaptersUpdate, sceneActive } from './chapters.js';
+import { installChapters, sideGoal, chaptersInit, chaptersUpdate, scene } from './chapters.js';
 
 /*
   THE LAST BREATH — the story (docs/STORY.md). Prologue, Chapter 1 "The Stranger", Chapter 2 "The Living".
@@ -50,7 +50,7 @@ function person(id, x, z, role = 'escort') {
   addInteractable({ getPos: () => n.pos, r: 2.4, enabled: () => n.alive && !!G.save.lb && !!TALK[id]?.(), label: () => `Talk to ${c.name}`, action: () => TALK[id]() && TALK[id]()() });
   return (live[id] = n);
 }
-const say = (id, title, text, choices) => { const n = live[id]; if (n) G.cinematic?.focus(n); else G.narrateNext = true; showChoice(title, text, choices, { lock: true }); };
+const say = (id, title, text, choices) => { const n = live[id]; if (n) G.cinematic?.focus(n); else G.cinematic?.narrate(); showChoice(title, text, choices, { lock: true }); G.voice?.lines(id, text); };   // the people in the box speak their lines
 
 /* ---------- the prologue: the broadcast over the dying city ---------- */
 const BROADCAST = [
@@ -70,14 +70,14 @@ function prologue() {
   let el = document.getElementById('lb-cap'); if (!el) { el = document.createElement('div'); el.id = 'lb-cap'; document.body.appendChild(el); }
   cine = { t: 0, i: -1, el };
   let sk = document.getElementById('lb-skip'); if (!sk) { sk = document.createElement('button'); sk.id = 'lb-skip'; sk.className = 'small'; sk.textContent = 'Skip'; document.body.appendChild(sk); }
-  sk.hidden = false; sk.onclick = () => { if (cine) cine.t = 4.2 * BROADCAST.length + 3.2; };
+  sk.hidden = false; sk.onclick = () => { if (cine) { cine.t = 4.2 * BROADCAST.length + 3.2; G.voice?.stopSeq(); } };
 }
 function prologueTick(dt) {
   cine.t += dt; const per = 4.2, i = Math.floor(cine.t / per);
   // a slow flight over the ruins of Ashford
   const a = 0.6 + cine.t * 0.025, cam = G.camera;
   cam.position.set(Math.sin(a) * (170 - cine.t * 2), 60 - cine.t * 0.9, Math.cos(a) * (170 - cine.t * 2)); cam.lookAt(0, 20, 0);
-  if (i !== cine.i && i < BROADCAST.length) { cine.i = i; const [k, t] = BROADCAST[i]; cine.el.innerHTML = `${k ? `<small>${k}</small>` : ''}<span>${t}</span>`; cine.el.className = 'on' + (k ? ' radio' : ''); G.sfx?.ui?.(); }
+  if (i !== cine.i && i < BROADCAST.length) { cine.i = i; const [k, t] = BROADCAST[i]; cine.el.innerHTML = `${k ? `<small>${k}</small>` : ''}<span>${t}</span>`; cine.el.className = 'on' + (k ? ' radio' : ''); G.sfx?.ui?.(); G.voice?.say(k ? 'lb_broadcast' : 'lb_narrator', t); }
   if (cine.t > per * BROADCAST.length) {
     cine.el.innerHTML = '<b>THE LAST BREATH</b>'; cine.el.className = 'on title';
     if (cine.t > per * BROADCAST.length + 4) { cine.el.className = ''; document.getElementById('lb-skip').hidden = true; document.body.classList.remove('cine', 'lb-pro'); cine = null; start('wake'); }
@@ -93,18 +93,20 @@ const STEPS = {
     start() {
       const s = G.shelterSpot; G.player.pos.set(s.bed.x, heightAt(s.bed.x, s.bed.z) + 0.2, s.bed.z); G.player.camYaw = 0;
       G.airOverride = has('plantFixed') ? 0 : 1; G.save.stats.air = Math.min(G.save.stats.air, 55);
-      G.banner?.('The Stranger', 'CHAPTER 1', 4);
-      toast('An alarm beeps. The air tastes thin. Your <b>Air</b> bar is falling.', 4);
+      scene(shelter(), [
+        { from: [-4.2, 2.7, 5.6], to: [-5.6, 2.2, 4.6], look: [-7.5, 0.6, 3.2], dur: 5, small: 'CHAPTER 1: THE STRANGER', cap: 'Shelter 9. The fans have stopped. A red light blinks somewhere down the corridor.' },
+        { from: [3, 2.6, 0.5], to: [0, 2.4, 1.5], look: [-7.5, 0.8, 3.2], dur: 4.5, cap: 'The other cots are empty. Whoever slept here left in a hurry, and you can\'t remember how you got here.' }
+      ], () => { G.banner?.('The Stranger', 'CHAPTER 1', 4); toast('An alarm beeps. The air tastes thin. Your <b>Air</b> bar is falling.', 4); });
     },
-    on: { looted: e => e.id?.startsWith('shelter9') && 'gear' } },
+    on: { looted: e => e.id?.startsWith('shelter9') && 'gear', shelter: e => e.what === 'door' ? leaveEarly() : e.what === 'radio' ? (toast('First find something to breathe through. Search the lockers.', 3), null) : null } },
   gear: { goal: 'Find out what happened. Use the radio in the control room.', target: () => ({ x: shelter().x + 6.6, z: shelter().z - 5.6 }),
     start() {
       const inv = G.save.inv; inv.mask = 1; inv.filter = (inv.filter || 0) + 1; inv.food = (inv.food || 0) + 1; G.air.fit('filter');
       say(null, 'A locker', `Someone left in a hurry. A <b>gas mask</b> with a cracked visor, a <b>filter</b>, a flashlight and a can of food. Taped inside the door, a note:<br><br>
-        <i>"Plant failing. We waited as long as we could. If you wake up — the radio still works. I'm sorry. — R."</i>`,
+        <i>"Plant failing. We waited as long as we could. If you wake up, the radio still works. I'm sorry. R."</i>`,
         [{ label: 'Put the mask on', note: 'A filter lets you breathe thin air for a while', fn: () => { log('Woke up alone in Shelter 9 and found a mask.'); toast('Mask on. A fitted filter stops thin air from draining your Air.', 3); } }]);
     },
-    on: { shelter: e => e.what === 'radio' && 'radio' } },
+    on: { shelter: e => e.what === 'radio' ? 'radio' : e.what === 'door' ? leaveEarly() : null } },
   radio: { goal: 'Decide what to do about the shelter\'s air plant.', target: () => ({ x: shelter().x - 6.6, z: shelter().z - 4 }),
     start() {
       say(null, 'The radio', `Static. You turn the dial until two voices come through.<br><br>
@@ -112,7 +114,7 @@ const STEPS = {
         Then another, closer, clipped: <i>"Do not trust Haven. <b>They know what happened.</b>"</i><br><br>The second voice cuts out.`,
         [{ label: 'Try to restart the air plant first', note: 'Costs time and air. If it works, Shelter 9 stays a safe place', fn: () => { tryPlant(); } },
          { label: 'Leave now', note: 'Open the blast door and go', fn: () => { flag('plantLeft'); log('Left Shelter 9 without restarting the air plant.'); next('door'); } }]);
-      log('Heard Greyhaven on the radio — and a voice warning not to trust them.');
+      log('Heard Greyhaven on the radio, and a voice warning not to trust them.');
     },
     on: { shelter: e => e.what === 'plant' ? (tryPlant(), null) : e.what === 'door' ? 'outside' : null } },
   door: { goal: 'Open the blast door.', target: () => ({ x: shelter().x, z: shelter().z - 6 }),
@@ -130,7 +132,7 @@ const STEPS = {
       const p = P(), a = G.player.rot;
       for (let i = 0; i < 6; i++) { const b = a + (i - 2.5) * 0.5; spawnZombie(p.x + Math.sin(b) * 16, p.z + Math.cos(b) * 16, 'walker', { state: 'chase' }); }
       S().runner = spawnZombie(p.x - Math.sin(a) * 22, p.z - Math.cos(a) * 22, 'runner', { state: 'chase' }) ? true : false;
-      toast('Too many. Fight or run — but you can\'t outrun the one behind you.', 3);
+      toast('Too many of them. Fight or run, but the one behind you is faster than you.', 3);
     },
     tick(dt) { ambushT += dt; const st = G.save.stats; if (ambushT > 18 || st.hp < st.maxHp * 0.55) return 'elias'; } },
   elias: { goal: 'Talk to the stranger.', target: () => live.elias?.pos,
@@ -138,8 +140,11 @@ const STEPS = {
       const p = P(), n = person('elias', p.x + 3, p.z + 2);
       G.save.stats.hp = Math.max(G.save.stats.hp, 25);
       let k = 0; for (const z of zombies) if (z.alive && dist(z.pos, p) < 30) setTimeout(() => z.alive && hitZombie(z, 9999, n.pos.x, n.pos.z, 6), 300 + (k++) * 280);   // he cuts through them
-      toast('Someone drops in from the wreck above and cuts the Runner down.', 3.5);
-      setTimeout(() => meetElias(), 2600);
+      const a = G.player.rot;
+      scene(p, [
+        { from: [Math.sin(a) * 3, 0.6, Math.cos(a) * 3], to: [Math.sin(a) * 4, 0.9, Math.cos(a) * 4], look: [3, 2.4, 2], dur: 3.5, cap: 'A figure drops from the wreck above you.' },
+        { from: [9, 4, -6], to: [6, 3, 8], look: [2, 1, 1], dur: 4.5, cap: 'He goes through the Burned fast and quiet, like he\'s done this many times before.' }
+      ], () => meetElias());
     } },
   escort: { goal: 'Follow Elias to Greyhaven.', target: () => live.elias?.pos,
     start() { const n = live.elias; if (n) n.mode = 'stay'; },
@@ -152,9 +157,13 @@ const STEPS = {
   // CHAPTER 2 — THE LIVING
   gate: { goal: 'Speak to the woman at the gate.', target: () => live.mara?.pos,
     start() {
-      const H = haven(); G.banner?.('The Living', 'CHAPTER 2', 4); S().ch = 2;
+      const H = haven(); S().ch = 2;
       person('mara', H.x - 26, H.z + 2); person('ted', H.x - 22, H.z + 6); person('imani', H.x - 22, H.z - 3); person('jun', H.x - 4, H.z - 14);
       if (live.elias) live.elias.home = { x: H.x - 24, z: H.z - 1 };
+      scene(H, [
+        { from: [-80, 30, -50], to: [-60, 18, -20], look: [0, 3, 0], dur: 5.5, small: 'CHAPTER 2: THE LIVING', cap: 'Greyhaven. Forty people, one air scrubber, and a wall made of shipping containers.' },
+        { from: [-40, 3, 6], to: [-34, 2.4, 4], look: [-26, 1.6, 2], dur: 4.5, cap: 'Someone on the wall has been watching you since the river road. She\'s waiting at the gate.' }
+      ], () => G.banner?.('The Living', 'CHAPTER 2', 4));
     } },
   settle: { goal: 'Earn your air: help two people in Greyhaven.', target: () => { const id = ['imani', 'ted', 'scrubber'].find(j => !S().jobs[j]); return id === 'scrubber' ? G.havenScrubber : live[id]?.pos; },
     tick() { if (Object.values(S().jobs).filter(Boolean).length >= 2) return 'anna'; } },
@@ -162,16 +171,25 @@ const STEPS = {
   ration: { goal: 'The air ration meeting. Find Mara.', target: () => live.mara?.pos },
   warning: { goal: 'Jun is waving you over to the radio.', target: () => live.jun?.pos },
   end2: { goal: 'A run to St. Agnes Hospital is being planned. Rest, gear up, and talk to Elias when you\'re ready.', target: () => live.elias?.pos,
-    start() { G.banner?.('To be continued', 'END OF CHAPTER 2', 5); log('Chapter 2 ends. Elias is planning a run to St. Agnes Hospital.'); } }
+    start() { log('Chapter 2 ends. Elias is planning a run to St. Agnes Hospital.');
+      scene(haven(), [
+        { from: [-10, 9, 22], to: [-4, 6, 14], look: [0, 1.5, 0], dur: 5, small: 'END OF CHAPTER 2', cap: 'That night Greyhaven argues about air. You can hear it from the other side of the wall.' },
+        { from: [-30, 2.2, 3], to: [-27, 1.9, 1.5], look: [-24, 1.2, -1], dur: 5, cap: has('promisedAnna') ? 'Elias sits on his own, sharpening his machete. You made him a promise, and he hasn\'t forgotten it.' : 'Elias sits on his own, sharpening his machete. He\'s going to St. Agnes soon, with you or without you.' }
+      ], () => G.banner?.('To be continued', 'END OF CHAPTER 2', 5)); } }
 };
 
+// the blast door before the radio: you can leave, you just miss the radio (and, without the locker, the mask)
+function leaveEarly() {
+  if (!G.save.inv.mask) toast('You step out without a mask. The air outside will drain you fast: find a mask or filters.', 5);
+  flag('leftEarly'); log('Left Shelter 9 before hearing the radio.'); return 'outside';
+}
 function tryPlant() {
   if (has('plantFixed') || has('plantTried')) return;
   flag('plantTried');
   G.save.stats.air = Math.max(5, G.save.stats.air - 25);
   const ok = (G.save.inv.scrap || 0) >= 1 || Math.random() < 0.6;
   if (ok) { flag('plantFixed'); G.airOverride = 0; if (G.shelterLight) G.shelterLight.color.set(0xffe0b0); log('Restarted Shelter 9\'s air plant. The shelter is a safe place again.');
-    say(null, 'The air plant', 'You strip the clogged intake, bang the relay until it catches, and the fans spin up. Clean air hisses through the vents. Shelter 9 can breathe again — and so can you, whenever you come back.',
+    say(null, 'The air plant', 'You strip the clogged intake, bang the relay until it catches, and the fans spin up. Clean air hisses through the vents. Shelter 9 can breathe again, and you can come back here come back.',
       [{ label: 'Good. Now the door.', fn: () => next('door') }]); }
   else { log('Tried to restart Shelter 9\'s air plant and failed.');
     say(null, 'The air plant', 'Sparks, a smell of burnt wiring, then nothing. You used up precious air for it. The plant is dead.', [{ label: 'Get out while you still can', fn: () => next('door') }]); }
@@ -194,7 +212,7 @@ const TALK = {
     const st = S().step;
     if (st === 'escort') return () => say('elias', 'Elias', '<i>"Keep your filter fresh and your voice down. Ask your questions at Greyhaven."</i>', [
       { label: 'What happened to the air?', fn: () => say('elias', 'Elias', '<i>"Nobody knows. Or somebody does and isn\'t saying. The sky went orange, the air thinned out, people burned. That\'s the version everyone tells."</i>', [{ label: 'Keep walking', fn: () => {} }]) },
-      { label: 'What are those things?', fn: () => say('elias', 'Elias', '<i>"The Burned. Hollows walk, Runners hunt. If you see one standing still, watching you — that\'s a Watcher. Don\'t turn your back on it."</i>', [{ label: 'Keep walking', fn: () => {} }]) },
+      { label: 'What are those things?', fn: () => say('elias', 'Elias', '<i>"The Burned. Hollows walk, Runners hunt. If one\'s standing still and watching you, that\'s a Watcher. Don\'t turn your back on it."</i>', [{ label: 'Keep walking', fn: () => {} }]) },
       { label: 'Never mind', fn: () => {} }]);
     if (st === 'anna') return () => say('elias', 'Elias', `He's sharpening the machete without looking at it.<br><br><i>"My sister, Anna. Nineteen. Three months ago she went on a supply run to St. Agnes Hospital with four others. None of them came back. Mara says we can't spare the air to look."</i>`, [
       { label: '"We\'ll find her."', note: 'A promise he will remember', fn: () => { flag('promisedAnna'); remember('elias', 'promised to help find Anna', 15); log('Promised Elias to help find his sister Anna.'); next('ration'); } },
@@ -239,7 +257,7 @@ function rationMeeting() {
   say('mara', 'The air ration', `Everyone's in the laundry. The scrubber is wearing out.<br><br>
     Ted: <i>"Cut newcomers to half rations until they've been here a month."</i> That includes you.<br>
     Mara: <i>"Everyone shares equally. That's what Greyhaven is."</i><br>
-    Elias: <i>"Stop arguing about crumbs. Send a run to St. Agnes — the hospital has an oxygen plant."</i>`,
+    Elias: <i>"Stop arguing about crumbs. Send a run to St. Agnes. The hospital has an oxygen plant."</i>`,
     [{ label: 'Back Mara: share equally', fn: () => { flag('backedMara'); remember('mara', 'backed equal shares', 10); remember('ted', 'sided against me on the ration', -10); log('Backed Mara: the air is shared equally.'); next('warning'); } },
      { label: 'Back Ted: cut newcomers\' rations', note: 'Even your own', fn: () => { flag('backedTed'); remember('ted', 'took a cut to back me', 15); remember('mara', 'backed cutting rations', -5); log('Backed Ted: newcomers get half rations, you too.'); next('warning'); } },
      { label: 'Back Elias: go to St. Agnes', fn: () => { flag('backedElias'); remember('elias', 'backed the hospital run', 10); remember('mara', 'pushed for a risky run', -5); log('Backed Elias: a run to St. Agnes for the oxygen plant.'); next('warning'); } }]);
