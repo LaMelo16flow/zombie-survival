@@ -7,6 +7,7 @@ import { spawnZombie, zombies, hitZombie } from './zombies.js';
 import { addInteractable } from './interact.js';
 import { heightAt } from './world.js';
 import { toast, showChoice, showModal, closeModal, showHub, esc } from './ui.js';
+import { installChapters, sideGoal, chaptersInit, chaptersUpdate, sceneActive } from './chapters.js';
 
 /*
   THE LAST BREATH — the story (docs/STORY.md). Prologue, Chapter 1 "The Stranger", Chapter 2 "The Living".
@@ -26,7 +27,7 @@ function remember(who, what, trust = 0) { const p = S().people[who] ||= { trust:
 // the people of the first chapters (model = a Rocketbox person from assets/chars)
 const CAST = {
   elias: { name: 'Elias', real: 'rb-male-adult-09', build: 'm', weapon: 'machete' },
-  mara:  { name: 'Mara Voss', real: 'rb-female-adult-04', build: 'f' },
+  mara:  { name: 'Mara Voss', real: 'rb-female-adult-04', build: 'f', leads: 'haven' },
   ted:   { name: 'Ted Brandt', real: 'rb-male-adult-13', build: 'm' },
   imani: { name: 'Dr. Imani Okoye', real: 'rb-medical-female-01', build: 'f' },
   jun:   { name: 'Jun', real: 'rb-male-01', build: 'm' }
@@ -35,15 +36,16 @@ const live = {};
 function person(id, x, z, role = 'escort') {
   if (live[id]?.alive) return live[id];
   const c = CAST[id];
-  const lead = id === 'mara' && FACTIONS.haven.npc;   // Mara is the Haven's leader: the story takes over the faction's leader
+  const lead = c.leads && FACTIONS[c.leads].npc;   // Mara, Hale and Rook lead factions: the story takes over the faction's own leader
   if (lead?.alive) {
-    lead.story = id; lead.pos.set(x, heightAt(x, z), z); lead.home = { x, z };
-    if (isReal() && !lead.lbDressed) { lead.lbDressed = true; try { undress(lead.mesh); } catch {} wear(lead.mesh, c.real).catch(() => {}); }
-    if (lead.talk && !lead.talk.lb) { const was = lead.talk.enabled; lead.talk.enabled = () => was() && !(G.save.lb && TALK.mara()); lead.talk.lb = true; }
+    lead.story = id; if (x != null) { lead.pos.set(x, heightAt(x, z), z); lead.home = { x, z }; }
+    if (isReal() && c.real && !lead.lbDressed) { lead.lbDressed = true; try { undress(lead.mesh); } catch {} wear(lead.mesh, c.real).catch(() => {}); }
+    if (lead.talk && !lead.talk.lb) { const was = lead.talk.enabled; lead.talk.enabled = () => was() && !(G.save.lb && TALK[id]?.()); lead.talk.lb = true; }
     addInteractable({ getPos: () => lead.pos, r: 2.4, enabled: () => lead.alive && !!G.save.lb && !!TALK[id]?.(), label: () => `Talk to ${c.name}`, action: () => TALK[id]() && TALK[id]()() });
     return (live[id] = lead);
   }
-  const n = spawnNPC({ name: c.name, role, faction: 'haven', real: c.real, build: c.build, weapon: c.weapon, x, z, hp: id === 'elias' ? 260 : 120 });
+  if (c.leads) return null;   // a leader who is dead or gone: the story carries on without them
+  const n = spawnNPC({ name: c.name, role, faction: c.faction === undefined ? 'haven' : c.faction || undefined, real: c.real, realStyle: c.style, build: c.build, weapon: c.weapon, x, z, hp: id === 'elias' ? 260 : c.hp || 120 });
   n.story = id; n.mode = 'stay'; n.home = { x, z };
   addInteractable({ getPos: () => n.pos, r: 2.4, enabled: () => n.alive && !!G.save.lb && !!TALK[id]?.(), label: () => `Talk to ${c.name}`, action: () => TALK[id]() && TALK[id]()() });
   return (live[id] = n);
@@ -198,7 +200,8 @@ const TALK = {
       { label: '"We\'ll find her."', note: 'A promise he will remember', fn: () => { flag('promisedAnna'); remember('elias', 'promised to help find Anna', 15); log('Promised Elias to help find his sister Anna.'); next('ration'); } },
       { label: '"Three months is a long time."', fn: () => { flag('doubtedAnna'); remember('elias', 'said Anna is probably gone', -5); log('Told Elias that three months is a long time.'); next('ration'); } },
       { label: 'Just listen', fn: () => { remember('elias', 'listened about Anna', 5); log('Listened to Elias talk about his sister Anna.'); next('ration'); } }]);
-    if (st === 'end2') return () => say('elias', 'Elias', '<i>"St. Agnes. Soon. Get your filters, get your strength back. I\'m going with or without Mara\'s blessing."</i>', [{ label: 'Soon', fn: () => {} }]);
+    if (st === 'end2') return () => say('elias', 'Elias', '<i>"St. Agnes. Get your filters, get your strength back. I\'m going with or without Mara\'s blessing."</i>', [
+      { label: '"I\'m ready. Let\'s go."', note: 'Starts Chapter 3', fn: () => next('run') }, { label: '"Not yet."', fn: () => {} }]);
     return null;
   },
   mara: () => {
@@ -250,16 +253,26 @@ function warningVoice() {
      { label: 'Ask Elias what he thinks', fn: () => { flag('warnElias'); remember('elias', 'came to me about the broadcast', 10); log('Told Elias about the warning voice.'); next('end2'); } }]);
 }
 
+/* ---------- later chapters (js/chapters.js) plug into the same steps, people and talk tables ---------- */
+const API = { S, flag, has, L, P, dist, log, remember, person, say, live, CAST, TALK, STEPS, next: id => next(id), setGoal: () => setGoal(), haven: () => haven() };
+installChapters(API);
+
 /* ---------- running the steps ---------- */
 function start(id) { S().step = id; const st = STEPS[id]; st.start?.(); setGoal(); }
 function next(id) { start(id); }
-function setGoal() { const st = STEPS[S().step]; G.guide = st ? { title: S().ch === 2 ? 'Chapter 2 — The Living' : 'Chapter 1 — The Stranger', text: st.goal, target: () => { const t = st.target?.(); return t ? { x: t.x, z: t.z } : null; } } : null; }
+const CHAPTERS = { 1: 'Chapter 1 — The Stranger', 2: 'Chapter 2 — The Living', 3: 'Chapter 3 — The Price of Trust', 4: 'Chapter 4 — The Four Powers' };
+function setGoal() {
+  const side = sideGoal(), st = STEPS[S().step];   // a side story you chose to chase first (the missing convoy) takes the beacon
+  const g = side || (st && { text: typeof st.goal === 'function' ? st.goal() : st.goal, target: st.target });
+  G.guide = g ? { title: side?.title || CHAPTERS[S().ch] || CHAPTERS[1], text: g.text, target: () => { const t = g.target?.(); return t ? { x: t.x, z: t.z } : null; } } : null;
+}
 
 function openJournal() {
   const rows = S().log.slice().reverse().map(e => `<div class="row"><span>Day ${e.day}</span><span style="text-align:right;max-width:75%">${e.text}</span></div>`).join('') || '<p>Nothing yet.</p>';
   const ppl = Object.entries(S().people).map(([id, p]) => `<div class="row"><span>${CAST[id]?.name || id}</span><span>${p.trust > 9 ? 'trusts you' : p.trust < -4 ? 'wary of you' : 'unsure of you'}</span></div>`).join('');
-  showHub('journal', `<div class="panel"><h2>Journal — ${S().ch === 2 ? 'Chapter 2: The Living' : 'Chapter 1: The Stranger'}</h2>
-    <h3>Now</h3><p>${STEPS[S().step]?.goal || ''}</p>${ppl ? `<h3>People</h3>${ppl}` : ''}<h3>What you did</h3>${rows}
+  const st = STEPS[S().step], now = st ? (typeof st.goal === 'function' ? st.goal() : st.goal) : '', side = sideGoal();
+  showHub('journal', `<div class="panel"><h2>Journal — ${(CHAPTERS[S().ch] || CHAPTERS[1]).replace(' — ', ': ')}</h2>
+    <h3>Now</h3><p>${now}</p>${side ? `<h3>${side.title}</h3><p>${side.text}</p>` : ''}${ppl ? `<h3>People</h3>${ppl}` : ''}<h3>What you did</h3>${rows}
     <button class="primary" id="j-close">Close</button></div>`);
   document.getElementById('j-close').onclick = closeModal;
 }
@@ -273,6 +286,7 @@ export const breathSystem = {
     if (G.save.world.shelterOpen) G.shelterDoor?.open();
     if (!G.save.lb) return;
     G.openJournal = openJournal;
+    G.lbNext = id => next(id);   // for tools/storytest34.mjs (jump to a chapter)
     G.calmStart = () => !!G.save.lb && ['wake', 'gear', 'radio', 'door', 'outside', null].includes(S().step);
     for (const ev of ['looted', 'shelter']) G.on(ev, e => { if (!G.save.lb) return; const st = STEPS[S().step], h = st?.on?.[ev]; if (!h) return; const nx = h(e || {}); if (nx) next(nx); });
     // the scrubber job at Greyhaven
@@ -282,8 +296,9 @@ export const breathSystem = {
     if (S().step) {   // a loaded game: bring the people back and the goal
       const H = haven();
       if (['escort'].includes(S().step)) person('elias', P().x + 2, P().z + 2);
-      if (S().ch === 2) { person('elias', H.x - 24, H.z - 1); person('mara', H.x - 26, H.z + 2); person('ted', H.x - 22, H.z + 6); person('imani', H.x - 22, H.z - 3); person('jun', H.x - 4, H.z - 14); }
+      if (S().ch >= 2) { person('elias', H.x - 24, H.z - 1); person('mara', H.x - 26, H.z + 2); person('ted', H.x - 22, H.z + 6); person('imani', H.x - 22, H.z - 3); person('jun', H.x - 4, H.z - 14); }
       if (['wake', 'gear', 'radio', 'door'].includes(S().step)) G.airOverride = has('plantFixed') ? 0 : 1;
+      chaptersInit();
       setGoal();
     } else setTimeout(prologue, 600);
   },
@@ -292,6 +307,7 @@ export const breathSystem = {
     if (cine) { prologueTick(dt); const s = G.shelterSpot; if (s) G.player.pos.set(s.bed.x, heightAt(s.bed.x, s.bed.z) + 0.2, s.bed.z); return; }
     // Shelter 9 keeps its own air once the plant runs again
     if (has('plantFixed') && S().step && !['wake', 'gear', 'radio', 'door'].includes(S().step)) { const sh = shelter(); G.airOverride = dist(P(), sh) < 9 ? 0 : null; }
+    if (chaptersUpdate(dt)) return;   // a cut-scene is playing
     const st = STEPS[S().step]; if (!st?.tick) return;
     const nx = st.tick(dt); if (nx) next(nx);
   }

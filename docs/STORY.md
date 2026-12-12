@@ -102,6 +102,27 @@ These feed later chapters and the World's Memory at the end.
 
 ---
 
+## 4b. Chapters 3–4 and the missing convoy (playable, js/chapters.js)
+
+### Chapter 3 — The Price of Trust
+1. **The run.** Talk to Elias at the end of Chapter 2 to set out (cut-scene at the gate). He walks with you.
+2. **St. Agnes Hospital.** Cut-scene over the hospital; the Burned have nested in the courtyard (Hollows, Runners, one Watcher). Clear them.
+3. **Search.** Three clues: Anna's red scarf on the fence, Iron Order oxygen crates with a transfer sheet ("12 civilians, exposure screening, half marked NEGATIVE"), and quarantine tape on the doors ("EXPOSED").
+4. **Two stories.** Nell Hargrove, a nurse: the Order took healthy people at gunpoint, a girl in a red scarf fought them. Dane Mercer, an Order deserter: they were exposed, and Nell locked half of them in herself.
+   - Believe Nell (Order −10, Elias +, Dane walks off) · Believe Dane (Order +10, Elias −, Nell leaves) · **Lay out the clues** (needs 2): both told half the truth; the healthy ones went to the Glasshouse, Anna among them; both survivors come to Greyhaven · Leave them both.
+5. **The regulator.** Take St. Agnes's oxygen regulator for Greyhaven, or leave the hospital's air running for whoever comes next.
+6. Back at Greyhaven, Chapter 3 ends.
+
+### The Missing Convoy (bible: Mission B)
+Starts at the Chapter 4 council: Sol Brennan's truck (medicine and air tanks from Kerr Farm) is missing. Chase it now, or later through Jun. Find the wreck on the farm road (cut-scene), follow the drag marks to Rook's camp (cut-scene: sick children by the fire). Fight his guards · split the cargo · pay 5 food and 5 water · let them keep it (Sol stays with the Walkers) · take it all yourself. Ignored for two days, the world decides: if the Ash Walkers are hostile they burn it and Sol dies; otherwise Sol and the drivers join them.
+
+### Chapter 4 — The Four Powers
+1. **The council.** Mara sends you as Greyhaven's envoy.
+2. **Three visits,** each with an arrival cut-scene: Commander Viktor Hale at Station Kilo ("order is the last form of civilisation"; work with him, stay free, accuse him, or hand him Dane/Nell), Rook at the Overpass (remembers the convoy; trade, threaten, or ask about the Glasshouse), Dr. Silas Venn of the Ascension at the Glasshouse (the ash has a manufacturing signature; the Remnants; if you found the transfer sheet he admits Anna is there, in an "exposure study").
+3. **Elias** notices; tell him where Anna is, or keep it from him (a secret for Mission C later).
+4. **Where Greyhaven stands:** with the Order, the Walkers, the Ascension, or alone. A closing cut-scene shows the world moving: Hale takes the Great Air Plant (or marches on it), and the factions react to Greyhaven's choice.
+5. End of Chapter 4. Next: Chapter 5 — A Home of Your Own.
+
 ## 5. Systems the story needs (build order)
 1. Rename to THE LAST BREATH; new title screen and Prologue cinematic.
 2. Orange sky, weak sun, ash particles; ash storm weather.

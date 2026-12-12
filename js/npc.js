@@ -84,7 +84,7 @@ export function spawnNPC(opts) {
   if (isReal()) {   // stay hidden until the realistic body has loaded, so nobody pops from the simple body into the real one
     const R = realLook(opts, look.build === 'f' ? 'f' : 'm'); mesh.visible = false;
     const show = () => { mesh.visible = true; };
-    wear(mesh, opts.real || R.person, null, opts.real ? null : R.style).then(show, e => { console.warn('real model', e); show(); }); setTimeout(show, 12000);
+    wear(mesh, opts.real || R.person, null, opts.realStyle || (opts.real ? null : R.style)).then(show, e => { console.warn('real model', e); show(); }); setTimeout(show, 12000);
   }
   const n = Object.assign({ hp: opts.hp || 80, maxHp: opts.hp || 80, rot: Math.random() * 6, cd: 0, attackT: 0, speed: 0, home: { x: opts.x, z: opts.z }, alive: true, wanderT: 0, stagger: 0, lastHit: -99, healCd: 0 }, opts, { mesh, pos: mesh.position });
   n.hurt = (dmg, from) => {
