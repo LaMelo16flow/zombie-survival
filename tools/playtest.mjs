@@ -75,7 +75,7 @@ async function run(label, ctxOpts, pc) {
     }
     // difficulty can be changed in Settings
     await page.keyboard.press('KeyP'); await page.waitForTimeout(500);
-    const setBtn = await page.$('#p-game'); if (setBtn) { await setBtn.click(); await page.waitForTimeout(400); }
+    const setBtn = await page.$('#p-game'); if (setBtn) { await setBtn.click(); await page.waitForTimeout(400); await page.click('[data-stab="gameplay"]'); await page.waitForTimeout(300); }   // difficulty is on the Gameplay tab
     const d = await page.$('[data-diff="normal"]');
     if (d) { await d.click(); await page.waitForTimeout(300); await page.screenshot({ path: `${out}/${label}-settings.png` }); }
     check(await page.evaluate(() => G.save.difficulty) === 'normal', 'difficulty can be changed in Settings');

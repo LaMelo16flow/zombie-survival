@@ -7,12 +7,33 @@ const pressedQ = new Set();  // actions pressed this frame
 const blocked = new Set();   // keys used up by a menu: ignored until released
 export const input = { mx: 0, mz: 0, lookX: 0, lookY: 0, enabled: false };
 
-const KEYMAP = {
-  KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
-  ShiftLeft: 'sprint', ShiftRight: 'sprint', KeyE: 'interact', KeyF: 'attack', Space: 'jump', ControlLeft: 'dodge', ControlRight: 'dodge', AltLeft: 'dodge', KeyV: 'block', KeyR: 'shoot',
-  KeyB: 'build', KeyM: 'map', KeyQ: 'faction', KeyJ: 'journal', KeyI: 'inventory', Escape: 'menu', KeyP: 'menu',
-  Digit1: 'slot1', Digit2: 'slot2', Digit3: 'slot3', Digit4: 'slot4', Digit5: 'slot5', Digit6: 'slot6', Digit7: 'slot7', Digit8: 'slot8', Digit9: 'slot9', KeyC: 'craft', KeyZ: 'nextcat', KeyK: 'skills', KeyO: 'missions', Tab: 'hub',
-  KeyG: 'command', KeyL: 'people', KeyT: 'rotate', KeyX: 'demolish', KeyH: 'heavy', KeyU: 'health'
+// Keys, per action (up to two each). Players can change them in Settings → Input; the change is saved on this device.
+export const DEFAULT_BINDS = {
+  up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
+  sprint: ['ShiftLeft', 'ShiftRight'], jump: ['Space'], dodge: ['ControlLeft', 'AltLeft'], interact: ['KeyE'],
+  attack: ['KeyF'], heavy: ['KeyH'], block: ['KeyV'], shoot: ['KeyR'],
+  hub: ['Tab'], inventory: ['KeyI'], craft: ['KeyC'], build: ['KeyB'], map: ['KeyM'], journal: ['KeyJ'], missions: ['KeyO'],
+  people: ['KeyL'], faction: ['KeyQ'], skills: ['KeyK'], health: ['KeyU'], menu: ['Escape', 'KeyP'],
+  command: ['KeyG'], rotate: ['KeyT'], demolish: ['KeyX'], nextcat: ['KeyZ'],
+  slot1: ['Digit1'], slot2: ['Digit2'], slot3: ['Digit3'], slot4: ['Digit4'], slot5: ['Digit5'], slot6: ['Digit6'], slot7: ['Digit7'], slot8: ['Digit8'], slot9: ['Digit9']
+};
+const BIND_KEY = 'lastbreath.binds';
+export const binds = (() => { let b = {}; try { b = JSON.parse(localStorage.getItem(BIND_KEY)) || {}; } catch {} return Object.fromEntries(Object.entries(DEFAULT_BINDS).map(([a, d]) => [a, (b[a] || d).slice()])); })();
+const KEYMAP = {};
+function rebuildKeymap() { for (const k of Object.keys(KEYMAP)) delete KEYMAP[k]; for (const [a, list] of Object.entries(binds)) for (const c of list) if (c) KEYMAP[c] = a; KEYMAP.Escape = 'menu'; }
+rebuildKeymap();
+// put `code` on `action` (slot 0 or 1); a key can only do one thing, so it comes off any other action
+export function setBind(action, slot, code) {
+  if (action === 'menu' && code !== 'Escape' && slot === 0) slot = 1;   // Escape always opens the menu
+  for (const list of Object.values(binds)) for (let i = 0; i < list.length; i++) if (list[i] === code) list[i] = '';
+  binds[action][slot] = code; saveBinds();
+}
+export function resetBinds() { for (const [a, d] of Object.entries(DEFAULT_BINDS)) binds[a] = d.slice(); saveBinds(); }
+function saveBinds() { rebuildKeymap(); try { localStorage.setItem(BIND_KEY, JSON.stringify(binds)); } catch {} }
+export const keyName = c => {
+  if (!c) return '—';
+  const m = c.match(/^(Shift|Control|Alt|Meta)(Left|Right)$/); if (m) return ({ Control: 'Ctrl', Meta: 'Win' }[m[1]] || m[1]) + ' ' + m[2][0];
+  return c.replace(/^Key|^Digit|^Arrow/, '').replace(/^Numpad/, 'Num ').replace('Escape', 'Esc').replace('Backquote', '`').replace('Minus', '-').replace('Equal', '=').replace('BracketLeft', '[').replace('BracketRight', ']');
 };
 
 export function pressed(a) { return pressedQ.has(a); }
@@ -45,6 +66,7 @@ export function initInput(canvas) {
 
 export function updateMoveFromKeys() {
   if (isTouch && (touchMove.x || touchMove.y)) { input.mx = touchMove.x; input.mz = touchMove.y; return; }
+  if (pad.on && (pad.mx || pad.mz)) { input.mx = pad.mx; input.mz = pad.mz; return; }
   let x = 0, z = 0;
   if (held.has('up')) z -= 1; if (held.has('down')) z += 1;
   if (held.has('left')) x -= 1; if (held.has('right')) x += 1;
@@ -126,3 +148,45 @@ export function addTouchButton(label, action, small = false) {
   document.getElementById('buttons').appendChild(b);
   return b;
 }
+
+/* ---------- Controller (Xbox / PlayStation, any "standard" gamepad) ----------
+  Left stick move (push all the way to sprint) · right stick look · RT attack · LT block · RB shoot · LB hold: survival wheel, tap: menu hub
+  A jump · B roll · X use · Y heavy attack · L3 sprint · Start menu · Back/View map · D-pad: weapon slots 1–4 */
+export const pad = { on: false, mx: 0, mz: 0, name: '' };
+const PAD_BTN = { 0: 'jump', 1: 'dodge', 2: 'interact', 3: 'heavy', 5: 'shoot', 6: 'block', 7: 'attack', 8: 'map', 9: 'menu', 12: 'slot1', 13: 'slot3', 14: 'slot4', 15: 'slot2' };
+let padPrev = [];
+const tabKey = type => dispatchEvent(new KeyboardEvent(type, { code: 'Tab', key: 'Tab', bubbles: true }));   // LB works the Tab key, so the wheel / hub behave the same
+let padSprint = false, navT = 0;
+const menuOpen = () => !document.getElementById('modal')?.classList.contains('hidden') || !!document.querySelector('#title:not(.hidden)') && !(window.G?.running);
+// in menus: the d-pad / left stick moves between buttons, A presses, B goes back (like Escape)
+function padMenu(now, gp) {
+  const items = [...document.querySelectorAll('#modal:not(.hidden) button:not([disabled]), #modal:not(.hidden) input, #title:not(.hidden) button')].filter(b => b.offsetParent);
+  if (!items.length) return;
+  const cur = items.indexOf(document.activeElement), ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
+  const dir = now[12] || ay < -0.6 ? -1 : now[13] || ay > 0.6 ? 1 : now[14] || ax < -0.6 ? -1 : now[15] || ax > 0.6 ? 1 : 0;
+  navT -= 1 / 60;
+  if (dir && navT <= 0) { navT = 0.18; const n = items[cur < 0 ? 0 : (cur + dir + items.length) % items.length]; n.focus(); n.scrollIntoView?.({ block: 'nearest' }); }
+  if (!dir) navT = 0;
+  if (now[0] && !padPrev[0] && cur >= 0) items[cur].click();
+  if (now[1] && !padPrev[1]) dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }));
+}
+export function pollPad() {
+  const gp = [...(navigator.getGamepads?.() || [])].find(g => g && g.connected);
+  if (!gp) { if (pad.on) { pad.on = false; pad.mx = pad.mz = 0; for (const a of Object.values(PAD_BTN)) release(a); if (padSprint) release('sprint'); padSprint = false; } return; }
+  const S = window.G?.settings || {}, dead = S.padDead ?? 0.18, sens = S.padSens ?? 1, inv = S.padInvert ? -1 : 1;
+  pad.on = true; pad.name = gp.id;
+  const now = gp.buttons.map(b => b.pressed || b.value > 0.4);
+  if (menuOpen()) { pad.mx = pad.mz = 0; padMenu(now, gp); padPrev = now; return; }
+  const dz = v => Math.abs(v) < dead ? 0 : (v - Math.sign(v) * dead) / (1 - dead);
+  pad.mx = dz(gp.axes[0] || 0); pad.mz = dz(gp.axes[1] || 0);
+  const m = Math.hypot(pad.mx, pad.mz); if (m > 1) { pad.mx /= m; pad.mz /= m; }
+  const want = (m > 0.97 && S.padAutoSprint !== false) || now[10];
+  if (want && !padSprint) press('sprint'); else if (!want && padSprint) release('sprint'); padSprint = want;
+  const rx = dz(gp.axes[2] || 0), ry = dz(gp.axes[3] || 0);
+  if (window.G?.wheelOpen) window.G.wheelPick?.(rx * 100, ry * 100);   // the right stick points at a slice
+  else { input.lookX += rx * 14 * sens; input.lookY += ry * 10 * sens * inv; }
+  for (const [i, a] of Object.entries(PAD_BTN)) { if (now[i] && !padPrev[i]) press(a); else if (!now[i] && padPrev[i]) release(a); }
+  if (now[4] && !padPrev[4]) tabKey('keydown'); else if (!now[4] && padPrev[4]) tabKey('keyup');
+  padPrev = now;
+}
+addEventListener('gamepadconnected', e => window.G?.toast?.(`Controller connected: ${e.gamepad.id.replace(/\(.*\)/, '').trim() || 'gamepad'}`, 2.5));

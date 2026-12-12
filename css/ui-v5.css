@@ -323,3 +323,21 @@ body.wheel-open canvas#game { filter: saturate(.55) brightness(.85); transition:
 .wh-c span { display: block; margin-top: 6px; font: 500 13px/1.35 var(--ui); color: var(--txt2); }
 .wh-c small { display: block; margin-top: 8px; font: var(--label); letter-spacing: .14em; text-transform: uppercase; color: var(--txt3); }
 @media (prefers-reduced-motion: reduce) { #wheel { animation: none; } .wh-s { transition: none; } }
+
+/* ---------- Settings: tabs (Graphics, Sound, Keyboard & mouse, Controller, Gameplay) ---------- */
+.panel.st { max-width: 860px; }
+.st-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; border-bottom: 1px solid var(--hair); padding-bottom: 10px; }
+.st-tabs button { font: 600 14px/1 var(--ui); padding: 9px 14px; }
+.st-body { max-height: min(62vh, 620px); overflow-y: auto; padding-right: 6px; }
+.st-row { padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,.05); }
+.st-row h3 { display: flex; justify-content: space-between; margin: 0 0 8px; }
+.st-row h3 output { color: var(--txt); letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.st-row input[type=range] { width: 100%; accent-color: var(--cyan); }
+.st-note { font-size: 12.5px; margin: 6px 0 0; }
+.st-keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 4px 18px; margin: 8px 0 10px; }
+.st-keys > div { display: flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--txt2); }
+.st-keys > div span { flex: 1; }
+.st-keys button.key { min-width: 74px; font-variant-numeric: tabular-nums; }
+.st-keys button.key.on { color: var(--cyan2); outline: 1px solid var(--cyan); }
+.st-keys.pad kbd { min-width: 96px; padding: 4px 8px; font: 600 12px/1 var(--ui); color: var(--txt); background: rgba(255,255,255,.07); border: 1px solid var(--hair); border-radius: 3px; text-align: center; }
+#modal button:focus-visible, #title button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }

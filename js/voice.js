@@ -29,7 +29,8 @@ export function speakText(voice, text, { who = null, volume = 1 } = {}) {
   const h = hash(norm(text)); if (!manifest[voice]?.includes(h)) return null;
   stop();
   const a = new Audio(`audio/voice/${voice}/${h}.mp3`);
-  a.volume = Math.max(0, Math.min(1, 0.95 * volume));
+  const V = G.audioVol || { master: 80, voice: 100 };
+  a.volume = Math.max(0, Math.min(1, 0.95 * volume * V.voice / 100 * V.master / 80));   // the voice slider (and master, 80 = as before)
   a.play().catch(() => {});
   cur = { a, who };
   return a;

@@ -1,6 +1,6 @@
 import * as THREE from '../lib/three.module.min.js';
 import { G, VERSION, newSave } from './state.js';
-import { initInput, endFrame, input, trigger } from './input.js';
+import { initInput, endFrame, input, trigger, pollPad } from './input.js';
 import { buildTerrain, buildForest, waterUniforms, G_grass, updateCulling, nearGrass } from './world.js';
 import { settings, initSettings, trackFrame, openGameSettings, quality } from './settings.js';
 import { tutorialSystem } from './tutorial.js';
@@ -107,7 +107,9 @@ function startGame(save) {
 let last = performance.now();
 function loop(now) {
   requestAnimationFrame(loop);
+  const cap = settings.fpsCap; if (cap && now - last < 1000 / cap - 2) return;   // frame limit (Settings → Graphics): less heat and fan noise on laptops
   let dt = Math.min(0.05, (now - last) / 1000); last = now;
+  pollPad();                                              // controller (also works menus)
   if (G.hitstop > 0) { G.hitstop -= dt; dt *= 0.06; }   // a split-second freeze on heavy hits
   if (G.slowmo > 0) { G.slowmo -= dt; dt *= 0.3; }
   if (G.wheelOpen) dt *= WHEEL_SLOW;                      // the survival wheel slows time to a crawl       // finisher slow motion (counted in real time)

@@ -63,6 +63,7 @@ function hide(apply) {
   if (!open) return; open = false; G.wheelOpen = false; document.body.classList.remove('wheel-open'); el.hidden = true;
   if (apply && sel >= 0) { const s = slices()[sel]; if (s.ok) s.run(); else toast(s.sub || 'Not now.', 1.4); }
 }
+G.wheelPick = (dx, dy) => { if (open) pick(dx, dy); };   // the controller's right stick
 function pick(dx, dy) { if (Math.hypot(dx, dy) < 18) return; const a = Math.atan2(dy, dx) + Math.PI / 2, n = 8; const i = ((Math.round(a / (Math.PI * 2) * n) % n) + n) % n; if (i !== sel) { sel = i; draw(); } }
 
 export const wheelSystem = {
