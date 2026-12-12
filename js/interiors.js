@@ -2,7 +2,7 @@ import * as THREE from '../lib/three.module.min.js';
 import { G } from './state.js';
 import { heightAt, addBox, addOBox, withTop, topAt } from './world.js';
 import { addInteractable } from './interact.js';
-import { toon, paint, merge } from './style.js';
+import { toon, paint, merge, grimy } from './style.js';
 import { toast } from './ui.js';
 import { sfx } from './audio.js';
 import { registerDoor } from './defenses.js';
@@ -34,7 +34,7 @@ export function settleY(pos, dt, min = -99) {
 
 const mats = {};
 const M = c => mats[c] || (mats[c] = toon(c));
-const VC = toon(0xffffff, { vertexColors: true });
+const VC = grimy();   // weathered: grime from a concrete photo texture
 const B = (w, h, d, x, y, z, c) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c);
 export const multi = [];   // buildings with upper floors, for hiding
 export const houses = [];

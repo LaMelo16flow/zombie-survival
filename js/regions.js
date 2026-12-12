@@ -2,7 +2,7 @@ import * as THREE from '../lib/three.module.min.js';
 import { G } from './state.js';
 import { biome, heightAt, addBox, CITY_H, HALF, RUINS, addCullable } from './world.js';
 import { nearLocation } from './locations.js';
-import { paint, merge, toon } from './style.js';
+import { paint, merge, toon, grimy } from './style.js';
 import { rng } from './util.js';
 import { banner } from './ui.js';
 import { ARMOR } from './items.js';
@@ -14,7 +14,7 @@ import { ARMOR } from './items.js';
     with armour, a campfire or a car, or you start freezing.
   • The Drowned Marsh (south-west): half-flooded bog, thick fog, drowned zombies, herbs and boars.
 */
-const VC = toon(0xffffff, { vertexColors: true });
+const VC = grimy();   // weathered: grime from a concrete photo texture
 
 /* ---------- City: road grid + towers ---------- */
 function buildCity(scene) {

@@ -203,7 +203,7 @@ export function buildTerrain(scene) {
   const geo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, SEG, SEG);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
-  const colors = new Float32Array(pos.count * 3);
+  const colors = new Float32Array(pos.count * 3), surf = new Float32Array(pos.count * 4);   // surf: grass, dirt, asphalt, dust
   const col = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
@@ -226,8 +226,14 @@ export function buildTerrain(scene) {
     for (const f of flats) { const d = Math.hypot(x - f.x, z - f.z); if (d < f.r) { const path = fbm(x / 9, z / 9, 7, 2);
       if (bm.city > 0.6) col.set(path > 0.5 ? 0x6e6a66 : 0x625e5a); else col.set(d < f.r * 0.8 && path > 0.55 ? 0x9a8460 : path > 0.4 ? 0x8a7a56 : 0x7a6c4e); } }
     colors.set([col.r, col.g, col.b], i * 3);
+    // which photo texture shows here: asphalt in the ruins, dust on the flats, dirt on rock, mud and bare patches, dead grass elsewhere
+    const sm = (a, b, v) => Math.max(0, Math.min(1, (v - a) / (b - a)));
+    const asph = sm(0.45, 0.7, bm.city), dust = sm(0.35, 0.6, bm.dust) * (1 - asph);
+    const bare = Math.max(h > 46 || h < WATER + 0.9 ? 1 : 0, sm(0.5, 0.7, fbm(x / 30, z / 30, 23, 2)), ash > 0.62 ? 0.6 : 0) * (1 - asph - dust);
+    surf.set([Math.max(0, 1 - asph - dust - bare), bare, asph, dust], i * 4);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.setAttribute('surf', new THREE.BufferAttribute(surf, 4));
   geo.computeVertexNormals();
   // One mesh can't be culled, so the ground is cut into TILES×TILES meshes that share the same vertices
   // (same normals, no seams); three.js then skips the tiles that are out of view.
@@ -239,7 +245,7 @@ export function buildTerrain(scene) {
       idx.push(a, b, d, b, c, d);                    // same winding as PlaneGeometry
     }
     const g = new THREE.BufferGeometry();
-    for (const k of ['position', 'normal', 'color']) g.setAttribute(k, geo.attributes[k]);
+    for (const k of ['position', 'normal', 'color', 'surf']) g.setAttribute(k, geo.attributes[k]);
     g.setIndex(idx);
     const box = new THREE.Box3(), v = new THREE.Vector3();
     for (let y = ty * per; y <= (ty + 1) * per; y++) for (let x = tx * per; x <= (tx + 1) * per; x++) box.expandByPoint(v.fromBufferAttribute(pos, y * row + x));

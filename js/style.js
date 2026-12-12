@@ -40,20 +40,56 @@ const NOISE = `uniform float uTime, uCloud, uPatch; uniform vec2 uWind;
 `;
 const CLOUD_OUT = `outgoingLight *= cloudShade(vGW.xz);
         #include <opaque_fragment>`;
+
+/* ---------- THE LAST BREATH: realistic surfaces (textures made with FLUX.1-schnell, assets/tex/real) ----------
+   The ground blends four photo textures (dead grass, dirt, asphalt, dust) by the 'surf' weights world.js gives
+   each vertex. Buildings, walls and props keep their painted colours but get grime from a concrete texture
+   projected from three sides (no UVs needed), so every batch of boxes looks weathered. */
+const TL = new THREE.TextureLoader();
+export function realTex(name, rep = true) {
+  const t = TL.load(`assets/tex/real/${name}.webp`);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+const SURF = { tGrass: { value: realTex('grass') }, tDirt: { value: realTex('dirt') }, tAsph: { value: realTex('asphalt') }, tDust: { value: realTex('dust') }, tConc: { value: realTex('concrete') } };
+export function grimy() {
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true });
+  m.onBeforeCompile = sh => {
+    sh.uniforms.tConc = SURF.tConc;
+    sh.vertexShader = 'varying vec3 vGW2; varying vec3 vGN2;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+      vGW2 = (modelMatrix * vec4(transformed, 1.0)).xyz; vGN2 = normalize(mat3(modelMatrix) * objectNormal);`);
+    sh.fragmentShader = 'uniform sampler2D tConc; varying vec3 vGW2; varying vec3 vGN2;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      { vec3 w = abs(vGN2); w = w / (w.x + w.y + w.z);
+        vec3 p = vGW2 / 3.5;
+        float g = dot(texture2D(tConc, p.yz).rgb, vec3(.333)) * w.x + dot(texture2D(tConc, p.xz).rgb, vec3(.333)) * w.y + dot(texture2D(tConc, p.xy).rgb, vec3(.333)) * w.z;
+        diffuseColor.rgb *= mix(1.0, g / 0.62, 0.75);                                    // grime, stains and cracks
+        }`);
+  };
+  m.customProgramCacheKey = () => 'grimy1';
+  return m;
+}
+
 export function groundMaterial() {
   const m = toon(0xffffff, { vertexColors: true, unique: true });
   m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, groundFx.uniforms);
-    sh.vertexShader = 'varying vec3 vGW;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n  vGW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = 'varying vec3 vGW;\n' + NOISE + sh.fragmentShader
+    Object.assign(sh.uniforms, groundFx.uniforms, SURF);
+    sh.vertexShader = 'attribute vec4 surf; varying vec4 vSurf; varying vec3 vGW;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n  vGW = (modelMatrix * vec4(transformed, 1.0)).xyz; vSurf = surf;');
+    sh.fragmentShader = 'uniform sampler2D tGrass, tDirt, tAsph, tDust; varying vec4 vSurf; varying vec3 vGW;\n' + NOISE + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
         if (uPatch > 0.5) { vec2 q = vGW.xz;
           float a = gn(q * 0.035) * 0.6 + gn(q * 0.11) * 0.4, b = gn(q * 0.016 + 17.0);
           diffuseColor.rgb *= mix(vec3(0.84, 0.91, 0.82), vec3(1.1, 1.07, 0.96), a);            // lighter and darker grass
-          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.16, 1.05, 0.72), smoothstep(0.58, 0.82, b) * 0.75); }   // dry, yellower patches`)
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.16, 1.05, 0.72), smoothstep(0.58, 0.82, b) * 0.75); }   // dry, yellower patches
+        { // THE LAST BREATH: photo textures, sampled at two scales (rotated) so the tiling doesn't show
+          mat2 R = mat2(0.8, -0.6, 0.6, 0.8); float mx = gn(vGW.xz * 0.05);
+          #define S(t, k) mix(texture2D(t, vGW.xz / k).rgb, texture2D(t, R * vGW.xz / (k * 2.7)).rgb, mx)
+          vec3 tex = S(tGrass, 4.0) * vSurf.x + S(tDirt, 2.6) * vSurf.y + S(tAsph, 4.0) * vSurf.z + S(tDust, 6.0) * vSurf.w;
+          float vl = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+          diffuseColor.rgb = mix(diffuseColor.rgb, tex * (0.55 + vl * 1.1), 0.82 * clamp(vSurf.x + vSurf.y + vSurf.z + vSurf.w, 0.0, 1.0)); }`)
       .replace('#include <opaque_fragment>', CLOUD_OUT);
   };
-  m.customProgramCacheKey = () => 'ground47';
+  m.customProgramCacheKey = () => 'ground-lb1';
   return m;
 }
 

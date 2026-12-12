@@ -12,7 +12,7 @@ import { addTouchButton } from './input.js';
   Eight slices: melee weapon, gun, bandage, medkit, food, water, a mask filter or oxygen tank, and quick crafts.
 */
 const SLOW = 0.15, TAP = 0.22;
-let el, open = false, sel = -1, vx = 0, vy = 0, downT = 0, held = false, craftI = 0;
+let el, open = false, sel = -1, vx = 0, vy = 0, downT = 0, held = false, heldF = 0, craftI = 0;
 const inv = () => G.save.inv;
 const next = (list, cur) => { const L = (inv()[list] || []).filter(Boolean); if (!L.length) return null; return L[(L.indexOf(cur) + 1) % L.length]; };
 const FOODS = ['stew', 'meat', 'jerky', 'food', 'veg', 'berries'];
@@ -70,14 +70,12 @@ export const wheelSystem = {
     // keyboard: hold Tab for the wheel, tap it for the hub (the hub keeps its letter keys too)
     addEventListener('keydown', e => {
       if (e.code !== 'Tab' || e.repeat || !G.running) return; e.preventDefault(); e.stopImmediatePropagation();
-      downT = performance.now(); held = true; setTimeout(() => { if (held && !open) show(); }, TAP * 1000);
+      downT = performance.now(); held = true; heldF = 0;   // the wheel opens in update(), once the key has been held for TAP s and a few frames
     }, true);
     addEventListener('keyup', e => {
       if (e.code !== 'Tab' || !G.running) return; e.preventDefault(); e.stopImmediatePropagation(); held = false;
-      const quick = performance.now() - downT < 700;   // a tap (slow machines can take a while to deliver the key-up)
-      if (open && sel < 0 && quick) { hide(false); openHub(); }
-      else if (open) hide(true);
-      else if (quick && document.getElementById('modal').classList.contains('hidden')) openHub();
+      if (open) hide(true);
+      else if (document.getElementById('modal').classList.contains('hidden')) openHub();   // released before the wheel opened: a tap
     }, true);
     // the mouse picks a slice: with the pointer locked, add up the movement; otherwise use the cursor position
     addEventListener('mousemove', e => { if (!open) return; if (document.pointerLockElement) { vx = Math.max(-120, Math.min(120, vx + e.movementX)); vy = Math.max(-120, Math.min(120, vy + e.movementY)); pick(vx, vy); } else pick(e.clientX - innerWidth / 2, e.clientY - innerHeight / 2); }, true);
@@ -86,6 +84,8 @@ export const wheelSystem = {
     el.addEventListener('pointerdown', e => { const s = e.target.closest('.wh-s'); if (s) { sel = +s.dataset.i; hide(true); } else hide(false); });
     const tb = addTouchButton('WHEEL', 'wheel'); if (tb) tb.addEventListener('touchstart', () => (open ? hide(false) : show()));
   },
-  update(dt) { if (open && (G.dead || !document.getElementById('modal').classList.contains('hidden'))) hide(false); }
+  update(dt) {
+    if (held && !open && ++heldF >= 3 && performance.now() - downT > TAP * 1000) show();   // counting frames too means a slow frame can't turn a tap into a hold
+    if (open && (G.dead || !document.getElementById('modal').classList.contains('hidden'))) hide(false); }
 };
 export const WHEEL_SLOW = SLOW;

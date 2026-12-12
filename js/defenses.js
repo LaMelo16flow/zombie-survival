@@ -2,7 +2,7 @@ import * as THREE from '../lib/three.module.min.js';
 import { G } from './state.js';
 import { heightAt, addOBox, removeCollider } from './world.js';
 import { addInteractable } from './interact.js';
-import { toon, paint, merge } from './style.js';
+import { toon, paint, merge, grimy } from './style.js';
 import { toast } from './ui.js';
 import { burst } from './effects.js';
 import { sfx } from './audio.js';
@@ -13,7 +13,7 @@ import { sfx } from './audio.js';
     them (you see them splinter); repair or take them down any time. Saved with your game.
   • Breakables: anything zombies can claw through when it blocks their way (boards, camp gates).
 */
-const MAT = toon(0xffffff, { vertexColors: true });
+const MAT = grimy();   // weathered: grime from a concrete photo texture
 export const doors = [];        // { id, x, z, y, w, rot } — filled while the world is built
 export const breakables = [];   // { x, z, hw, hd, rot, hp, max, coll, mesh, onBreak, closed() }
 

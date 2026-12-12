@@ -6,7 +6,7 @@ import { spawnGroup } from './zombies.js';
 import { toast, banner } from './ui.js';
 import { sfx } from './audio.js';
 import { rng } from './util.js';
-import { toon, paint, merge } from './style.js';
+import { toon, paint, merge, grimy } from './style.js';
 import { houseInterior, multiStory, updateInteriors, furniture, addSeat, houses, roofs } from './interiors.js';
 import { registerDoor } from './defenses.js';
 import { addSpinner } from './props.js';
@@ -512,7 +512,7 @@ export function buildLocations(root) {
 
 // Performance: merge every still object of a place (walls, floors, crates, furniture, cars…) into one mesh.
 // Roofs and upper floors stay separate because they hide when you walk inside.
-const BATCH_MAT = toon(0xffffff, { vertexColors: true });
+const BATCH_MAT = grimy();   // weathered: grime from a concrete photo texture
 function batchStatic(group) {
   group.updateMatrixWorld(true);
   const geos = [], remove = [];
@@ -690,7 +690,7 @@ function buildShelter(scene, L, id) {
   box(W, H, T, 0, H / 2, D / 2, C); box(T, H, D, -W / 2, H / 2, 0, C); box(T, H, D, W / 2, H / 2, 0, C);
   box((W - 3.6) / 2, H, T, -(W + 3.6) / 4, H / 2, -D / 2, C); box((W - 3.6) / 2, H, T, (W + 3.6) / 4, H / 2, -D / 2, C);
   const roofSlab = box(W + 1, 0.5, D + 1, 0, H + 0.25, 0, 0x6a6660, false);
-  const earth = new THREE.Mesh(new THREE.CylinderGeometry(W * 0.62, W * 0.72, 1.6, 12, 1), M(0x6e604c)); earth.scale.z = D / W; earth.position.set(L.x, y0 + H + 1.2, L.z); scene.add(earth);
+  const earth = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), M(0x6e604c)); earth.scale.set(W * 0.72, 2.4, D * 0.8); earth.position.set(L.x, y0 + H - 0.4, L.z); scene.add(earth);   // an earth mound over the bunker
   const vents = [];
   // inner walls: dormitory (south) | corridor | air plant (west) and control room (east)
   const seg = W / 2 - 1.2;   // dorm wall, with a doorway in the middle

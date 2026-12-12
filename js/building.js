@@ -3,7 +3,7 @@ import { G } from './state.js';
 import { pressed, addTouchButton, isTouch } from './input.js';
 import { heightAt, addOBox, addCircle, removeCollider } from './world.js';
 import { addInteractable, removeInteractable } from './interact.js';
-import { toon, paint, merge } from './style.js';
+import { toon, paint, merge, grimy } from './style.js';
 import { toast, showChoice, showModal, closeModal, icon } from './ui.js';
 import { zombies, hitZombie } from './zombies.js';
 import { sfx } from './audio.js';
@@ -18,7 +18,7 @@ import { burst } from './effects.js';
   Everything is saved with your game (and to GitHub).
 */
 
-const MAT = toon(0xffffff, { vertexColors: true });
+const MAT = grimy();   // weathered: grime from a concrete photo texture
 const P = paint;
 const box = (w, h, d, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
 
