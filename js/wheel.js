@@ -55,6 +55,7 @@ function draw() {
   void R;
 }
 function show() {
+  if (document.body.classList.contains('lb-pro')) return;   // not during the prologue
   if (open || G.dead || G.creating || !document.getElementById('modal').classList.contains('hidden')) return;
   open = true; sel = -1; vx = vy = 0; G.wheelOpen = true; document.body.classList.add('wheel-open'); el.hidden = false; draw(); G.sfx?.ui?.();
 }

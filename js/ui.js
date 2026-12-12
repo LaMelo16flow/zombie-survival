@@ -144,6 +144,7 @@ const HUB = [
 ];
 let hubTab = 'bag';
 export function showHub(tab, html) {
+  if (document.body.classList.contains('lb-pro')) return;   // no menus over the prologue (its titles showed through the backpack)
   hubTab = tab;
   const KEYS = { bag: 'I', craft: 'C', build: 'B', map: 'M', missions: 'O', people: 'L', crew: 'Q', skills: 'K', health: 'U', journal: 'J', system: 'P' }, pc = G.view?.device === 'pc';
   const rail = HUB.map(([id, label, ic]) => `<button data-hub="${id}" class="${id === tab ? 'on' : ''}">${icon(ic)}<span>${label}</span>${pc ? `<kbd>${KEYS[id]}</kbd>` : ''}</button>`).join('');

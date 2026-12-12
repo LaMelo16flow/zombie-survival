@@ -223,6 +223,9 @@ export function dressHuman(h, base, skin, shape = null, outfit = null, donors = 
   grip.position.copy(bones.rightHand.position);
   const hs = h.getWorldScale(new THREE.Vector3()).x;
   grip.scale.setScalar(hs / bones.rightLowerArm.getWorldScale(new THREE.Vector3()).x);
+  // then hand it to the hand bone, so the weapon moves with the wrist (not floating off the forearm), and sit it in the palm
+  model.updateMatrixWorld(true); bones.rightHand.attach(grip);
+  const knuckle = bones.rightMiddleProximal || bones.rightIndexProximal; if (knuckle) grip.position.addScaledVector(knuckle.position, 0.7);
   // face morphs
   const faces = []; model.traverse(o => { if (o.isMesh && o.morphTargetInfluences && o.userData.face) faces.push(o); });
   const expr = {}; for (const [n, list] of Object.entries(base.expr)) expr[n] = list.flatMap(([mn, i, w]) => faces.filter(f => f.name === mn).map(f => [f, i, w]));

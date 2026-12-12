@@ -1,4 +1,4 @@
-import { wear, isReal, SURVIVORS } from './vrm.js';
+import { wear, isReal } from './vrm.js';
 import * as THREE from '../lib/three.module.min.js';
 import { G } from './state.js';
 import { heightAt, collide } from './world.js';
@@ -13,6 +13,25 @@ export const npcs = [];
 const FIRST = ['Ada', 'Bram', 'Cleo', 'Dimitri', 'Esi', 'Felix', 'Grace', 'Hugo', 'Ines', 'Jonah', 'Kofi', 'Lena', 'Malik', 'Nadia', 'Omar', 'Paz', 'Quinn', 'Rosa', 'Samuel', 'Tara', 'Uche', 'Vera', 'Wes', 'Yara', 'Zane', 'Amara', 'Boris', 'Chidi', 'Diane', 'Eko'];
 export const randomName = () => FIRST[Math.floor(Math.random() * FIRST.length)];
 const SKINS = [0x8d5a3b, 0xc68e62, 0x5c3a24, 0xe0b48f, 0x7a4b30, 0xa66f48];
+// names that read as a woman's / a man's, so a person's body matches their name (Paz and Quinn go either way)
+const SHE = new Set(['Ada', 'Cleo', 'Esi', 'Grace', 'Ines', 'Lena', 'Nadia', 'Rosa', 'Tara', 'Vera', 'Yara', 'Amara', 'Diane']);
+const HE = new Set(['Bram', 'Dimitri', 'Felix', 'Hugo', 'Jonah', 'Kofi', 'Malik', 'Omar', 'Samuel', 'Uche', 'Wes', 'Zane', 'Boris', 'Chidi', 'Eko']);
+// Realistic people, by group: Greyhaven and wanderers are ordinary survivors in worn clothes, the Ash Walkers wear dark
+// scavenged gear, the Iron Order is military. (Cast models: Elias 09, Mara f-04, Ted 13, Imani medical, Jun male-01 are left out.)
+const CIV = { m: ['rb-male-adult-02', 'rb-male-adult-04', 'rb-male-adult-05', 'rb-male-adult-06', 'rb-male-adult-07', 'rb-male-adult-12', 'rb-male-adult-17', 'rb-male-adult-20'],
+  f: ['rb-female-adult-01', 'rb-female-adult-03', 'rb-female-adult-07', 'rb-female-adult-08', 'rb-female-adult-11', 'rb-female-adult-12', 'rb-female-adult-14', 'rb-female-adult-15', 'rb-female-adult-17'] };
+const MIL = { m: ['rb-military-male-01'], f: ['rb-military-female-01'] };
+const REAL_LOOK = {
+  haven:  { set: CIV, tops: ['#6a6656', '#5a6470', '#7a6a58', '#4e5a4a', '#8a7e6a', null], bottoms: ['#3a3a36', '#4a4436', '#2e3440', null], dirt: [0.3, 0.6] },
+  wolves: { set: CIV, tops: ['#1c1a1a', '#2a2220', '#3a1c18', '#24261e', '#2e2a26'], bottoms: ['#161618', '#262420', '#1e1c1a'], shoes: ['#141414', '#2a2018'], dirt: [0.65, 0.95] },
+  order:  { set: MIL, dirt: [0.15, 0.35] },
+  none:   { set: CIV, tops: ['#7a7060', '#5e6a72', '#6e5e52', '#5a5a4e', null, null], bottoms: ['#3e3c38', '#2e3440', null], dirt: [0.4, 0.8] }
+};
+function realLook(opts, build) {
+  const L = REAL_LOOK[opts.faction] || REAL_LOOK.none, pick = a => a && a[Math.floor(Math.random() * a.length)];
+  const colors = {}; for (const k of ['tops', 'bottoms', 'shoes']) { const c = pick(L[k]); if (c) colors[{ tops: 'top', bottoms: 'bottom', shoes: 'shoes' }[k]] = c; }
+  return { person: pick(L.set[build]), style: { colors, marks: { dirt: L.dirt[0] + Math.random() * (L.dirt[1] - L.dirt[0]) } } };
+}
 
 const tracerMat = new THREE.LineBasicMaterial({ color: 0xffd27a });
 function tracer(a, b) {
@@ -53,7 +72,7 @@ export function spawnNPC(opts) {
   const roleOutfit = r === 'leader' ? 'coat' : (r === 'guard' || r === 'sentry') ? rp(['vest', 'vest', 'jacket']) : r === 'raider' ? rp(['hoodie', 'jacket', 'vest']) : rp(['jacket', 'hoodie', 'tee', 'vest', 'coat']);
   const roleHead = (r === 'guard' || r === 'sentry') && Math.random() < 0.45 ? 'helmet' : r === 'raider' && Math.random() < 0.5 ? rp(['beanie', 'cap']) : 'none';
   const look = { skin: opts.skin ?? SKINS[Math.floor(Math.random() * SKINS.length)], shirt: opts.shirt ?? 0x777766, pants: opts.pants ?? rp([0x2a2c30, 0x2f3e55, 0x4a4035, 0x3a4a3a]), hat: opts.hat,
-    outfit: opts.outfit ?? roleOutfit, headwear: opts.headwear ?? (opts.hat ? 'none' : roleHead), build: opts.build ?? (Math.random() < 0.4 ? 'f' : 'm'), shoes: opts.shoes ?? rp([0x2a2a30, 0x3a3030, 0x5a4a3a, 0xe8e4e0]) };
+    outfit: opts.outfit ?? roleOutfit, headwear: opts.headwear ?? (opts.hat ? 'none' : roleHead), build: opts.build ?? (SHE.has(opts.name) ? 'f' : HE.has(opts.name) ? 'm' : Math.random() < 0.4 ? 'f' : 'm'), shoes: opts.shoes ?? rp([0x2a2a30, 0x3a3030, 0x5a4a3a, 0xe8e4e0]) };
   Object.assign(look, npcVariety(opts, look.build));
   if (opts.hatColor !== undefined) look.hatColor = opts.hatColor;
   if (opts.hairStyle) look.hairStyle = opts.hairStyle;
@@ -62,7 +81,11 @@ export function spawnNPC(opts) {
   mesh.position.set(opts.x, heightAt(opts.x, opts.z), opts.z);
   G.scene.add(mesh);
   if (opts.weapon) giveWeapon(mesh, opts.weapon);
-  if (isReal()) { const L = SURVIVORS[look.build === 'f' ? 'f' : 'm']; wear(mesh, opts.real || L[Math.floor(Math.random() * L.length)]).catch(e => console.warn('real model', e)); }
+  if (isReal()) {   // stay hidden until the realistic body has loaded, so nobody pops from the simple body into the real one
+    const R = realLook(opts, look.build === 'f' ? 'f' : 'm'); mesh.visible = false;
+    const show = () => { mesh.visible = true; };
+    wear(mesh, opts.real || R.person, null, opts.real ? null : R.style).then(show, e => { console.warn('real model', e); show(); }); setTimeout(show, 12000);
+  }
   const n = Object.assign({ hp: opts.hp || 80, maxHp: opts.hp || 80, rot: Math.random() * 6, cd: 0, attackT: 0, speed: 0, home: { x: opts.x, z: opts.z }, alive: true, wanderT: 0, stagger: 0, lastHit: -99, healCd: 0 }, opts, { mesh, pos: mesh.position });
   n.hurt = (dmg, from) => {
     if (!n.alive) return;

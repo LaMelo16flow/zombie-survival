@@ -604,9 +604,11 @@ export function animateHuman(h, dt, speed, o = {}) {
   bp.z = A.pose[i] + (bp.z - A.pose[i]) * k; A.pose[i++] = bp.z;
   if (rolling) A.pose[BLEND_PARTS.indexOf('body') * 3] = 0;   // after a roll, blend back from upright
   const wr = p.foreR.userData.wrist;
-  if (wr) { const tf = o.move ? (A.wf || 0) : 0, ty = o.move ? (A.wy || 0) : 0; wr.rotation.x += (tf - wr.rotation.x) * k; wr.rotation.y += (ty - wr.rotation.y) * k; }
+  const relaxed = !o.move && !o.attack && !o.aim && !o.block && !o.zombie && h.userData.vrm && (o.weapon ?? h.userData.anim?.wpn) && !/pistol|rifle|shotgun|smg|bow|gun|fists/.test(o.weapon ?? h.userData.anim?.wpn);   // at rest the barrel hangs down by the leg, not sticking out
+  if (wr) { const tf = o.move ? (A.wf || 0) : relaxed ? HANG : 0, ty = o.move ? (A.wy || 0) : 0; wr.rotation.x += (tf - wr.rotation.x) * k; wr.rotation.y += (ty - wr.rotation.y) * k; }
   if (h.userData.vrm) vrmHooks.sync(h, dt, o, speed);
 }
+const HANG = 0.95;
 function poseHuman(h, dt, speed, o = {}) {
   const { zombie = false, attack = 0, aim = false, roll = 0, block = false, stagger = 0, swim = false, sprint = false, hurt = 0, combo = 0, move: mv = null } = o;
   const p = h.userData.parts, A = h.userData.anim || (h.userData.anim = { turn: 0, lastRot: null, hurt: 0, breath: 0, look: 0, lookT: 0 });
