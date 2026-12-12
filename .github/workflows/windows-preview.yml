@@ -1,0 +1,51 @@
+# Builds the Windows app on every push to the-last-breath and puts it on the "THE LAST BREATH — preview"
+# pre-release (Releases page). The old preview is replaced each time, so the page always has the newest build.
+# If the release step fails with "Resource not accessible by integration", allow it once in the repo:
+# Settings → Actions → General → Workflow permissions → "Read and write permissions".
+name: Windows preview build
+
+on:
+  push:
+    branches: [the-last-breath]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-preview
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Pillow (for the .exe icon)
+        run: pip install pillow
+
+      - name: Build the Windows app
+        run: |
+          python3 tools/build-windows.py
+          mv dist/LastBreath-*-windows.zip dist/LastBreath-preview-windows.zip
+
+      - name: Replace the preview pre-release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete preview --cleanup-tag --yes || true
+          gh release create preview dist/LastBreath-preview-windows.zip \
+            --target "$GITHUB_SHA" --prerelease \
+            --title "THE LAST BREATH — preview" \
+            --notes "Test build of the the-last-breath branch for Windows, made automatically from commit ${GITHUB_SHA::7}. Not a release: the version inside may still say 0.51.
+
+          Unzip, then run LastBreath.exe. Saves stay on your computer (%APPDATA%\\The Last Breath)."
