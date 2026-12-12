@@ -99,6 +99,8 @@ export const sfx = {
     const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.45 * p.vol, t + 0.15); g.gain.linearRampToValueAtTime(0.0001, t + dur);
     o.connect(f); f.connect(g); g.connect(out(sfxBus, p.pan)); o.start(t); lfo.start(t); o.stop(t + dur); lfo.stop(t + dur);
   },
+  creak() { if (!ctx) return; const t = now(); tone(70, 1.1, { type: 'sawtooth', gain: 0.12, slide: 1.6, a: 0.2, t }); noise(0.9, { type: 'bandpass', freq: 500, q: 4, gain: 0.25, a: 0.3, t, sweep: 1.5 }); },
+  treefall() { if (!ctx) return; const t = now(); noise(1.4, { type: 'lowpass', freq: 300, q: 0.5, gain: 0.9, t, sweep: 0.5 }); tone(48, 0.6, { gain: 0.6, slide: 0.6, t }); noise(0.8, { type: 'highpass', freq: 2500, gain: 0.25, t: t + 0.05 }); },
   hurt() { if (!ctx) return; tone(220, 0.18, { type: 'triangle', gain: 0.35, slide: 0.6 }); noise(0.12, { type: 'lowpass', freq: 600, gain: 0.3 }); },
   pickup() { if (!ctx) return; const t = now(); tone(880, 0.12, { type: 'triangle', gain: 0.25, t }); tone(1320, 0.18, { type: 'triangle', gain: 0.22, t: t + 0.08 }); },
   ui() { if (!ctx) return; tone(660, 0.05, { type: 'triangle', gain: 0.12 }); },

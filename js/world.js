@@ -23,7 +23,7 @@ function splitInstanced(scene, im, max = 300) {
   const out = [];
   for (const [k, ids] of buckets) {
     const t = new THREE.InstancedMesh(im.geometry, im.material, ids.length);
-    ids.forEach((id, j) => { im.getMatrixAt(id, m); t.setMatrixAt(j, m); if (im.instanceColor) { im.getColorAt(id, c); t.setColorAt(j, c); } });
+    ids.forEach((id, j) => { im.getMatrixAt(id, m); t.setMatrixAt(j, m); if (im.instanceColor) { im.getColorAt(id, c); t.setColorAt(j, c); } if (im.userData.where) im.userData.where[id] = [t, j]; });   // where: original instance → its tile mesh (used to fell one tree)
     t.castShadow = im.castShadow; t.receiveShadow = im.receiveShadow;
     t.computeBoundingSphere();               // a tight sphere per tile, so the camera can skip tiles it doesn't see
     scene.add(t); out.push(t);
@@ -309,6 +309,7 @@ function buildWater(scene) {
 // Resource spots you can gather from (trees → wood, big rocks → stone/metal, bushes → berries/herbs)
 export const spots = { tree: [], rock: [], bush: [] };
 const spotGrid = new Map();
+export const treeParts = {};   // the tree instanced meshes (and where each tree went after splitting), for felling.js
 export function nearestSpot(kind, x, z, r) {
   if (!spotGrid.has(kind)) { const g = new Map(); for (const s of spots[kind]) { const k = Math.floor(s.x / 10) + ',' + Math.floor(s.z / 10); if (!g.has(k)) g.set(k, []); g.get(k).push(s); } spotGrid.set(kind, g); }
   const g = spotGrid.get(kind), cx = Math.floor(x / 10), cz = Math.floor(z / 10);
@@ -455,10 +456,11 @@ export function buildForest(scene, avoid = () => false) {
     else if (!pine && nr < N) { rounds.setMatrixAt(nr, m); rounds.setColorAt(nr++, c.setHSL(0.08 + r() * 0.05, 0.28, 0.3 + r() * 0.1)); }
     else continue;
     trunks.setMatrixAt(nt++, m);
-    addCircle(x, z, 0.5 * sc); spots.tree.push({ x, z, i: spots.tree.length });
+    spots.tree.push({ x, z, i: spots.tree.length, sc, coll: addCircle(x, z, 0.5 * sc), trunk: nt - 1, crown: pine ? np - 1 : nr - 1, pine });
   }
   trunks.count = nt; pines.count = np; rounds.count = nr;
-  for (const t of [trunks, pines, rounds]) { t.castShadow = true; splitInstanced(scene, t, 330); }
+  for (const t of [trunks, pines, rounds]) { t.castShadow = true; t.userData.where = []; splitInstanced(scene, t, 330); }
+  treeParts.trunk = trunks; treeParts.pine = pines; treeParts.round = rounds;
 
   // Rocks
   const rockGeo = new THREE.DodecahedronGeometry(1, 1); { const ps = rockGeo.attributes.position, rc = new Float32Array(ps.count * 3); const rr = rng(77);
