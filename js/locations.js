@@ -1,46 +1,48 @@
 import * as THREE from '../lib/three.module.min.js';
 import { G } from './state.js';
-import { addFlat, heightAt, addBox, addCircle, addCullable, addOBox, addSlab, withTop } from './world.js';
+import { addFlat, heightAt, addBox, addCircle, addCullable, addOBox, addSlab, withTop, removeCollider } from './world.js';
 import { addInteractable } from './interact.js';
 import { spawnGroup } from './zombies.js';
 import { toast, banner } from './ui.js';
 import { sfx } from './audio.js';
 import { rng } from './util.js';
 import { toon, paint, merge } from './style.js';
-import { houseInterior, multiStory, updateInteriors, furniture, addSeat } from './interiors.js';
+import { houseInterior, multiStory, updateInteriors, furniture, addSeat, houses, roofs } from './interiors.js';
 import { registerDoor } from './defenses.js';
 import { addSpinner } from './props.js';
 import { scaleCount, diff } from './difficulty.js';
 
 // The places to explore. "type" decides buildings and loot.
-export const LOCATIONS = [
-  { id: 'pine',     name: 'Pine Hollow',          type: 'town',     x: 40,   z: 70,   r: 45 },
-  { id: 'gas',      name: 'Route 9 Gas Station',  type: 'gas',      x: 140,  z: -110, r: 22 },
-  { id: 'farm',     name: 'Miller Farm',          type: 'farm',     x: -170, z: -190, r: 32 },
-  { id: 'hospital', name: "St. Mary's Hospital",  type: 'hospital', x: -230, z: 160,  r: 34 },
-  { id: 'fort',     name: 'Fort Kessler',         type: 'military', x: 310,  z: -290, r: 45 },
-  { id: 'haven',    name: 'Riverside Haven',      type: 'camp',     x: -330, z: -30,  r: 34, faction: 'haven' },
-  { id: 'steel',    name: 'The Steel Yard',       type: 'raider',   x: 260,  z: 210,  r: 34, faction: 'wolves' },
-  { id: 'tower',    name: 'Radio Tower',          type: 'tower',    x: -20,  z: 340,  r: 28, faction: 'order' },
-  { id: 'mall',     name: 'Eastgate Mall',        type: 'mall',     x: 330,  z: 20,   r: 40 },
-  { id: 'lab',      name: 'Helix Research Lab',   type: 'lab',      x: -340, z: -340, r: 30 },
-  { id: 'police',   name: 'Kessler County Police', type: 'police',   x: -110, z: 250,  r: 26 },
-  { id: 'apts',     name: 'Hillside Apartments',  type: 'apartment', x: 170, z: 120,  r: 24 },
-  { id: 'school',   name: 'Pine Valley School',   type: 'school',   x: 30,   z: -240, r: 26 },
-  // the bigger world
-  { id: 'downtown', name: 'Kessler City Downtown', type: 'city',    x: 720,  z: 20,   r: 46 },
-  { id: 'gunshop',  name: 'Ridge Gun Shop',       type: 'gunshop',  x: 660,  z: -230, r: 18 },
-  { id: 'offices',  name: 'Meridian Offices',     type: 'offices',  x: 780,  z: 260,  r: 24 },
-  { id: 'lodge',    name: 'Snowcap Ski Lodge',    type: 'lodge',    x: 60,   z: -730, r: 30 },
-  { id: 'radar',    name: 'Northwatch Radar',     type: 'radar',    x: -280, z: -780, r: 26 },
-  { id: 'bayou',    name: 'Bayou Shacks',         type: 'bayou',    x: -720, z: 560,  r: 32 },
-  { id: 'mill',     name: 'Old Marsh Mill',       type: 'mill',     x: -580, z: 780,  r: 26 },
-  // v0.47
-  { id: 'prison',   name: 'Blackwater Prison',    type: 'prison',   x: 555,  z: 700,  r: 48 },
-  { id: 'hollow',   name: 'Harvest Hollow',       type: 'village',  x: -545, z: 150,  r: 50 }
+export const LOCATIONS = [   // THE LAST BREATH map (ids kept so older systems still find their places)
+  // the Ruins of Ashford (middle of the map, toxic air)
+  { id: 'shelter',  name: 'Shelter 9',            type: 'shelter',  x: 30,   z: 222,  r: 20 },
+  { id: 'downtown', name: 'Ashford Centre',        type: 'city',     x: 0,    z: 0,    r: 46 },
+  { id: 'offices',  name: 'Meridian Tower',        type: 'offices',  x: 120,  z: -130, r: 24 },
+  { id: 'apts',     name: 'Cole Street Apartments', type: 'apartment', x: -150, z: 100, r: 24 },
+  { id: 'police',   name: 'Ashford Police HQ',     type: 'police',   x: -130, z: -150, r: 26 },
+  { id: 'gunshop',  name: 'Iron & Lead',           type: 'gunshop',  x: 170,  z: 140,  r: 18 },
+  { id: 'mall',     name: 'Ashford Galleria',      type: 'mall',     x: -150, z: -20,  r: 40 },
+  { id: 'school',   name: 'Ashford High',          type: 'school',   x: -40,  z: 150,  r: 26 },
+  { id: 'hospital', name: 'St. Agnes Hospital',    type: 'hospital', x: 200,  z: -220, r: 34 },
+  // around the city
+  { id: 'haven',    name: 'Greyhaven',             type: 'camp',     x: 345,  z: 90,   r: 34, faction: 'haven' },
+  { id: 'pine',     name: 'Ashford Southside',     type: 'town',     x: 60,   z: 380,  r: 45 },
+  { id: 'gas',      name: 'Route 4 Gas',           type: 'gas',      x: -330, z: 200,  r: 22 },
+  { id: 'farm',     name: 'Kerr Farm',             type: 'farm',     x: -640, z: 320,  r: 32 },
+  { id: 'steel',    name: 'The Overpass',          type: 'raider',   x: -560, z: -90,  r: 34, faction: 'wolves' },
+  { id: 'tower',    name: 'Station Kilo',          type: 'tower',    x: -40,  z: -620, r: 28, faction: 'order' },
+  { id: 'fort',     name: 'The Great Air Plant',   type: 'military', x: -430, z: -520, r: 45 },
+  { id: 'lab',      name: 'The Glasshouse',        type: 'lab',      x: -300, z: 640,  r: 30 },
+  { id: 'prison',   name: 'Blackmoor Works',       type: 'prison',   x: 380,  z: 620,  r: 48 },
+  { id: 'hollow',   name: 'Harrow End',            type: 'village',  x: -420, z: 420,  r: 50 },
+  { id: 'mill',     name: 'Old Pump House',        type: 'mill',     x: 600,  z: 330,  r: 26 },
+  { id: 'bayou',    name: 'River Shacks',          type: 'bayou',    x: 620,  z: -200, r: 32 },
+  { id: 'lodge',    name: 'Burnt Pines Lodge',     type: 'lodge',    x: 260,  z: -560, r: 30 },
+  { id: 'radar',    name: 'Eden — the Sealed Gate', type: 'radar',   x: 700,  z: -660, r: 26 }
 ];
 
 const LOOT = {
+  shelter:  { food: [1, 2], water: [1, 2], meds: [0, 1], cloth: [1, 2], filter: [0, 1] },
   town:     { food: [0, 2], water: [0, 2], meds: [0, 1], wood: [0, 2], scrap: [0, 1], ammo: [0, 3], fuel: [0, 1], cloth: [0, 2] },
   gas:      { food: [1, 3], water: [1, 3], scrap: [1, 3], fuel: [1, 2], metal: [0, 1] },
   farm:     { food: [1, 4], water: [0, 2], wood: [2, 5], seeds: [1, 3], veg: [0, 2], rope: [0, 1] },
@@ -461,6 +463,10 @@ export function buildLocations(root) {
         addSpinner(wheel, 'z', 0.7);
         break;
       }
+      case 'shelter': {   // THE LAST BREATH: Shelter 9 — the public emergency shelter where you wake up (Chapter 1)
+        buildShelter(scene, L, id);
+        break;
+      }
       case 'lab': {
         building(scene, L.x, L.z, 18, 12, 5, 0xd0d6dc, 0x2c3e50);
         for (let i = 0; i < 3; i++) crate(scene, id(), L.x - 5 + i * 5, L.z - 3, 'lab');
@@ -469,7 +475,20 @@ export function buildLocations(root) {
       case 'camp': {   // Haven — tents and a palisade
         for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28 + 0.26; tent(scene, L.x + Math.sin(a) * 13, L.z + Math.cos(a) * 13, a + Math.PI, [0x5a7a4a, 0x6a8a5a, 0x8a7a4a][i % 3]); }
         campLife(scene, L);
-        palisade(scene, L, 0x6b4f33);
+        palisade(scene, L, 0x6b4f33, L.id === 'haven');
+        if (L.id === 'haven') {   // Greyhaven: the old industrial laundry with its air scrubber, the heart of the settlement
+          const y0 = heightAt(L.x, L.z - 21), g = [];
+          g.push(paint(new THREE.BoxGeometry(24, 6, 9).translate(0, 3, 0), 0x8a8278));
+          for (let k = -2; k <= 2; k++) g.push(paint(new THREE.BoxGeometry(4.6, 1.6, 9.2).translate(k * 4.8, 6.6, 0).applyMatrix4(new THREE.Matrix4().makeShear(0, 0, 0, 0, 0.35, 0)), 0x5a5652));   // sawtooth roof
+          for (let k = -4; k <= 4; k++) g.push(paint(new THREE.BoxGeometry(1.6, 1.2, 0.1).translate(k * 2.5, 4.2, 4.56), 0xffd08a));   // lit windows: there is power here
+          g.push(paint(new THREE.BoxGeometry(3.4, 3.2, 0.12).translate(0, 1.6, 4.56), 0x3a3e42));                                   // big sliding door
+          g.push(paint(new THREE.CylinderGeometry(0.7, 0.8, 12, 10).translate(9, 6, -2), 0x6a6560));                                // chimney
+          g.push(paint(new THREE.CylinderGeometry(1.8, 1.8, 3.4, 14).translate(-14.5, 1.7, 0), 0x9aa0a4));                           // the air scrubber
+          g.push(paint(new THREE.CylinderGeometry(1.9, 1.9, 0.3, 14).translate(-14.5, 3.5, 0), 0x5a6064));
+          const m = new THREE.Mesh(merge(g), BATCH_MAT); m.position.set(L.x, y0, L.z - 21); m.castShadow = m.receiveShadow = true; scene.add(m);
+          addBox(L.x, L.z - 21, 24, 9, y0 + 7); addCircle(L.x - 14.5, L.z - 21, 1.9);
+          G.havenScrubber = { x: L.x - 14.5, z: L.z - 21 };
+        }
         prop(scene, new THREE.CylinderGeometry(0.8, 1, 0.4, 8), 0x333333, L.x, L.z, 0.2, 0.9);
         break;
       }
@@ -593,10 +612,20 @@ function campLife(scene, L, raider = false) {
   const m = new THREE.Mesh(merge(g), BATCH_MAT); m.position.y = y; m.castShadow = true; scene.add(m);
 }
 
-function palisade(scene, L, color) {
+function palisade(scene, L, color, containers = false) {
   const n = PALISADE_N, R = L.r * 0.9, seg = 2 * R * Math.sin(Math.PI / n) + 0.35;
   for (let i = 1; i < n; i++) {
     const a = i / n * Math.PI * 2, x = L.x + Math.sin(a) * R, z = L.z + Math.cos(a) * R;
+    if (containers) {   // THE LAST BREATH: Greyhaven's wall is a ring of rusted shipping containers, some stacked two high
+      const g = [], C = [0x8a3e28, 0x4a5a6a, 0x6a6a3a, 0x7a4a2a, 0x3e4e44][i % 5], two = i % 3 === 0;
+      for (let k = 0; k < (two ? 2 : 1); k++) {
+        g.push(paint(new THREE.BoxGeometry(seg, 2.6, 2.4).translate(0, 1.3 + k * 2.6, 0), k ? [0x5a5048, 0x6a3a26][i % 2] : C));
+        for (let r = -seg / 2 + 0.3; r < seg / 2; r += 0.45) g.push(paint(new THREE.BoxGeometry(0.08, 2.4, 0.04).translate(r, 1.3 + k * 2.6, 1.22), 0x2a2420));   // ribs
+      }
+      const m = new THREE.Mesh(merge(g), BATCH_MAT); m.position.set(x, heightAt(x, z), z); m.rotation.y = a; m.castShadow = true; m.receiveShadow = true; scene.add(m);
+      withTop(addOBox(x, z, seg, 2.4, a), heightAt(x, z) + (two ? 5.2 : 2.6));
+      continue;
+    }
     // posts with pointed tops, turned along the wall
     const g = [];
     for (let k = 0; k < 6; k++) { const px = -seg / 2 + (k + 0.5) * seg / 6;
@@ -649,3 +678,51 @@ export const locationSystem = {
 };
 
 G.giveLoot = giveLoot;
+
+/* ---------- Shelter 9 (THE LAST BREATH, Chapter 1) ----------
+   A sunken concrete bunker: you wake in the dormitory (south), the control room with the radio is east,
+   the failing air plant is west, and the blast door (north) opens onto a ramp up into the ruins.
+   Story hooks: G.emit('shelter', { what }) for 'radio', 'plant', 'door'; story.js decides what happens. */
+function buildShelter(scene, L, id) {
+  const W = 20, D = 14, H = 3.2, T = 0.4, y0 = heightAt(L.x, L.z), C = 0x8a8680, IN = 0xa8a49c;
+  const box = (w, h, d, x, y, z, col, solid = true) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M(col)); m.position.set(L.x + x, y0 + y, L.z + z); m.castShadow = m.receiveShadow = true; scene.add(m); if (solid) addBox(L.x + x, L.z + z, w, d); return m; };
+  // outer walls (the north wall has the blast door gap) and the roof slab with earth piled on it
+  box(W, H, T, 0, H / 2, D / 2, C); box(T, H, D, -W / 2, H / 2, 0, C); box(T, H, D, W / 2, H / 2, 0, C);
+  box((W - 3.6) / 2, H, T, -(W + 3.6) / 4, H / 2, -D / 2, C); box((W - 3.6) / 2, H, T, (W + 3.6) / 4, H / 2, -D / 2, C);
+  const roofSlab = box(W + 1, 0.5, D + 1, 0, H + 0.25, 0, 0x6a6660, false);
+  const earth = new THREE.Mesh(new THREE.CylinderGeometry(W * 0.62, W * 0.72, 1.6, 12, 1), M(0x6e604c)); earth.scale.z = D / W; earth.position.set(L.x, y0 + H + 1.2, L.z); scene.add(earth);
+  const vents = [];
+  // inner walls: dormitory (south) | corridor | air plant (west) and control room (east)
+  const seg = W / 2 - 1.2;   // dorm wall, with a doorway in the middle
+  box(seg, H, 0.2, -(seg / 2 + 1), H / 2, 1.6, IN); box(seg, H, 0.2, seg / 2 + 1, H / 2, 1.6, IN);
+  box(0.2, H, 5.8, -3.2, H / 2, -3.6, IN); box(0.2, H, 5.8, 3.2, H / 2, -3.6, IN);
+  // floor and lights: red emergency light, it flickers in story.js while the plant is down
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(W - 0.4, 0.1, D - 0.4), M(0x5a5854)); floor.position.set(L.x, y0 + 0.05, L.z); floor.receiveShadow = true; scene.add(floor);
+  const red = new THREE.PointLight(0xff3020, 2.2, 22, 1.4); red.position.set(L.x, y0 + 2.8, L.z); scene.add(red); G.shelterLight = red;
+  // dormitory: cots and lockers (your gear is in the last locker)
+  for (let i = 0; i < 4; i++) furniture(scene, 'bed', L.x - 7.5 + i * 3.4, y0 + 0.1, L.z + 4.6, 0, 'shelter', 'shelter9');
+  furniture(scene, 'locker', L.x + 7.6, y0 + 0.1, L.z + 3, -Math.PI / 2, 'shelter', 'shelter9');
+  // control room (east): desk and the radio
+  furniture(scene, 'desk', L.x + 6.6, y0 + 0.1, L.z - 5.6, 0, 'shelter', 'shelter9');
+  const radio = box(0.6, 0.35, 0.35, 6.6, 1.05, -5.6, 0x3a3e38, false);
+  addInteractable({ x: L.x + 6.6, z: L.z - 5, r: 2, label: () => 'Use the radio', action: () => G.emit('shelter', { what: 'radio' }) });
+  // air plant (west): a big humming machine that has stopped
+  const plant = box(4.6, 2.6, 2.4, -6.6, 1.3, -5.4, 0x6a7276);
+  box(1.2, 1.2, 0.1, -6.6, 1.6, -4.15, 0x2a2e30, false);
+  G.shelterPlant = plant;
+  addInteractable({ x: L.x - 6.6, z: L.z - 3.8, r: 2.2, label: () => G.save.story?.flags?.plantFixed ? 'The air plant hums' : 'Try to restart the air plant', action: () => G.emit('shelter', { what: 'plant' }) });
+  // the blast door: shut until the story opens it
+  const door = box(3.6, 2.8, 0.35, 0, 1.4, -D / 2, 0x4a4e52, false);
+  const doorCol = addBox(L.x, L.z - D / 2, 3.6, 0.5);
+  G.shelterDoor = { x: L.x, z: L.z - D / 2 - 1, open() { if (doorCol.gone) return; removeCollider(doorCol); doorCol.gone = true; door.position.y += 2.7; if (G.save) G.save.world.shelterOpen = true; } };
+  addInteractable({ x: L.x, z: L.z - D / 2 + 1, r: 2.2, enabled: () => !doorCol.gone, label: () => 'Open the blast door', action: () => G.emit('shelter', { what: 'door' }) });
+  // (an opened door is restored in breath.js once the save is loaded)
+  // outside: the ramp up, warning stripes, sign and the red lamp over the door; vents on the mound
+  const ramp = new THREE.Mesh(new THREE.BoxGeometry(4, 0.3, 7), M(0x5a5652)); ramp.position.set(L.x, y0 + 0.05, L.z - D / 2 - 3.5); scene.add(ramp);
+  for (let i = 0; i < 5; i++) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.18, 0.05), M(i % 2 ? 0x1c1c1c : 0xe0b020)); st.position.set(L.x - 1.2 + i * 0.6, y0 + 3.0, L.z - D / 2 - 0.25); st.rotation.z = 0.6; scene.add(st); }
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff3020 })); lamp.position.set(L.x + 2.2, y0 + 2.7, L.z - D / 2 - 0.3); scene.add(lamp);
+  for (const dx of [-6, 6]) vents.push(prop(scene, new THREE.CylinderGeometry(0.35, 0.35, 2.2, 8), 0x6a6660, L.x + dx, L.z + 3, 4.4, 0));
+  roofs.push({ x: L.x, z: L.z, hw: W / 2, hd: D / 2, ceil: y0 + H, objs: [roofSlab, earth, ...vents] });
+  houses.push({ x: L.x, z: L.z, hw: W / 2, hd: D / 2 });   // indoor camera inside
+  G.shelterSpot = { bed: { x: L.x - 7.5, z: L.z + 3.2 }, x: L.x, z: L.z };
+}

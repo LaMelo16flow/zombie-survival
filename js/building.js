@@ -23,16 +23,16 @@ const P = paint;
 const box = (w, h, d, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
 
 export const PIECES = {
-  wall:  { name: 'Wall', cost: { wood: 4 }, hp: 160, size: [3, 0.4], blocks: true, desc: 'Blocks zombies' },
+  wall:  { name: 'Wall', cost: { wood: 4 }, hp: 160, size: [3, 0.4], blocks: true, desc: 'Blocks the Burned' },
   door:  { name: 'Door', cost: { wood: 3, scrap: 1 }, hp: 140, size: [3, 0.4], blocks: true, desc: 'Open/close with USE' },
-  spikes:{ name: 'Spike trap', cost: { wood: 2, scrap: 2 }, hp: 60, size: [2, 2], desc: 'Hurts zombies that step on it' },
+  spikes:{ name: 'Spike trap', cost: { wood: 2, scrap: 2 }, hp: 60, size: [2, 2], desc: 'Hurts the Burned that step on it' },
   fire:  { name: 'Campfire', cost: { wood: 3 }, hp: 50, size: [1.4, 1.4], desc: 'Light + heals you nearby' },
   bed:   { name: 'Bed', cost: { wood: 5 }, hp: 60, size: [1.2, 2.2], desc: 'Sleep until morning' },
   bench: { name: 'Workbench', cost: { wood: 4, scrap: 4 }, hp: 80, size: [2, 1], desc: 'Craft ammo, meds, weapons' },
   chest: { name: 'Storage box', cost: { wood: 4 }, hp: 80, size: [1.2, 0.8], desc: 'Store items safely' },
   forge: { name: 'Forge', cost: { stone: 12, scrap: 4, wood: 4 }, hp: 200, size: [1.8, 1.8], desc: 'Smelt metal, tier 2–3 gear' },
   snare: { name: 'Snare', cost: { wood: 2, rope: 1 }, hp: 30, size: [1, 1], desc: 'Catches rabbits overnight' },
-  stand: { name: 'Hunting stand', cost: { wood: 8, rope: 1 }, hp: 150, size: [2, 2], desc: 'Climb up: zombies can\'t reach you, animals don\'t notice you' },
+  stand: { name: 'Hunting stand', cost: { wood: 8, rope: 1 }, hp: 150, size: [2, 2], desc: 'Climb up: the Burned can\'t reach you, animals don\'t notice you' },
   tanning: { name: 'Tanning rack', cost: { wood: 4, rope: 1 }, hp: 60, size: [2, 0.6], desc: 'Turn hides into leather' },
   smoke: { name: 'Smokehouse', cost: { wood: 6, stone: 4 }, hp: 120, size: [1.8, 1.8], desc: 'Smoke meat into jerky' }
 };
@@ -40,7 +40,7 @@ Object.assign(PIECES, {
   stonewall: { name: 'Stone wall', cost: { stone: 6 }, hp: 420, size: [3, 0.6], blocks: true, desc: 'Very strong wall' },
   gate:      { name: 'Metal gate', cost: { metal: 3, scrap: 2 }, hp: 450, size: [3, 0.4], blocks: true, desc: 'Strong door' },
   barricade: { name: 'Barricade', cost: { wood: 3, scrap: 1 }, hp: 110, size: [3, 0.7], blocks: true, desc: 'Cheap low wall' },
-  tower:     { name: 'Watchtower', cost: { wood: 10, stone: 4, rope: 1 }, hp: 300, size: [2.6, 2.6], desc: 'Climb up and see far; zombies can\'t reach you' },
+  tower:     { name: 'Watchtower', cost: { wood: 10, stone: 4, rope: 1 }, hp: 300, size: [2.6, 2.6], desc: 'Climb up and see far; the Burned can\'t reach you' },
   torch:     { name: 'Torch post', cost: { wood: 2, cloth: 1 }, hp: 30, size: [0.5, 0.5], desc: 'Lights your base at night' },
   garden:    { name: 'Garden plot', cost: { wood: 3 }, hp: 60, size: [2.4, 2.4], desc: 'Plant seeds, harvest vegetables in 2 days' },
   rain:      { name: 'Rain collector', cost: { wood: 4, cloth: 2, scrap: 2 }, hp: 80, size: [1.6, 1.6], desc: 'Clean water every day (more when it rains)' },
@@ -253,7 +253,7 @@ function toggleDoor(r) {
 /* ---------- Bed, workbench, storage ---------- */
 function sleep() {
   const P = G.player.pos;
-  if (zombies.some(z => z.alive && Math.hypot(z.pos.x - P.x, z.pos.z - P.z) < 25)) return toast('You can\'t sleep with zombies nearby!');
+  if (zombies.some(z => z.alive && Math.hypot(z.pos.x - P.x, z.pos.z - P.z) < 25)) return toast('You can\'t sleep with the Burned nearby!');
   const w = G.save.world; if (w.hour > 7) { w.day++; G.emit('newDay', w.day); } w.hour = 7;
   const s = G.save.stats; s.fatigue = 0; s.hp = s.maxHp; s.hunger = Math.max(0, s.hunger - 15); s.thirst = Math.max(0, s.thirst - 20);
   G.banner?.('Day ' + w.day, 'YOU WAKE UP RESTED');

@@ -33,9 +33,9 @@ export function openRealCreator(onDone, opts = {}) {
   const R = { person: start?.person || 'rb-male-01', colors: { ...(start?.colors || {}) }, shape: { height: 1, build: 1, shoulders: 1, head: 1, ...(start?.shape || {}) }, marks: { scar: null, dirt: 0, beard: null, ...(start?.marks || {}) }, outfit: { ...(start?.outfit || {}) } };
   let slot = 'top';
   let name = opts.name || '', perk = 'fighter', difficulty = 'normal', tab = 'person', filter = 'all', occ = 'unemployed', traits = [];
-  G.creating = true; input.enabled = false; document.exitPointerLock?.();
+  G.creating = true; input.enabled = false; document.exitPointerLock?.(); document.body.classList.add('creating');   // hides the touch controls behind it
   document.getElementById('title')?.classList.add('hidden');
-  const at = wardrobe ? G.player.pos.clone() : new THREE.Vector3(0, 0, 0); at.y = heightAt(at.x, at.z);
+  const at = wardrobe ? G.player.pos.clone() : new THREE.Vector3(150, 0, 330);   // THE LAST BREATH: south-east of the ruins, with Ashford's broken towers in the haze behind you at.y = heightAt(at.x, at.z);
   if (wardrobe && G.player.mesh) G.player.mesh.visible = false;
   C = { R, at, yaw: wardrobe ? G.player.rot + Math.PI : 0.35, dist: 2.9, distT: 2.9, ty: 0.95, tyT: 0.95, pose: 'idle', fightT: 0, h: null, token: 0, busy: false };
 
@@ -154,7 +154,7 @@ export function openRealCreator(onDone, opts = {}) {
     cv.removeEventListener('wheel', wheel); cv.removeEventListener('touchmove', touches);
     if (C?.h) G.scene.remove(C.h);
     if (C?.key) { G.scene.remove(C.key, C.key.target); C.key.dispose(); }
-    C = null; G.creating = false; closeModal();
+    C = null; G.creating = false; closeModal(); document.body.classList.remove('creating');
     if (wardrobe) { if (G.player.mesh) G.player.mesh.visible = true; input.enabled = true; G.paused = false; }
   };
   rebuild(); render();

@@ -26,6 +26,8 @@ const KINDS = {
   drowned:  { hp: 45, speed: 1.5, chase: 3.6, dmg: 10, shirts: [0x3a5a4a, 0x2a4a5a, 0x4a5a3a, 0x3a4a4a], skin: 0x6a9a8a, look: { hairStyle: 'long', hair: 0x2a3a2a } },
   inmate:   { hp: 45, speed: 1.6, chase: 3.5, dmg: 10, shirts: [0xe0702a, 0xd8662a, 0xe87a30, 0xcf6228], skin: 0x9aab8a, look: { pants: 0xe0702a, outfit: 'tee', hairStyle: 'buzz' } },
   spitter:  { hp: 35, speed: 1.2, chase: 2.6, dmg: 6, shirts: [0x8a8a3a, 0x6a7a2a, 0x9a8a4a, 0x7a6a3a], skin: 0xb5c95a, thin: true, look: { hairStyle: 'buzz', hair: 0x3a3a1a }, special: 'spit' },
+  // THE LAST BREATH: Watchers stand off and follow you, then strike when you're hurt or busy fighting
+  watcher:  { hp: 60, speed: 1.4, chase: 6.4, dmg: 14, shirts: [0x2a2622, 0x3a3430, 0x2e2a28, 0x24201e], skin: 0x5a4030, thin: true, special: 'watch' },
   crawler:  { hp: 25, speed: 0.9, chase: 2.4, dmg: 8, shirts: [0x5a4a3a, 0x4a4a4a, 0x6a5a4a, 0x3a3a3a], skin: 0x8a9a7a, crawl: true }
 };
 export { KINDS };
@@ -43,7 +45,7 @@ export function spawnZombie(x, z, kind, extra = {}) {
   const v = Math.floor(Math.random() * 4);   // 4 looks per kind, geometry shared between same looks
   const mesh = makeHuman({ zombie: true, skin: k.skin, shirt: k.shirts[v], pants: [0x3a3530, 0x2f3a4a, 0x4a4035, 0x302a35][v],
     hair: [0x2a2622, 0x5a4a3a, 0x8a8a7a, 0x3a2a20][v], hairStyle: ['short', 'long', 'buzz', 'spiky'][v], outfit: ['tee', 'jacket', 'hoodie', 'coat'][v], build: v === 1 ? 'f' : 'm', ...(k.look || {}), cacheKey: extra.k ? null : kind + v });
-  if (isReal()) wear(mesh, ZOMBIES[v], 'zombie').catch(e => console.warn('real model', e));
+  if (isReal()) wear(mesh, ZOMBIES[v], 'burned').catch(e => console.warn('real model', e));
   if (k.armored) {   // riot shield on the left arm: blocks light hits from the front
     const sh = new THREE.Group(), body = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.95, 0.06), SHIELD_MAT), win = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.16, 0.07), SHIELD_WIN);
     win.position.y = 0.26; sh.add(body, win); sh.position.set(0.02, -0.2, 0.12); sh.rotation.x = -Math.PI / 2 + 0.25; mesh.userData.parts.foreL.add(sh); mesh.userData.shield = sh;
@@ -90,6 +92,7 @@ function pickKind(x = 0, z = 0) {
   if (b.snow > 0.5 && r < 0.55) return 'frozen';
   if (b.swamp > 0.5 && r < 0.55) return r < 0.12 && d >= 2 ? 'spitter' : 'drowned';
   if (b.city > 0.5 && r < 0.12) return Math.random() < 0.5 ? 'screamer' : 'armored';
+  if (r > 0.96 - Math.min(0.04, 0.01 * d) * (b.city > 0.5 ? 2 : 1)) return 'watcher';
   if (r < Math.min(0.05, 0.012 * d)) return 'screamer';
   if (r < Math.min(0.1, 0.025 * d)) return 'exploder';
   if (r < Math.min(0.15, 0.03 * d) && d >= 2) return 'armored';
@@ -403,6 +406,13 @@ export const zombieSystem = {
 const spits = [], puddles = [], drops = [];
 function special(zb, dt, td, tx, tz, target, d) {
   const k = zb.k, P = G.player;
+  if (k.special === 'watch' && !target) {
+    const st = G.save.stats, busy = (P.combo || P.attacking || 0) && zombies.filter(o => o !== zb && o.alive && o.state === 'chase' && Math.hypot(o.pos.x - P.pos.x, o.pos.z - P.pos.z) < 6).length > 0;
+    if (!zb.pounce && (st.hp < st.maxHp * 0.5 || busy || zb.hp < k.hp)) { zb.pounce = true; zb.atkAnim = 1; sfx.groan(zb.pos.x, zb.pos.z, 0.8); }
+    if (zb.pounce) return null;
+    zb.atkCd = Math.max(zb.atkCd, 0.5);                       // it doesn't attack while it's only watching
+    return td < 10 ? -1.4 : td > 17 ? k.chase * 0.45 : 0;     // keep 10–17 m away and stare
+  }
   if (k.special === 'spit') {
     zb.spitCd = (zb.spitCd ?? 1.5) - dt;
     if (zb.spitCd <= 0 && td < 16 && !target && !G.dead) {

@@ -26,7 +26,7 @@ function tracer(a, b) {
 const FACTION_LOOK = {
   haven:  { shirts: [0x4a7a6a, 0x5a8f5a, 0x3f6f7a, 0x6b8a4a], outfits: ['jacket', 'vest', 'hoodie'], head: () => Math.random() < 0.4 ? 'beanie' : 'none', hatColor: [0x3a6a5a, 0xc0a060] },
   wolves: { shirts: [0x2a2622, 0x3a2a20, 0x222428, 0x4a3426], outfits: ['jacket', 'jacket', 'vest'], head: () => Math.random() < 0.3 ? 'cap' : 'none', hatColor: [0x2a2622], band: 0xc0392b },
-  order:  { shirts: [0xe8e2d4, 0xd8d0c0, 0xcfc6b2], outfits: ['coat', 'coat'], head: () => Math.random() < 0.7 ? 'hood' : 'none', hatColor: [0xd8d0c0, 0xcfc6b2] }
+  order:  { shirts: [0x4a5040, 0x3e4436, 0x55553e], outfits: ['vest', 'jacket'], head: () => Math.random() < 0.7 ? 'helmet' : 'cap', hatColor: [0x3a3f30, 0x4a4a3a] }   // the Iron Order: soldiers
 };
 const GREYS = [0xc8c4bc, 0xe8e4e0, 0x9a968e];
 export function npcVariety(opts, build) {
@@ -62,7 +62,7 @@ export function spawnNPC(opts) {
   mesh.position.set(opts.x, heightAt(opts.x, opts.z), opts.z);
   G.scene.add(mesh);
   if (opts.weapon) giveWeapon(mesh, opts.weapon);
-  if (isReal()) { const L = SURVIVORS[look.build === 'f' ? 'f' : 'm']; wear(mesh, L[Math.floor(Math.random() * L.length)]).catch(e => console.warn('real model', e)); }
+  if (isReal()) { const L = SURVIVORS[look.build === 'f' ? 'f' : 'm']; wear(mesh, opts.real || L[Math.floor(Math.random() * L.length)]).catch(e => console.warn('real model', e)); }
   const n = Object.assign({ hp: opts.hp || 80, maxHp: opts.hp || 80, rot: Math.random() * 6, cd: 0, attackT: 0, speed: 0, home: { x: opts.x, z: opts.z }, alive: true, wanderT: 0, stagger: 0, lastHit: -99, healCd: 0 }, opts, { mesh, pos: mesh.position });
   n.hurt = (dmg, from) => {
     if (!n.alive) return;

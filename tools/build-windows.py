@@ -1,5 +1,5 @@
-# Builds the Windows app:  python3 tools/build-windows.py   ->  dist/DeadGround-<version>-windows.zip
-# Unzip it on Windows and run DeadGround.exe. Saves stay on that computer (%APPDATA%\Dead Ground).
+# Builds the Windows app:  python3 tools/build-windows.py   ->  dist/LastBreath-<version>-windows.zip
+# Unzip it on Windows and run LastBreath.exe. Saves stay on that computer (%APPDATA%\The Last Breath).
 # Needs Node.js. The first run downloads @electron/packager and Electron into dist/winbuild (about 100 MB).
 import json, os, re, shutil, subprocess, zipfile
 
@@ -29,25 +29,25 @@ if not os.path.exists(f'{work}/node_modules/.bin/electron-packager') or not os.p
     subprocess.run(['npm', 'install', '--prefix', work, '--no-save', '@electron/packager@18', 'resedit@2', 'pe-library'], check=True)
 out = f'{work}/out'
 shutil.rmtree(out, ignore_errors=True)
-subprocess.run([f'{work}/node_modules/.bin/electron-packager', src, 'DeadGround', '--platform=win32', '--arch=x64',
+subprocess.run([f'{work}/node_modules/.bin/electron-packager', src, 'LastBreath', '--platform=win32', '--arch=x64',
                 f'--out={out}', f'--electron-version={ELECTRON}', '--asar', '--overwrite', '--app-copyright=LaMelo16flow'], check=True)
-folder = f'{out}/DeadGround-win32-x64'
+folder = f'{out}/LastBreath-win32-x64'
 
 # Game icon on the .exe (made from icons/icon-512.png)
 from PIL import Image
-ico = f'{work}/DeadGround.ico'
+ico = f'{work}/LastBreath.ico'
 Image.open('icons/icon-512.png').convert('RGBA').save(ico, sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
 shutil.copy('tools/windows/seticon.js', f'{work}/seticon.js')
-subprocess.run(['node', f'{work}/seticon.js', f'{folder}/DeadGround.exe', ico], check=True)
+subprocess.run(['node', f'{work}/seticon.js', f'{folder}/LastBreath.exe', ico], check=True)
 
 # Smaller zip: keep only the English language pack (Chromium's UI strings; the game has its own text)
 for f in os.listdir(f'{folder}/locales'):
     if f not in ('en-US.pak', 'en-GB.pak'):
         os.remove(f'{folder}/locales/{f}')
-zipname = f'dist/DeadGround-{ver}-windows.zip'
+zipname = f'dist/LastBreath-{ver}-windows.zip'
 with zipfile.ZipFile(zipname, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
     for dp, _, fs in os.walk(folder):
         for f in fs:
             p = os.path.join(dp, f)
-            z.write(p, os.path.join('DeadGround', os.path.relpath(p, folder)))
+            z.write(p, os.path.join('LastBreath', os.path.relpath(p, folder)))
 print(f'{zipname}: {os.path.getsize(zipname) / 1e6:.0f} MB')

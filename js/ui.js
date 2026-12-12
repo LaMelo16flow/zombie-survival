@@ -13,6 +13,8 @@ let toastTimer = 0, bannerTimer = 0;
 
 /* ---------- Icons (inline SVG, 24×24) ---------- */
 const PATHS = {
+  air: 'M11 3h2v7l3 3c2-1 5 1 5 5v2c0 1-1 2-2 2-3 0-6-2-6-6v-2l-1-1-1 1v2c0 4-3 6-6 6-1 0-2-1-2-2v-2c0-4 3-6 5-5l3-3z',
+  mask: 'M4 8c0-2 3-4 8-4s8 2 8 4v4c0 4-4 8-8 8s-8-4-8-8zm4 2a2 2 0 1 0 0 4 2 2 0 1 0 0-4zm8 0a2 2 0 1 0 0 4 2 2 0 1 0 0-4zm-6 6h4v2h-4z',
   heart: 'M12 21s-7-4.4-9.5-9C.8 8.6 2.6 4.5 6.5 4.5c2.2 0 3.6 1.3 4.5 2.6.9-1.3 2.3-2.6 4.5-2.6 3.9 0 5.7 4.1 4 7.5C19 16.6 12 21 12 21z',
   food: 'M5 7h14l-1.2 12.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8zM4 4h16v2H4z',
   water: 'M12 2s7 7.6 7 12.5A7 7 0 0 1 5 14.5C5 9.6 12 2 12 2z',
@@ -81,23 +83,23 @@ function updateDamageNumbers(dt) {
 /* ---------- Status bars ---------- */
 // v0.50: slanted bars, each with its own icon (shape, not only colour): health (with its number), food, water, stamina, warmth.
 // Food and water step back (dim) while they're above 60%; stamina and warmth hide when full.
-const GAUGES = [['hp', 'Health', 'var(--hp)', 'heart'], ['hunger', 'Food', 'var(--food)', 'food'], ['thirst', 'Water', 'var(--water)', 'water'], ['stamina', 'Stamina', 'var(--stam)', 'bolt'], ['warmth', 'Warmth', '#bfe3ff', 'snow']];
+const GAUGES = [['hp', 'Health', 'var(--hp)', 'heart'], ['air', 'Air', 'var(--cyan, #7fe3e6)', 'air'], ['hunger', 'Food', 'var(--food)', 'food'], ['thirst', 'Water', 'var(--water)', 'water'], ['stamina', 'Stamina', 'var(--stam)', 'bolt'], ['warmth', 'Warmth', '#bfe3ff', 'snow']];
 const gEls = {};
 export function initHUD() {
   const wrap = $('bars'); wrap.innerHTML = '';
   for (const [k, label, color, ic] of GAUGES) {
     const g = document.createElement('div'); g.className = 'gauge'; g.title = label; g.style.setProperty('--c', color);
-    g.innerHTML = icon(ic) + '<i></i>' + (k === 'hp' ? '<b></b>' : ''); g.dataset.k = k; wrap.appendChild(g); gEls[k] = g;
+    g.innerHTML = icon(ic) + '<i></i>' + (k === 'hp' || k === 'air' ? '<b></b>' : '') + (k === 'air' ? '<em></em>' : ''); g.dataset.k = k; wrap.appendChild(g); gEls[k] = g;
   }
   $('initial').textContent = (G.save.player.name || 'S')[0].toUpperCase();
   $('hubbtn').onclick = () => openHub();
-  banner('Pine Hollow Outskirts', 'Day ' + G.save.world.day);
+  banner('The Ruins of Ashford', 'Day ' + G.save.world.day);
 }
 
 export function showDeath(cause) {
   const s = G.save, death = (DIFFICULTY[s.difficulty] || DIFFICULTY.normal).death;
   showModal(`<div class="panel center death"><h2>YOU DIED</h2>
-    <p>${cause === 'zombie' ? 'The dead got you.' : cause === 'starving' ? 'Hunger and thirst took you.' : cause === 'raider' ? 'Raiders cut you down.' : cause === 'crash' ? 'You crashed.' : cause === 'wolf' ? 'The wolves got you.' : cause === 'explosion' ? 'Blown apart by an exploder.' : cause === 'boss' ? 'The boss was too strong — this time.' : cause === 'acid' ? 'Melted by acid.' : cause === 'cold' ? 'You froze to death.' : cause === 'stag' ? 'A stag ran you down.' : 'You did not make it.'}</p>
+    <p>${cause === 'zombie' ? 'The Burned got you.' : cause === 'starving' ? 'Hunger and thirst took you.' : cause === 'raider' ? 'Raiders cut you down.' : cause === 'crash' ? 'You crashed.' : cause === 'wolf' ? 'The wolves got you.' : cause === 'explosion' ? 'Blown apart by an exploder.' : cause === 'boss' ? 'The boss was too strong — this time.' : cause === 'acid' ? 'Melted by acid.' : cause === 'cold' ? 'You froze to death.' : cause === 'air' ? 'The air ran out.' : cause === 'stag' ? 'A stag ran you down.' : 'You did not make it.'}</p>
     <p>Survived to day ${s.world.day} · ${s.stats.kills} zombies killed</p>
     ${DEATH_TEXT[death]}
     ${DEATH_BUTTONS[death]}</div>`);
@@ -112,7 +114,7 @@ export function showDeath(cause) {
   on('d-hard', () => {                     // Hard: last save, minus half of every supply
     const last = loadLocal();
     if (last) { const inv = last.inv; for (const k of [...Object.keys(ITEMS), 'ammo']) if (typeof inv[k] === 'number') inv[k] = Math.floor(inv[k] / 2);
-      try { localStorage.setItem('deadground.save', JSON.stringify(last)); } catch {} }
+      try { localStorage.setItem('lastbreath.save', JSON.stringify(last)); } catch {} }
     location.reload();
   });
   if (death === 'permadeath') clearLocal();
@@ -163,8 +165,12 @@ export function updateHUD(dt) {
     const f = Math.max(0, Math.min(1, k === 'hp' ? st.hp / st.maxHp : (st[k] ?? 100) / 100)), g = gEls[k];
     g.style.setProperty('--v', (f * 100) + '%'); g.classList.toggle('low', f < (k === 'hp' ? 0.25 : 0.2));
     if (k === 'stamina' || k === 'warmth') g.classList.toggle('full', f > 0.99);
+    if (k === 'air') g.classList.toggle('full', f > 0.99 && !(G.airZone > 0));
     if (k === 'hunger' || k === 'thirst') g.classList.toggle('ok', f > 0.6);
     if (k === 'hp') { const n = Math.ceil(st.hp); if (g._n !== n) { g._n = n; g.lastChild.textContent = n; } }
+    if (k === 'air') {   // THE LAST BREATH: the air readout, with what your mask is running on
+      const n = Math.round(st.air ?? 100), a = G.air?.status?.(), fs = a ? (a.tank > 0 ? 'O2 TANK' : a.filter > 0 ? 'FILTER ' + Math.floor(a.filter * 240 / 60) + ':' + String(Math.floor(a.filter * 240 % 60)).padStart(2, '0') : a.mask ? 'NO FILTER' : 'NO MASK') : '';
+      const label = 'AIR · ' + fs; if (g._n !== n) { g._n = n; g.querySelector('b').textContent = n + '%'; } if (g._l !== label) { g._l = label; g.querySelector('em').textContent = label; } }
   }
   $('portrait').style.setProperty('--hp-p', (st.hp / st.maxHp * 100) + '%');
   $('portrait').classList.toggle('low', st.hp / st.maxHp < 0.25);
@@ -189,7 +195,7 @@ function mapImage() {
   for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
     const h = heightAt((i + 0.5) / S * WORLD_SIZE - WORLD_SIZE / 2, (j + 0.5) / S * WORLD_SIZE - WORLD_SIZE / 2);
     const wx = (i + 0.5) / S * WORLD_SIZE - WORLD_SIZE / 2, wz = (j + 0.5) / S * WORLD_SIZE - WORLD_SIZE / 2, bm = G.biomeAt ? G.biomeAt(wx, wz) : {};
-    const col = h < WATER - 1.2 ? [44, 110, 160] : h < WATER ? [70, 170, 190] : bm.snow > 0.45 && h > 14 ? [228, 236, 244] : bm.city > 0.6 ? [104, 110, 118] : h < WATER + 0.9 ? [214, 196, 140] : bm.swamp > 0.5 ? [78, 104, 56] : h > 46 ? [150, 144, 136] : h > 30 ? [86, 128, 70] : [96, 150, 72];
+    const col = h < WATER - 1.2 ? [58, 82, 92] : h < WATER ? [86, 110, 112] : bm.city > 0.6 ? [96, 92, 90] : h < WATER + 0.9 ? [150, 136, 112] : h > 46 || bm.ridge > 0.6 && h > 30 ? [110, 92, 80] : bm.dust > 0.5 ? [178, 150, 108] : h > 30 ? [128, 112, 80] : [142, 126, 88];   // THE LAST BREATH: ash, dust and dead grass
     const o = (j * S + i) * 4; img.data[o] = col[0]; img.data[o + 1] = col[1]; img.data[o + 2] = col[2]; img.data[o + 3] = 255;
   }
   c.putImageData(img, 0, 0);

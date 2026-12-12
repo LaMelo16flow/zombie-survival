@@ -37,7 +37,8 @@ const M = c => mats[c] || (mats[c] = toon(c));
 const VC = toon(0xffffff, { vertexColors: true });
 const B = (w, h, d, x, y, z, c) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c);
 export const multi = [];   // buildings with upper floors, for hiding
-export const houses = [];         // v0.49: one-storey houses with rooms, for the indoor camera
+export const houses = [];
+export const roofs = [];          // THE LAST BREATH: { x, z, hw, hd, objs } — hidden while you're inside (Shelter 9)         // v0.49: one-storey houses with rooms, for the indoor camera
 
 /* ---------- Furniture you can search ---------- */
 const FURN = {
@@ -177,5 +178,8 @@ export function updateInteriors() {
     b.roof.visible = !inside;
     for (const c of b.g1.children) if (c !== b.roof) c.visible = !inside || up;
   }
+  G.camBox = null;
+  for (const r of roofs) { const inside = Math.abs(P.x - r.x) < r.hw + 0.3 && Math.abs(P.z - r.z) < r.hd + 0.3; for (const o of r.objs) o.visible = !inside;
+    if (inside && Math.abs(P.x - r.x) < r.hw && Math.abs(P.z - r.z) < r.hd) G.camBox = r; }   // keep the camera under the shelter's ceiling
   G.indoors = indoors;
 }

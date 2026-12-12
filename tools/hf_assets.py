@@ -25,6 +25,7 @@ SPACES = {
 
 # Keeps every image in the game's anime cel-shaded look.
 STYLES = {
+    "real": "seamless tileable photographic texture, top-down, realistic, high detail, no text, of: ",   # realistic cast (v0.51+)
     "texture": "seamless tileable texture, top-down, anime cel-shaded style, flat colors, clean shapes, no text, of: ",
     "icon": "game item icon, centered, plain white background, anime cel-shaded style, bold outline, flat colors, no text, of: ",
     "sky": "wide panoramic sky background, anime cel-shaded style, painted clouds, no text, of: ",

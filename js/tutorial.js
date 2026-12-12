@@ -16,7 +16,7 @@ const STEPS = [
   { id: 'jump', text: T ? 'Tap <b>JUMP</b> to jump. Next to a fence, crate or car it vaults over or climbs up.' : 'Press <b>Space</b> to jump. Next to a fence, crate or car it vaults over or climbs up. Roll is now <b>Ctrl</b>.', done: () => G.player.air || !!G.player.mantle },
   { id: 'look', text: T ? 'Drag on the <b>right side</b> of the screen to look around.' : '<b>Click</b> the game, then move the mouse to look around.', done: () => Math.abs(input.lookX) > 2 },
   { id: 'loot', text: 'Walk up to crates, cupboards and fridges and press ' + (T ? '<b>USE</b>' : '<b>E</b>') + ' to search them.', ev: 'looted' },
-  { id: 'fight', text: 'Zombies! Hit them with ' + (T ? '<b>HIT</b>' : '<b>F</b> or left click') + '. You turn to the closest one automatically.', ev: 'zombieKilled' },
+  { id: 'fight', text: 'The Burned! Hit them with ' + (T ? '<b>HIT</b>' : '<b>F</b> or left click') + '. You turn to the closest one automatically.', ev: 'zombieKilled' },
   { id: 'bag', text: 'Open your backpack ' + (T ? 'from the <b>hub</b> (grid button, top right)' : 'with <b>I</b>, or the hub with <b>Tab</b>') + ' to eat, drink and heal. Keep the food and water rings full.', ev: 'bagOpened' },
   { id: 'gather', text: 'Chop trees and break rocks (' + (T ? 'USE' : 'E') + ') to get wood and stone.', ev: 'gathered' },
   { id: 'craft', text: 'Open crafting ' + (T ? 'in the <b>hub</b>' : 'with <b>C</b>') + ' to make bandages, weapons and more.', ev: 'crafted' },
@@ -31,7 +31,7 @@ const STEPS = [
 const GUIDE = [
   { title: 'First steps 1/5', text: 'Search the nearest house for supplies', ev: 'looted',
     target: () => nearest(interactables.filter(it => { try { return /^(Search|Open|Check)/.test(typeof it.label === 'function' ? it.label() : it.label); } catch { return false; } }).map(it => it.getPos ? it.getPos() : it)) },
-  { title: 'First steps 2/5', text: 'A lone zombie is shambling nearby. Take it down', ev: 'zombieKilled', start: () => {
+  { title: 'First steps 2/5', text: 'A lone Hollow is shambling nearby. Take it down', ev: 'zombieKilled', start: () => {
       const P = G.player.pos, a = G.player.rot + (Math.random() - 0.5); const z = spawnZombie(P.x + Math.sin(a) * 24, P.z + Math.cos(a) * 24, 'walker', { state: 'wander' }); guideZ = z; },
     target: () => guideZ?.alive ? guideZ.pos : null },
   { title: 'First steps 3/5', text: 'Open your backpack and eat or drink something', ev: 'bagOpened', target: () => null },

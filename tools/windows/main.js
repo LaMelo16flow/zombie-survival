@@ -1,13 +1,13 @@
-// Dead Ground for Windows: a small Electron window around the browser game.
+// The Last Breath for Windows: a small Electron window around the browser game.
 // The game files are served from app://game/ so ES modules load like on the web.
-// Saves use the page's localStorage, which Electron keeps on disk in %APPDATA%\Dead Ground.
+// Saves use the page's localStorage, which Electron keeps on disk in %APPDATA%\The Last Breath.
 const { app, BrowserWindow, protocol, net, Menu, shell } = require('electron');
 const path = require('path');
 const { pathToFileURL } = require('url');
 
 const GAME = path.join(__dirname, 'game');
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
-app.setName('Dead Ground');
+app.setName('The Last Breath');
 
 app.whenReady().then(() => {
   protocol.handle('app', req => {
@@ -19,7 +19,7 @@ app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
   const win = new BrowserWindow({
     width: 1280, height: 720, minWidth: 800, minHeight: 450, backgroundColor: '#000000',
-    title: 'Dead Ground', icon: path.join(GAME, 'icons', 'icon-512.png'), autoHideMenuBar: true,
+    title: 'The Last Breath', icon: path.join(GAME, 'icons', 'icon-512.png'), autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, sandbox: true, backgroundThrottling: false },
   });
   // Links to other sites open in the normal browser, not inside the game window.

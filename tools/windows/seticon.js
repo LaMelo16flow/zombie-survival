@@ -1,4 +1,4 @@
-// Puts the game icon into DeadGround.exe:  node seticon.js <exe> <ico>
+// Puts the game icon into LastBreath.exe:  node seticon.js <exe> <ico>
 // Uses resedit (pure JavaScript), so the build needs no Wine.
 const fs = require('fs');
 const ResEdit = require('resedit');

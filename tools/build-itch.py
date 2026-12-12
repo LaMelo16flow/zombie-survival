@@ -1,4 +1,4 @@
-# Builds the itch.io upload:  python3 tools/build-itch.py   →  dist/deadground-<version>-itch.zip
+# Builds the itch.io upload:  python3 tools/build-itch.py   →  dist/lastbreath-<version>-itch.zip
 # Upload it on itch.io as an HTML game ("This file will be played in the browser"), viewport 1280x720,
 # with "Fullscreen button" and "Mobile friendly" (landscape) ticked.
 # itch.io refuses HTML5 zips with more than 1000 files, so the script stops if the game ever gets that big.
@@ -19,7 +19,7 @@ for d in KEEP_DIRS:
 if len(files) > 1000:
     raise SystemExit(f'{len(files)} files: itch.io allows at most 1000 in an HTML5 zip.')
 os.makedirs('dist', exist_ok=True)
-out = f'dist/deadground-{ver}-itch.zip'
+out = f'dist/lastbreath-{ver}-itch.zip'
 with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
     for f in sorted(files):
         z.write(f, f.replace(os.sep, '/'))

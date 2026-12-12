@@ -5,19 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1b1624">
-<title>Dead Ground — Zombie Survival</title>
+<title>THE LAST BREATH</title>
 <link rel="icon" href="icons/favicon-32.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Dead Ground">
+<meta name="apple-mobile-web-app-title" content="The Last Breath">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="preload" href="assets/fonts/dela-gothic-one.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/ui-v3.css">
+<link rel="stylesheet" href="css/ui-v5.css">
 </head>
 <body>
 <canvas id="game"></canvas>
+<!-- THE LAST BREATH: the gas-mask visor (fog and cracks are set by air.js) -->
+<div id="visor"><svg class="crack" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true"><path d="M1000 60 L930 120 L905 110 L860 170 L820 160 L790 230 M905 110 L890 60 M860 170 L880 230 L850 290 M820 160 L770 180"/><path d="M0 520 L70 470 L95 485 L140 430 L120 400 M95 485 L150 520 L170 580 M140 430 L190 420"/></svg></div>
 
 <!-- HUD -->
 <div id="hud" class="hidden">
@@ -42,8 +45,8 @@
 
 <!-- Title screen -->
 <div id="title" class="screen">
-  <div class="logo"><h1>Dead<br>Ground<span>.</span></h1></div>
-  <p class="sub">An open world after the end. Survive, build a faction, and decide what kind of world comes next.</p>
+  <div class="logo"><h1>The Last<br>Breath<span>.</span></h1></div>
+  <p class="sub">The air is running out. Every breath has a price, every choice leaves a mark, and what humanity becomes is up to you.</p>
   <div class="menu">
     <div id="title-extra"></div>
     <button id="btn-new">New game</button>

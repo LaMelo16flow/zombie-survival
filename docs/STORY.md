@@ -1,0 +1,115 @@
+# THE LAST BREATH — story and world plan
+
+Built from `docs/THE-LAST-BREATH-bible.md` (Melo's story bible). The bible is the source of truth; this file records the details I added to make it playable, so later chapters stay consistent. Anything marked **open** is still Melo's call.
+
+Decisions so far (Melo, Dec 10): rename the game to THE LAST BREATH; oxygen and masks; orange sky and ash storms; zombies become the Burned; the bible's factions and people; a whole new map; start in the underground shelter; old saves don't carry over (a fresh game); text only for character lines for now; first- and third-person with a toggle. Story first: the Prologue and Chapters 1–2 playable, then the rest.
+
+---
+
+## 1. World foundation
+
+### The collapse (timeline)
+- **Year 0, "the Day the Sky Died".** Over about two weeks, the air thins across whole regions. The sky turns orange, the sun weakens to a copper disc, and ash storms roll over the cities. Outside protected spaces, people suffocate or start to burn.
+- **Weeks 1–3.** Emergency broadcasts: "Remain indoors. Preserve oxygen. Do not approach exposed individuals." Hospitals fill, then fall silent. People seal themselves into basements, metro stations, factories and the public emergency shelters built under the city decades ago.
+- **Month 2.** The broadcasts become distorted loops, then stop. The first organised groups form around anything that makes or stores air: hospital oxygen plants, an industrial air-separation works, scuba and welding supply stores.
+- **Year 1–2 (now).** Air is the currency. Four powers have grown out of the chaos (part 3). The game starts about two years after the collapse.
+
+### The air
+- Breathable air still exists in **pockets**: low valleys after rain, sealed buildings, near the few working oxygen plants, and deep underground.
+- Outside, the air is thin and toxic. Without a mask a person lasts minutes. A mask with a **filter** makes outside air breathable for a while; a sealed mask with an **oxygen tank** works even in the worst zones and in ash storms.
+- **In the game:** an Air meter. It drains outside unless your mask has a working filter; it drains much faster in red zones and ash storms unless you have a tank. Safe places (Greyhaven, sealed buildings, the shelter once restarted) refill it. Filters and tanks are found, crafted (filters) or traded.
+
+### The Burned
+The catastrophe changed some of the people it didn't kill. Burned skin, cracked flesh glowing faintly where it splits, laboured breathing that you can hear before you see them.
+- **Hollow** — slow, aggressive, deadly in groups. (In the game: walkers.)
+- **Runners** — fast hunters that track by sound. (runners)
+- **Brutes** — huge, smash barricades. (brutes, riot)
+- **Watchers** — patient; they stand still at a distance, follow you, and attack when you're hurt or busy. (new)
+- **Colossals** — very rare, enormous. (bosses)
+- **Remnants** — Burned who keep fragments of who they were. They hesitate, repeat words, return to the same places. Not hostile at first. Central to the mystery. (new, Chapter 7, with hints from Chapter 1)
+
+**The mystery (not revealed early):** the catastrophe started at **Eden**, an underground atmospheric research complex (Project EDEN) built to make sealed cities self-sufficient. An experiment meant to "scrub" the upper atmosphere ran away. Some of the Ascension's founders worked on it. Mara's Haven was founded by people who **suspected** Eden's role and kept quiet to avoid panic; that is why the radio voice in Chapter 1 says "Do not trust Haven. They know what happened."
+
+---
+
+## 2. The new map
+
+One map, about 1.8 km square like the old one, rebuilt around the city where the story starts.
+
+| Area | What it is | Chapter |
+|---|---|---|
+| **Shelter 9** | The public emergency shelter under the city where you wake up. Interior level: dormitory, air plant room, sealed doors, a ramp to the surface. | Prologue |
+| **The Ruins (Ashford city)** | Ruined downtown: collapsed towers, burnt cars, a flooded metro entrance, ash drifts. Dense Burned. Mostly red air. | 1 |
+| **Greyhaven** | About 40 survivors in a sealed industrial laundry and its yard, with a working air scrubber and a wall of shipping containers. Mara Voss leads. | 2 |
+| **St. Agnes Hospital** | Abandoned hospital, oxygen plant in the basement. | 3 |
+| **Iron Order — Station Kilo** | Fortified oxygen station on the ridge, soldiers, searchlights. | 4, 6 |
+| **Ash Walker market (the Overpass)** | Raider/trader town built on a broken highway overpass. Rook. | 4 |
+| **Ascension — the Glasshouse** | Sealed greenhouse lab outside the city. Silas Venn. | 4, 7 |
+| **Blackmoor Works** | Abandoned industrial settlement: your own home. | 5 |
+| **The Great Air Plant** | The big oxygen facility everyone fights over. | 6 |
+| **Eden** | Sealed entrance in the hills, closed until late game. | 8 |
+| Wilds | Dead forest, dust flats, a dry riverbed, small farms and gas stations between places. | all |
+
+The orange sky, weaker sunlight and ash storms are on the whole map. Air zones: green near Greyhaven and the Glasshouse, yellow in most of the wilds, red in the Ruins and around the Great Air Plant.
+
+---
+
+## 3. People in the first chapters
+
+- **You** — no name until you choose one. Woke in Shelter 9 with no memory of the last days before the seal. (Open later: why you were there.)
+- **Elias** (about 30) — scavenger and Greyhaven's best outside runner. Suspicious, quick, protective, guarded. Lost his sister **Anna** (19) three months ago on a supply run to St. Agnes. He saves you in the Ruins because you were heading the same way he was, not out of kindness, and he tells you so.
+- **Mara Voss** (50s) — leader of Greyhaven (the Haven). Former city engineer, kept the scrubber running. Compassionate, not soft. Carries the secret about Eden.
+- **Dr. Imani Okoye** (40s) — Greyhaven's doctor; argues for taking in strangers.
+- **Teodor "Ted" Brandt** (60s) — runs Greyhaven's stores; thinks Mara gives away too much air. The first voice of dissent.
+- **Jun** (16) — the radio kid; picks up the other voice that warns about Haven.
+- **The Warning Voice** — an unknown broadcaster: "Do not trust Haven. They know what happened." (Later: a former Haven member who left; who exactly is open.)
+- Leaders met in Chapter 4: **Commander Viktor Hale** (Iron Order), **Rook** (Ash Walkers), **Dr. Silas Venn** (Ascension).
+
+Every important person has: a few traits, a goal, a fear, a relationship score with you and with each other, and a memory list of things you did that they saw or heard about.
+
+---
+
+## 4. Prologue and Chapters 1–2 (first playable part)
+
+### Prologue — The Day the Sky Died (about 1 minute, no control)
+Black screen, the emergency broadcast over a crackling radio. Short cinematic shots: the orange sky over the city, ash falling on cars, a sealed door closing. The broadcast distorts and stops. Title: THE LAST BREATH.
+
+### Chapter 1 — The Stranger
+1. **Wake.** You wake on a cot in Shelter 9's dormitory. Red emergency light. The air alarm is beeping; the Air meter is low and falling (the shelter's air plant has failed).
+2. **Find what you need.** Search lockers: a damaged mask, a flashlight, a few supplies, a note from whoever left. A radio in the control room picks up two transmissions:
+   - Greyhaven: "...Haven Station... we have air. Follow the river road east..."
+   - The Warning Voice: "Do not trust Haven. They know what happened."
+3. **Choice — the air plant.** You can try to restart the shelter's air plant (costs time and air; if it works, Shelter 9 becomes a safe place you can return to) or leave straight away.
+4. **The surface.** The ramp opens onto the Ruins. First look at the orange sky. Teach the Air meter and the mask filter.
+5. **The Burned.** First Hollow. Then too many. A Runner tracks you.
+6. **Rescued by Elias.** At your lowest point, Elias drops in, kills the Runner and drags you into a sealed bus. He questions you before he trusts you. **Choice:** tell him the truth (you don't remember), lie (say you're from another settlement), or say nothing. He remembers what you chose.
+7. **Run to Greyhaven** with Elias through the Ruins (a guided escort; he tells you about the air, the Burned and the factions only if you ask).
+
+### Chapter 2 — The Living
+1. **Greyhaven.** Mara meets you at the gate. The settlement votes on whether to take you in; Ted is against, Dr. Okoye for. Your answer to Elias in Chapter 1 changes what he says at the vote.
+2. **Life in Greyhaven.** Talk to people; small jobs (fix a scrubber filter, bring water, help Okoye). Each builds trust with someone.
+3. **Elias's sister.** Elias tells you about Anna, last seen heading to St. Agnes Hospital. This opens the hook for Chapter 3.
+4. **Choice — the air ration.** Stores are low. Ted wants to cut rations for newcomers (you included); Mara wants to share equally; Elias wants to send a run to the hospital now. Whoever you back remembers it, and so do the others.
+5. **The radio.** Jun picks up the Warning Voice again, closer. **Choice:** tell Mara, keep it to yourself, or ask Elias. This plants the first seed of the Eden mystery.
+6. **End of Chapter 2:** a run to St. Agnes is planned (Chapter 3).
+
+### Consequences tracked from the start
+- Shelter 9 restarted or not (a safe place later; someone else may move in if you leave it running).
+- What you told Elias (trust, and how he speaks for you at the vote).
+- Who you backed on the air ration (Mara, Ted or Elias).
+- What you did with the Warning Voice.
+These feed later chapters and the World's Memory at the end.
+
+---
+
+## 5. Systems the story needs (build order)
+1. Rename to THE LAST BREATH; new title screen and Prologue cinematic.
+2. Orange sky, weak sun, ash particles; ash storm weather.
+3. Air meter, masks, filters, oxygen tanks; air zones on the map.
+4. The Burned: new skins and names; Watchers; Remnant hints.
+5. The new map: Shelter 9 interior, the Ruins, Greyhaven, the wilds; the other places as shells for later chapters.
+6. Story engine: chapters, scenes, choices, people with memories and relationships (reuse and extend the current story, factions and NPC systems).
+7. Chapters 1–2 content.
+8. First/third-person toggle.
+
+**Open (for Melo):** what the player's own backstory is; who the Warning Voice is; whether Anna is alive (the bible says her fate must not be fixed: it will depend on the world state when you reach her).

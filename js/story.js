@@ -256,7 +256,7 @@ export function openJournal() {
 let checkT = 0;
 export const storySystem = {
   init() {
-    G.story = { offerWork, log }; G.openJournal = openJournal;
+    G.story = { offerWork, log }; if (!G.save.lb) G.openJournal = openJournal;
     addTouchButton('LOG', 'journal', true);
     G.on('newDay', () => { if (S().flags.hordeUntil && day() >= S().flags.hordeUntil) { delete G.save.world.mods.density; delete S().flags.hordeUntil; } });
     G.on('leaderKilled', f => log(`Killed ${FACTIONS[f].leader}, leader of ${FACTIONS[f].name}.`));
@@ -266,11 +266,12 @@ export const storySystem = {
     G.on('robbed', n => log(`Robbed a survivor named ${esc(n.name)}.`));
   },
   update(dt) {
-    if (pressed('journal')) openJournal();
+    if (pressed('journal')) (G.openJournal || openJournal)();
     // the doctor heals you when she is close
     const doc = members().find(n => n.data.special === 'doctor');
     if (doc && Math.hypot(doc.pos.x - G.player.pos.x, doc.pos.z - G.player.pos.z) < 6) { const s = G.save.stats; s.hp = Math.min(s.maxHp, s.hp + dt * 1.5); }
     checkT -= dt; if (checkT > 0) return; checkT = 0.5;
+    if (G.save.lb) return;   // THE LAST BREATH runs its own story (breath.js); this is the old Dead Ground story
     const ch = chapter(); if (ch > (S().chapter || 1)) { S().chapter = ch; G.banner?.(CHAPTERS[ch], 'CHAPTER ' + ch, 4); }
     for (const E of EVENTS) if (!S().done[E.id] && E.when()) { S().done[E.id] = day(); G.narrateNext = true; E.run(); G.narrateNext = false; return; }
     for (const E of ENDINGS) if (!S().endings.includes(E.id) && E.when()) { showEnding(E); return; }

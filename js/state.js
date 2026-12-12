@@ -18,7 +18,8 @@ export function newSave(name = 'Survivor') {
     version: VERSION,
     created: new Date().toISOString(),
     difficulty: 'normal',
-    player: { name, x: 0, z: 0, rot: 0, look: null, perk: null },
+    player: { name, x: 30, z: 202, rot: Math.PI,   // THE LAST BREATH: you come out of Shelter 9's door
+      look: null, perk: null },
     skills: {},
     missions: { active: [], done: [], tracked: null, chain: {} },
     stats: { hp: 100, maxHp: 100, hunger: 90, thirst: 90, stamina: 100, kills: 0, xp: 0, level: 1, points: 0, warmth: 100 },

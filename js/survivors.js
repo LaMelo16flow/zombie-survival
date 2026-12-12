@@ -71,7 +71,7 @@ export const tierName = p => p.bond < 0 ? 'Distrustful' : TIERS[tierOf(p.bond)][
 const OUTPOST = [
   { name: 'Shelter',          cost: { wood: 4, cloth: 2 },          tier: 1, does: 'a dry place to sleep' },
   { name: 'Fire and stash',   cost: { wood: 3, scrap: 2 },          tier: 1, does: 'they start gathering, and share it with you' },
-  { name: 'Wall',             cost: { wood: 8, scrap: 4 },          tier: 2, does: 'zombies can\'t rise inside; a safe place' },
+  { name: 'Wall',             cost: { wood: 8, scrap: 4 },          tier: 2, does: 'the Burned can\'t rise inside; a safe place' },
   { name: 'Workshop & garden', cost: { scrap: 6, wood: 4, fuel: 1 }, tier: 2, does: 'doubles what they make and opens trading' }
 ];
 

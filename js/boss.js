@@ -106,7 +106,7 @@ const REWARDS = {
     return 'Military armour, a rifle, 30 bullets and 6 metal bars. The fort is quiet now.'; },
   zero: inv => { inv.meds += 5; inv.metal = (inv.metal || 0) + 4; G.save.world.mods.zHp = (G.save.world.mods.zHp || 1) * 0.85;
     G.save.story.flags.zeroDead = true;
-    return '5 medkits and 4 metal bars. With Patient Zero dead, every zombie feels a little weaker (−15% health).'; }
+    return '5 medkits and 4 metal bars. With Patient Zero dead, every Burned feels a little weaker (−15% health).'; }
 };
 
 export const bossSystem = {

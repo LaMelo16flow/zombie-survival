@@ -21,7 +21,7 @@ export const SKILLS = {
   blunt:    { name: 'Blunt & axe', desc: '+5% damage with bat, sledgehammer, axe and fists per level' },
   aiming:   { name: 'Aiming', desc: '+5% gun and crossbow damage per level' },
   fitness:  { name: 'Fitness', desc: '-4% stamina used per level' },
-  sneaking: { name: 'Sneaking', desc: 'Zombies notice you 4% later per level' },
+  sneaking: { name: 'Sneaking', desc: 'The Burned notice you 4% later per level' },
   carpentry:{ name: 'Carpentry', desc: '+8% health for things you build per level' },
   cooking:  { name: 'Cooking', desc: '+6% from food per level' },
   firstaid: { name: 'First aid', desc: '+8% healing and faster wound healing per level' },
@@ -58,7 +58,7 @@ export const TRAITS = {
   strong:      { name: 'Strong', cost: 4, desc: '+15% melee damage', no: ['weak'] },
   athletic:    { name: 'Athletic', cost: 6, desc: 'Sprinting uses 25% less stamina', no: ['unfit'] },
   fastlearner: { name: 'Fast learner', cost: 6, desc: '+30% skill XP', no: ['slowlearner'] },
-  keen:        { name: 'Keen hearing', cost: 4, desc: 'Zombies within 18 m show as a warning', no: [] },
+  keen:        { name: 'Keen hearing', cost: 4, desc: 'The Burned within 18 m show as a warning', no: [] },
   lucky:       { name: 'Lucky', cost: 4, desc: 'More finds when looting', no: [] },
   outdoorsman: { name: 'Outdoorsman', cost: 2, desc: 'Never gets wet or cold from rain', no: [] },
   thickskin:   { name: 'Thick skinned', cost: 6, desc: 'Hits wound you 40% less often', no: ['thinskin'] },
@@ -76,7 +76,7 @@ export const TRAITS = {
   hearty:      { name: 'Hearty appetite', cost: -4, desc: 'Gets hungry 25% faster', no: ['lighteater'] },
   restless:    { name: 'Restless sleeper', cost: -2, desc: 'Gets tired 30% faster', no: ['wakeful'] },
   sickly:      { name: 'Prone to illness', cost: -4, desc: 'Wounds infect 50% more often', no: [] },
-  clumsy:      { name: 'Clumsy', cost: -2, desc: 'Zombies notice you 15% sooner', no: [] },
+  clumsy:      { name: 'Clumsy', cost: -2, desc: 'The Burned notice you 15% sooner', no: [] },
 };
 export const traitPoints = (occ, traits) => (OCCUPATIONS[occ]?.pts || 0) - traits.reduce((s, t) => s + (TRAITS[t]?.cost || 0), 0);
 const has = t => (G.save?.player?.traits || []).includes(t);

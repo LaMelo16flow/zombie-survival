@@ -204,7 +204,7 @@ export const missionSystem = {
     checkT -= dt;
     if (checkT <= 0) { checkT = 0.4; for (const m of [...M().active]) tick(m); }
     const m = trackedMission(), gd = !m && G.guide, t = m ? targetOf(m) : gd?.target?.() || null;   // v0.49: the first-steps guide uses the same panel and beacon
-    beacon.visible = !!t;
+    beacon.visible = !!t && Math.hypot(G.player.pos.x - t.x, G.player.pos.z - t.z) > 7;   // hide the light pillar once you're there (it stood in the middle of dialogue shots)
     if (t) { beacon.position.set(t.x, heightAt(t.x, t.z) + 60, t.z); beacon.material.opacity = 0.25 + Math.sin(G.time * 3) * 0.1; }
     const dist = t ? ` · ${Math.round(Math.hypot(G.player.pos.x - t.x, G.player.pos.z - t.z))} m` : '';
     const html = m ? `<b>${m.title}</b><span>${objectiveText(m)}${dist}</span>` : gd ? `<b>${gd.title}</b><span>${gd.text}${dist}</span>` : '';

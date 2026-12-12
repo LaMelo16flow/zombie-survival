@@ -298,3 +298,19 @@ body.pz-keen::after { content: 'You hear something nearby'; position: fixed; lef
 .cc-jobs button.on small { color: var(--paper); opacity: .85; }
 .cc-points { position: sticky; top: -4px; z-index: 1; background: var(--paper); padding: 6px 0; margin: 0 0 6px; border-bottom: 2px solid var(--ink); }
 .cc-own { display: grid; place-items: center; background: var(--paper2); color: var(--ink); font-weight: 800; }
+
+/* THE LAST BREATH: running out of air darkens the edges of the screen */
+body.air-low #hurt { opacity: 1 !important; background: radial-gradient(ellipse at center, transparent 45%, rgba(40, 10, 0, .75) 100%) !important; transition: opacity .6s; }
+
+/* THE LAST BREATH: the prologue's captions over the dying city */
+body.lb-pro #hud, body.lb-pro #touch { opacity: 0 !important; pointer-events: none; }
+#lb-cap { position: fixed; left: 0; right: 0; bottom: 16vh; text-align: center; color: #f3e6d4; font: 600 clamp(18px, 2.6vw, 30px)/1.35 var(--ui, sans-serif); text-shadow: 0 2px 8px #000, 0 0 2px #000;
+  opacity: 0; transition: opacity .9s; pointer-events: none; z-index: 40; padding: 0 8vw; }
+#lb-cap.on { opacity: 1; }
+#lb-cap small { display: block; font-size: .5em; letter-spacing: .3em; color: #ff8a4a; margin-bottom: .4em; }
+#lb-cap.radio span { font-family: ui-monospace, monospace; letter-spacing: .04em; }
+#lb-cap.title { bottom: 42vh; }
+#lb-cap.title b { font: 400 clamp(40px, 8vw, 96px)/1 var(--display, serif); letter-spacing: .02em; color: #fff3e4; }
+@media (prefers-reduced-motion: reduce) { #lb-cap { transition: none; } }
+#lb-skip { position: fixed; right: 18px; bottom: 18px; z-index: 41; }
+#lb-skip[hidden] { display: none; }

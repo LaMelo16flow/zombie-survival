@@ -8,12 +8,12 @@ import { clamp, lerp } from './util.js';
 export const HOURS_PER_SEC = 24 / (12 * 60);
 
 const C = h => new THREE.Color(h);
-const SKY = {   // [top, horizon]
-  night: [C(0x0b1236), C(0x2a3170)], dawn: [C(0x6a8fd8), C(0xffb38a)],
-  day: [C(0x3d8ef0), C(0xc4ecff)], dusk: [C(0x5a5fb0), C(0xff9a6a)]
+const SKY = {   // [top, horizon] — THE LAST BREATH: the sky died orange; nights are a dark rust, not blue
+  night: [C(0x0e0605), C(0x2c120b)], dawn: [C(0x5a2414), C(0xd8622a)],
+  day: [C(0x9a5a3a), C(0xcf9e74)], dusk: [C(0x4a160c), C(0xc8401c)]
 };
 const top = new THREE.Color(), hor = new THREE.Color(), tmp = new THREE.Color();
-const SUN_DAY = C(0xfff2d9), SUN_DUSK = C(0xffa060), MOON = C(0x8fa6ff);
+const SUN_DAY = C(0xffc58a), SUN_DUSK = C(0xff7a3a), MOON = C(0xc08a6a);   // a weak copper sun
 let flash;
 G.sunDir = new THREE.Vector3(0.4, 0.8, 0.3);
 
@@ -38,7 +38,7 @@ export const dayNight = {
     w.hour += dt * HOURS_PER_SEC;
     if (w.hour >= 24) { w.hour -= 24; w.day++; G.emit?.('newDay', w.day); }
     if (w.hour >= 6 && w.hour - dt * HOURS_PER_SEC < 6) G.banner?.('Day ' + w.day, 'DAWN');
-    if (w.hour >= 20 && w.hour - dt * HOURS_PER_SEC < 20) { G.banner?.('Night falls', 'THE DEAD GROW BOLDER'); G.sfx?.night(); }
+    if (w.hour >= 20 && w.hour - dt * HOURS_PER_SEC < 20) { G.banner?.('Night falls', 'THE BURNED GROW BOLDER'); G.sfx?.night(); }
     const h = w.hour;
     const light = clamp(Math.sin(((h - 6) / 14) * Math.PI) * 1.4, 0, 1);          // 0 night … 1 noon
     const dawn = clamp(1 - Math.abs(h - 6.3) / 1.4, 0, 1), dusk = clamp(1 - Math.abs(h - 19.3) / 1.5, 0, 1);
@@ -55,26 +55,27 @@ export const dayNight = {
     const bm = G.bloodMoon?.() || 0;
     if (bm > 0) { top.lerp(C(0x300606), bm * 0.85); hor.lerp(C(0x8c1c10), bm * 0.8); }
     G.scene.fog.color.copy(hor);
-    G.scene.fog.near = lerp(25, 60, light) * (1 - Wt.fog * 0.85); G.scene.fog.far = lerp(130, 260, light) * (1 - Wt.fog * 0.65 - Wt.overcast * 0.15);
+    const haze = 0.82;   // the air itself is thick: the horizon is always closer than before
+    G.scene.fog.near = lerp(20, 45, light) * haze * (1 - Wt.fog * 0.85); G.scene.fog.far = lerp(110, 220, light) * haze * (1 - Wt.fog * 0.65 - Wt.overcast * 0.15);
     // sun arcs across the sky; at night a blue moon light takes over (anime nights are blue, not black)
     const t = ((h - 6) / 12) * Math.PI, isDay = h > 5.5 && h < 20.5;
     if (isDay) G.sunDir.set(Math.cos(t) * 0.8, Math.max(0.12, Math.sin(t)), 0.35).normalize();
     else { const tm = (((h + 18) % 24 - 6) / 12) * Math.PI; G.sunDir.set(Math.cos(tm) * 0.7, Math.max(0.25, Math.sin(tm)), -0.3).normalize(); }
     G.sun.color.copy(isDay ? tmp.copy(SUN_DAY).lerp(SUN_DUSK, Math.max(dawn, dusk)) : tmp.copy(MOON).lerp(C(0xff6a5a), bm * 0.7));
-    G.sun.intensity = (isDay ? 0.5 + light * 2.1 : 0.9) * (1 - Wt.overcast * 0.55);
-    G.hemi.color.copy(top).lerp(C(0xffffff), 0.5); G.hemi.groundColor.copy(isDay ? C(0x4a5a2a) : C(0x1a2040));
+    G.sun.intensity = (isDay ? 0.45 + light * 1.45 : 0.7) * (1 - Wt.overcast * 0.55);   // weaker sunlight
+    G.hemi.color.copy(top).lerp(C(0xfff0e0), 0.45); G.hemi.groundColor.copy(isDay ? C(0x4a3a22) : C(0x1c0e0a));
     G.hemi.intensity = (0.75 + light * 0.25) * (1 - Wt.overcast * 0.3) + Wt.flash * 2.5;
     if (G.sky) {
       const u = G.sky.mat.uniforms;
       u.top.value.copy(top); u.horizon.value.copy(hor); u.sunDir.value.copy(G.sunDir);
-      u.sunCol.value.copy(isDay ? tmp.copy(SUN_DAY).lerp(SUN_DUSK, Math.max(dawn, dusk)) : tmp.copy(C(0xdfe6ff)).lerp(C(0xff3b2e), bm)); u.sunVis.value = (isDay ? 1 : 0.6) * (1 - Wt.overcast);
-      G.sky.cMat.emissive.copy(hor).multiplyScalar(0.55); G.sky.cMat.color.setScalar((0.35 + light * 0.65) * (1 - Wt.overcast * 0.45));
+      u.sunCol.value.copy(isDay ? tmp.copy(SUN_DAY).lerp(SUN_DUSK, Math.max(dawn, dusk)) : tmp.copy(C(0xe0a080)).lerp(C(0xff3b2e), bm)); u.sunVis.value = (isDay ? 0.75 : 0.4) * (1 - Wt.overcast);
+      G.sky.cMat.emissive.copy(hor).multiplyScalar(0.55); G.sky.cMat.color.setRGB(0.82, 0.72, 0.6).multiplyScalar((0.35 + light * 0.65) * (1 - Wt.overcast * 0.45));   // ash-brown clouds
       G.sky.sMat.opacity = clamp(1 - light * 3, 0, 1);
       G.sky.update(G.camera, dt);
     }
     if (G.outline) { const U = G.outline.mat.uniforms; U.night.value = (1 - light) * 0.4;
       const gold = Math.max(dawn, dusk) * (1 - Wt.overcast), nite = 1 - light;
-      U.tint.value.setRGB(1.0 + 0.07 * gold - 0.08 * nite, 1.0 - 0.01 * gold - 0.03 * nite, 1.0 - 0.12 * gold + 0.1 * nite);
+      U.tint.value.setRGB(1.03 + 0.06 * gold - 0.08 * nite, 0.98 - 0.02 * gold - 0.05 * nite, 0.92 - 0.1 * gold - 0.02 * nite);   // everything under an orange sky
       if (bm > 0) U.tint.value.lerp(tmp.setRGB(1.12, 0.9, 0.88), bm * 0.6);
       U.vig.value = 0.2 + nite * 0.18 + (Wt.rain || 0) * 0.08; }
     if (G.water) { G.water.time.value += dt; G.water.light.value = light; }

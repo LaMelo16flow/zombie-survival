@@ -21,7 +21,8 @@ export function toon(color = 0xffffff, opts = {}) {
   const key = color + JSON.stringify(opts);
   if (!opts.unique && cache.has(key)) return cache.get(key);
   const { unique, ...rest } = opts;
-  const m = new THREE.MeshToonMaterial({ color, gradientMap: gradient, ...rest });
+  // THE LAST BREATH: smooth (Lambert) shading instead of cel bands, so the world matches the realistic people
+  const m = new THREE.MeshLambertMaterial({ color, ...rest });
   if (!opts.unique) cache.set(key, m);
   return m;
 }
@@ -68,12 +69,12 @@ export class Outline {
       uniforms: {
         tColor: { value: this.rt.texture }, tDepth: { value: this.rt.depthTexture },
         near: { value: 0.1 }, far: { value: 600 }, px: { value: new THREE.Vector2(1 / size.x, 1 / size.y) },
-        ink: { value: new THREE.Color(0x2a2440) }, night: { value: 0 }, tint: { value: new THREE.Color(1, 1, 1) }, vig: { value: 0.22 }
+        ink: { value: new THREE.Color(0x2a2440) }, night: { value: 0 }, tint: { value: new THREE.Color(1, 1, 1) }, vig: { value: 0.22 }, inkAmt: { value: 0 }, time: { value: 0 }
       },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
         uniform sampler2D tColor; uniform sampler2D tDepth; uniform float near; uniform float far;
-        uniform vec2 px; uniform vec3 ink; uniform float night; uniform vec3 tint; uniform float vig; varying vec2 vUv;
+        uniform vec2 px; uniform vec3 ink; uniform float night; uniform vec3 tint; uniform float vig; uniform float inkAmt; uniform float time; varying vec2 vUv;
         float lin(vec2 uv){ float d = texture2D(tDepth, uv).x; return (near * far) / (far - d * (far - near)); }
         void main(){
           vec4 c = texture2D(tColor, vUv);
@@ -85,12 +86,16 @@ export class Outline {
           e = max(e, abs(lin(vUv + vec2(0.0, px.y * w)) - D));
           e = max(e, abs(lin(vUv - vec2(0.0, px.y * w)) - D));
           float edge = smoothstep(0.05, 0.12, e / D) * (1.0 - smoothstep(50.0, 130.0, D));
-          // bright, saturated grade with lifted shadows
-          float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
-          vec3 col = mix(vec3(l), c.rgb, 1.2);
-          col = (col - 0.5) * 1.04 + 0.52;
-          col *= tint;                                                   // time-of-day grade: golden hours warm, nights cool
-          col = mix(col, ink * (0.75 + night * 0.5), edge * mix(0.85, 0.55, smoothstep(6.0, 30.0, D)));
+          // THE LAST BREATH film grade (Days Gone-like): filmic tone curve, a little less saturation,
+          // dust haze that lifts the far distance, and a fine grain. The ink outline is off (inkAmt = 0).
+          vec3 col = c.rgb * 1.12;
+          col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
+          float l = dot(col, vec3(0.299, 0.587, 0.114));
+          col = mix(vec3(l), col, 0.88);
+          col *= tint;                                                   // time-of-day grade
+          col = mix(col, vec3(0.86, 0.62, 0.42) * (1.0 - night * 0.7), smoothstep(30.0, 220.0, D) * 0.18);   // airborne dust in the distance
+          col = mix(col, ink * (0.75 + night * 0.5), inkAmt * edge * mix(0.85, 0.55, smoothstep(6.0, 30.0, D)));
+          col += (fract(sin(dot(vUv * 913.0 + time, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.028;   // film grain
           vec2 vq = vUv - 0.5; col *= 1.0 - vig * pow(clamp(length(vq) * 1.45, 0.0, 1.0), 2.4);   // soft vignette
           gl_FragColor = vec4(max(col, 0.0), 1.0);
           #include <colorspace_fragment>
@@ -107,6 +112,7 @@ export class Outline {
     this.rt.setSize(s.x, s.y); this.mat.uniforms.px.value.set(1 / s.x, 1 / s.y);
   }
   render(scene, camera) {
+    this.mat.uniforms.time.value = (this.mat.uniforms.time.value + 0.37) % 100;
     this.mat.uniforms.near.value = camera.near; this.mat.uniforms.far.value = camera.far;
     this.renderer.setRenderTarget(this.rt);
     this.renderer.render(scene, camera);
@@ -119,7 +125,7 @@ export class Outline {
 export function createSky(scene) {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color(0x3d8ef0) }, horizon: { value: new THREE.Color(0xc4ecff) }, sunDir: { value: new THREE.Vector3(0.4, 0.8, 0.3).normalize() }, sunCol: { value: new THREE.Color(0xfff2d9) }, sunVis: { value: 1 } },
+    uniforms: { top: { value: new THREE.Color(0x9a5a3a) }, horizon: { value: new THREE.Color(0xc99a72) }, sunDir: { value: new THREE.Vector3(0.4, 0.8, 0.3).normalize() }, sunCol: { value: new THREE.Color(0xffc58a) }, sunVis: { value: 1 } },
     vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `
       uniform vec3 top; uniform vec3 horizon; uniform vec3 sunDir; uniform vec3 sunCol; uniform float sunVis; varying vec3 vDir;
@@ -138,7 +144,7 @@ export function createSky(scene) {
 
   // Puffy anime clouds
   const clouds = new THREE.Group();
-  const cMat = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: gradient, fog: false, emissive: 0x6f7f99, emissiveIntensity: 0.6 });
+  const cMat = new THREE.MeshToonMaterial({ color: 0xb8a48c, gradientMap: gradient, fog: false, emissive: 0x8a5a3a, emissiveIntensity: 0.6 });   // dusty clouds under the orange sky
   const ball = new THREE.IcosahedronGeometry(1, 2);
   for (let i = 0; i < 26; i++) {
     const c = new THREE.Group();

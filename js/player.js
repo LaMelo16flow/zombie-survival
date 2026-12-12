@@ -200,6 +200,8 @@ export function followCamera(dt, x, y, z, dist, shoulder = 0) {
   }
   const ground = heightAt(camPos.x, camPos.z) + 0.6;
   if (camPos.y < ground) camPos.y = ground;
+  const B = G.camBox;   // THE LAST BREATH: inside Shelter 9 the camera stays in the room, under the ceiling
+  if (B) { camPos.x = Math.max(B.x - B.hw + 0.5, Math.min(B.x + B.hw - 0.5, camPos.x)); camPos.z = Math.max(B.z - B.hd + 0.5, Math.min(B.z + B.hd - 0.5, camPos.z)); camPos.y = Math.min(camPos.y, B.ceil - 0.3); }
   G.camera.position.lerp(camPos, Math.min(1, dt * 14));
   G.camera.lookAt(camTarget);
   if (G.shake) { const k = G.shake * 0.6; G.camera.position.x += (Math.random() - 0.5) * k; G.camera.position.y += (Math.random() - 0.5) * k; }

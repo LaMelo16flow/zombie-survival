@@ -13,7 +13,7 @@ const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.
 let deferred = null;
 
 function iosSteps() {
-  showModal(`<div class="panel"><h2>Put Dead Ground on your Home Screen</h2>
+  showModal(`<div class="panel"><h2>Put The Last Breath on your Home Screen</h2>
     <p>It opens full screen like a real app and keeps working without internet after the first load.</p>
     <ol class="steps">
       <li>Open this page in <b>Safari</b> (not inside another app).</li>
@@ -53,7 +53,7 @@ export function initInstall() {
 
 function updateNotice(worker) {
   const el = document.createElement('div'); el.id = 'update';
-  el.innerHTML = '<span>A new version of Dead Ground is ready.</span><button class="small primary">Restart</button><button class="small">Later</button>';
+  el.innerHTML = '<span>A new version of The Last Breath is ready.</span><button class="small primary">Restart</button><button class="small">Later</button>';
   document.body.appendChild(el);
   const [go, later] = el.querySelectorAll('button');
   go.onclick = () => { G.wantsUpdate = true; G.saveNow?.(); worker.postMessage('update'); };

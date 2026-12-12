@@ -11,7 +11,7 @@ import { audioPrefs, savePrefs } from './audio.js';
     The token stays only on this device (localStorage) and is sent only to api.github.com.
 */
 
-const LOCAL_KEY = 'deadground.save';
+const LOCAL_KEY = 'lastbreath.save';   // THE LAST BREATH starts fresh; old Dead Ground saves stay under deadground.save
 const CFG_KEY = 'deadground.github';
 
 /* ---------- Save data helpers ---------- */
@@ -33,8 +33,8 @@ export function loadLocal() { try { const s = localStorage.getItem(LOCAL_KEY); r
 export function clearLocal() { try { localStorage.removeItem(LOCAL_KEY); } catch {} }
 
 // Loading needs a fresh world, so we park the save and reload the page.
-export function bootWith(save) { try { sessionStorage.setItem('deadground.boot', JSON.stringify(save)); } catch {} location.reload(); }
-export function takeBootSave() { try { const s = sessionStorage.getItem('deadground.boot'); sessionStorage.removeItem('deadground.boot'); return s ? upgrade(JSON.parse(s)) : null; } catch { return null; } }
+export function bootWith(save) { try { sessionStorage.setItem('lastbreath.boot', JSON.stringify(save)); } catch {} location.reload(); }
+export function takeBootSave() { try { const s = sessionStorage.getItem('lastbreath.boot'); sessionStorage.removeItem('lastbreath.boot'); return s ? upgrade(JSON.parse(s)) : null; } catch { return null; } }
 
 /* ---------- GitHub ---------- */
 export function getCfg() {

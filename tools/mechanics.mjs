@@ -1,4 +1,4 @@
-// Gameplay play-test for Dead Ground: plays every core mechanic and checks it follows the game's rules.
+// Gameplay play-test for The Last Breath: plays every core mechanic and checks it follows the game's rules.
 //
 //   npm i --no-save playwright-core            (once)
 //   python3 -m http.server 8765 &               (from the repo folder)
@@ -40,20 +40,21 @@ await page.goto(base, { waitUntil: 'load' });
 await page.click('#btn-new'); await page.waitForSelector('#cc-go');
 await page.click('[data-tab="story"]').catch(() => {}); await page.click('[data-diff="normal"]'); await page.click('#cc-go');
 await page.waitForFunction(() => window.G && G.player && G.save, null, { timeout: 90000 });
-await page.waitForSelector('#modal .choices [data-c]', { timeout: 20000 });
-await js(() => { __goVirtual(); document.querySelector('#modal [data-c="0"]').click(); });
-await step(2);
-await js(() => { document.querySelector('#modal [data-c="0"]')?.click(); });
+// THE LAST BREATH: skip the prologue; the mechanics tests run without the story, in clean air
+await page.waitForSelector('#lb-skip', { state: 'visible', timeout: 60000 }); await page.click('#lb-skip');
+await page.waitForFunction(() => G.save.lb?.step === 'wake', null, { timeout: 60000 });
+await js(() => { __goVirtual(); G.save.lb = null; G.guide = null; G.airOverride = 0; document.getElementById('modal').classList.add('hidden'); G.paused = false; });
 await step(1);
 
 // helpers inside the page: a clean arena in open grass, zombies placed in front of you, a fresh state per section
 await js(async () => {
   const Z = await import('./js/zombies.js'), W = await import('./js/world.js');
-  window.__Z = Z; window.__W = W; window.__I = await import('./js/interact.js'); window.__N = await import('./js/npc.js'); window.__E = await import('./js/events.js');
+  window.__Z = Z; window.__W = W; window.__LOC = id => (window.__LOCS ||= null, window.__LOCS)?.find(l => l.id === id);
+  window.__LOCS = (await import('./js/locations.js')).LOCATIONS; window.__I = await import('./js/interact.js'); window.__N = await import('./js/npc.js'); window.__E = await import('./js/events.js');
   window.T = {
     reset(over = {}) {
       for (const z of Z.zombies) { z.alive = false; G.scene.remove(z.mesh); } Z.zombies.length = 0;
-      const s = G.save.stats; Object.assign(s, { hp: s.maxHp, hunger: 100, thirst: 100, stamina: 100, fatigue: 0 });
+      const s = G.save.stats; Object.assign(s, { hp: s.maxHp, hunger: 100, thirst: 100, stamina: 100, fatigue: 0, air: 100 }); G.airOverride = 0;
       if (G.save.player.pz) Object.assign(G.save.player.pz, { wounds: [], infection: 0, wet: 0, panic: 0 });   // no bleeding left over from earlier sections
       G.save.guide = { i: 99 }; G.guide = null;   // the first-steps guide has its own section
       __E.endRescue(); __E.endHorde(); G.save.world.nextRescue = G.save.world.nextHorde = 1e9;   // no surprise rescues or hordes mid-test
@@ -475,12 +476,12 @@ section('night', async () => {
   const hn = await js(() => { const r = {}; for (const d of [3, 4, 5, 8]) { G.save.world.day = d; r[d] = G.hordeNight.isTonight(); } G.save.world.day = 4; G.save.world.hour = 22; r.blood = G.bloodMoon(); return r; });
   check(hn[4] && hn[8] && !hn[3] && !hn[5], 'horde nights come every 4th night from day 4', JSON.stringify(hn));
   check(hn.blood > 0, 'a horde night has a blood moon', hn.blood);
-  await js(() => { T.reset(); const P = G.player.pos; P.set(-170, __W.heightAt(-170, -150), -150); G.save.world.day = 4; G.save.world.hour = 22; });
+  await js(() => { T.reset(); const f = __LOC('farm'), P = G.player.pos; P.set(f.x, __W.heightAt(f.x, f.z + 40), f.z + 40); G.save.world.day = 4; G.save.world.hour = 22; });
   const z0 = await js(() => __Z.zombies.filter(z => z.alive).length);
   await js(() => { G.isSafe = G.isSafeOrig; G.hordeNight.force(); }); await step(1);
   const z1 = await js(() => __Z.zombies.filter(z => z.alive).length);
   check(z1 > z0 + 3, 'a horde night sends a wave of zombies at your base', `${z0} → ${z1}`);
-  check(await js(() => { const n = __Z.zombies.filter(z => z.alive); const b = { x: -170, z: -190 }; return n.filter(z => Math.hypot(z.pos.x - b.x, z.pos.z - b.z) < 200).length; }) > 3, 'the wave gathers around your base, not around you');
+  check(await js(() => { const n = __Z.zombies.filter(z => z.alive); const b = __LOC('farm'); return n.filter(z => Math.hypot(z.pos.x - b.x, z.pos.z - b.z) < 200).length; }) > 3, 'the wave gathers around your base, not around you');
 });
 
 
@@ -572,10 +573,11 @@ section('weapons', async () => {
 section('places', async () => {
   await js(() => { for (const id of ['wake', 'hospital', 'armory', 'war', 'revenge', 'signal', 'lab', 'cure', 'lastSignal', 'siege', 'recovery', 'quarantine']) G.save.story.done[id] ||= 1; });
   // the prison's walls stop you, the gate lets you in
-  const pr = await js(() => ({ wall: __W.blockedAt(555 + 20, 700 - 38, 0.4), gate: __W.blockedAt(555, 700 + 38, 0.4), side: __W.blockedAt(555 - 38, 700, 0.4) }));
-  check(pr.wall && pr.side && !pr.gate, 'Blackwater Prison: solid walls, an open gate', JSON.stringify(pr));
+  const pr = await js(() => { const L = __LOC('prison'); return { wall: __W.blockedAt(L.x + 20, L.z - 38, 0.4), gate: __W.blockedAt(L.x, L.z + 38, 0.4), side: __W.blockedAt(L.x - 38, L.z, 0.4) }; });
+  check(pr.wall && pr.side && !pr.gate, 'Blackmoor Works: solid walls, an open gate', JSON.stringify(pr));
   // each quest: walk up to the giver, take the mission, finish it, make the choice
-  for (const [id, x, z] of [['hollow', -545, 150], ['prison', 555, 700], ['mall', 330, 20], ['fort', 310, -290]]) {
+  for (const id of ['hollow', 'prison', 'mall', 'fort']) {
+    const { x, z } = await js(id => __LOC(id), id);
     await js(([x, z]) => { T.reset(); G.save.factions.player = null; G.player.pos.set(x, __W.heightAt(x, z + 40), z + 40); }, [x, z]);
     await step(1);
     const t = await useNear(/^Talk to .*\(quest\)/, { maxD: 120 });
@@ -616,7 +618,7 @@ section('collision', async () => {
   }
   const tree = await js(() => __W.spots.tree.find(t => Math.hypot(t.x - G.player.pos.x, t.z - G.player.pos.z) < 400 && !__W.blockedAt(t.x, t.z - 3.5, 0.5)) || __W.spots.tree[0]);
   check(await walkInto(tree.x, tree.z) < 0, 'you can\'t walk through a tree');
-  const L = await js(() => { const l = G.locations?.find?.(l => l.id === 'hollow'); return l ? { x: l.x, z: l.z } : { x: -545, z: 150 }; });
+  const L = await js(() => { const l = __LOC('hollow'); return { x: l.x, z: l.z }; });
   check(await walkInto(L.x + 8, L.z + 14) < 0, 'you can\'t walk through a wrecked car');
   check(await walkInto(L.x - 10, L.z + 36) < 0, 'you can\'t walk through a farm fence');
   const deer = await js(f => { T.reset(); const a = G.spawnAnimal('deer', f.x, f.z - 3); a.state = 'flee'; a.rot = 0; a.k = { ...a.k, run: 9 }; window.__dd = a; G.player.pos.set(f.x, __W.heightAt(f.x, f.z - 8), f.z - 8); return true; }, furn || L);
@@ -650,16 +652,7 @@ section('events', async () => {
 
 // ---------- v0.49: first steps, rescues, hordes, limbs, patrols, upstairs collision ----------
 section('v049', async () => {
-  // the guide moves on when you do each thing, and keeps zombies down until your first fight
-  await js(() => { T.reset(); T.arena(); G.save.guide = { i: 0 }; G.guide = null; });
-  await step(0.3);
-  const g0 = await js(() => ({ t: G.guide?.title, calm: G.calmStart() }));
-  check(/1\/5/.test(g0.t || '') && g0.calm, 'a new game shows step 1 of the guide and keeps zombies down', g0.t);
-  await js(() => G.emit('looted', { id: 'x', type: 'house' })); await step(0.3);
-  await js(() => { const z = T.zombie('walker', 3); __Z.hitZombie(z, 9999, G.player.pos.x, G.player.pos.z); }); await step(0.3);
-  const g1 = await js(() => ({ t: G.guide?.title, i: G.save.guide.i, calm: G.calmStart() }));
-  check(g1.i === 2 && /3\/5/.test(g1.t || '') && !g1.calm, 'searching a house then killing a walker moves the guide to step 3', g1.t);
-  await js(() => { G.save.guide = { i: 99 }; G.guide = null; });
+  // (THE LAST BREATH: the five-step guide is replaced by the story; tools/storytest.mjs plays it)
 
   // rescue: zombies circle a survivor; clear them and come close to save them
   const r0 = await js(() => { T.reset(); T.arena(); const P = G.player.pos; G.save.world.rescues = 0;

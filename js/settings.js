@@ -67,7 +67,7 @@ export function openGameSettings(back) {
     <p style="font-size:12px;opacity:.7">${(DIFFICULTY[G.save.difficulty] || DIFFICULTY.normal).desc}</p>`) : ''}
     <h3>Graphics</h3><div class="tabs">${opt('quality', 'auto', 'Auto')}${opt('quality', 'low', 'Low')}${opt('quality', 'medium', 'Medium')}${opt('quality', 'high', 'High')}</div>
     <p style="font-size:12px;opacity:.7">Now running: ${level}. Low turns off shadows and grass for older phones.</p>
-    <h3>Ink outlines</h3><div class="tabs">${opt('outlines', true, 'On')}${opt('outlines', false, 'Off (faster)')}</div>
+    <h3>Film look (grade, haze, grain)</h3><div class="tabs">${opt('outlines', true, 'On')}${opt('outlines', false, 'Off (faster)')}</div>
     <h3>Look sensitivity</h3><input type="range" id="st-sens" min="0.3" max="2.5" step="0.1" value="${settings.sens}">
     <h3>Invert look up/down</h3><div class="tabs">${opt('invertY', false, 'Normal')}${opt('invertY', true, 'Inverted')}</div>
     <h3>Show FPS</h3><div class="tabs">${opt('fps', false, 'Off')}${opt('fps', true, 'On')}</div>

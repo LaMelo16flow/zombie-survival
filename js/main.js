@@ -32,6 +32,10 @@ import { animalSystem } from './animals.js';
 import { bossSystem } from './boss.js';
 import { characterSystem, openCreator, animatePreview, PERKS } from './character.js';
 import { pzSystem, startProfile } from './pz.js';
+import { airSystem } from './air.js';
+import { breathSystem, newStory } from './breath.js';
+import { compassSystem } from './compass.js';
+import { wheelSystem, WHEEL_SLOW } from './wheel.js';
 import { missionSystem } from './missions.js';
 import { placesSystem } from './places.js';
 import { eventsSystem } from './events.js';
@@ -55,7 +59,7 @@ function initRenderer() {
   G.renderer = renderer;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0xc4ecff, 60, 260);
+  scene.fog = new THREE.Fog(0xc99a72, 50, 220);   // dusty orange haze
   G.scene = scene;
   G.sky = createSky(scene);
   G.water = waterUniforms;
@@ -92,7 +96,7 @@ function startGame(save) {
   document.getElementById('title').classList.add('hidden');
   document.getElementById('hud').classList.remove('hidden');
   createPlayer();
-  G.systems = [combatSystem, weatherSystem, dayNight, survival, zombieSystem, meleeSystem, interactSystem, locationSystem, npcSystem, factionSystem, storySystem, storageSystem, effectsSystem, buildingSystem, vehicleSystem, craftingSystem, gatherSystem, animalSystem, bossSystem, characterSystem, pzSystem, missionSystem, placesSystem, eventsSystem, regionSystem, defenseSystem, propSystem, survivorSystem, storiesSystem, hordeSystem, tutorialSystem, uiSystem];
+  G.systems = [combatSystem, weatherSystem, dayNight, survival, zombieSystem, meleeSystem, interactSystem, locationSystem, npcSystem, factionSystem, storySystem, storageSystem, effectsSystem, buildingSystem, vehicleSystem, craftingSystem, gatherSystem, animalSystem, bossSystem, characterSystem, pzSystem, airSystem, missionSystem, placesSystem, eventsSystem, regionSystem, defenseSystem, propSystem, survivorSystem, storiesSystem, hordeSystem, tutorialSystem, breathSystem, compassSystem, wheelSystem, uiSystem];
   for (const s of G.systems) s.init?.();
   initHUD();
   input.enabled = true;
@@ -104,7 +108,8 @@ function loop(now) {
   requestAnimationFrame(loop);
   let dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (G.hitstop > 0) { G.hitstop -= dt; dt *= 0.06; }   // a split-second freeze on heavy hits
-  if (G.slowmo > 0) { G.slowmo -= dt; dt *= 0.3; }       // finisher slow motion (counted in real time)
+  if (G.slowmo > 0) { G.slowmo -= dt; dt *= 0.3; }
+  if (G.wheelOpen) dt *= WHEEL_SLOW;                      // the survival wheel slows time to a crawl       // finisher slow motion (counted in real time)
   if (G.camera && G.view && (G.fovPunch > 0 || G._fovP)) { const fp = G.fovPunch || 0; G.camera.fov = G.view.fov - fp * 9; G.camera.updateProjectionMatrix(); G._fovP = fp > 0; G.fovPunch = Math.max(0, fp - dt * 3); }   // finisher zoom-in
   if (G.running && !G.paused && !G.dead) {
     G.time += dt;
@@ -118,7 +123,7 @@ function loop(now) {
   endFrame();
   if (G.running && G.creating) animatePreview(dt);   // v0.51: the wardrobe at camp
   if (!G.running && G.creating) { G.time += dt; G.sky.update(G.camera, dt); animatePreview(dt); }
-  else if (!G.running) { G.time += dt; G.sky.update(G.camera, dt); G.water.time.value += dt; G.camera.position.set(Math.sin(G.time * 0.05) * 60, 30, Math.cos(G.time * 0.05) * 60); G.camera.lookAt(0, 8, 0); }
+  else if (!G.running) { G.time += dt; G.sky.update(G.camera, dt); G.water.time.value += dt; G.camera.position.set(Math.sin(G.time * 0.03) * 150, 75, Math.cos(G.time * 0.03) * 150); G.camera.lookAt(0, 22, 0); }   // circling over the ruins of Ashford
   updateCulling(dt, G.camera.position, G.scene.fog.far, G.drawScale || 1);
   if (G.player) nearGrass.update(G.player.pos.x, G.player.pos.z);
   trackFrame(dt);
@@ -140,6 +145,7 @@ document.getElementById('btn-new').onclick = () => openCreator(({ name, look, pe
   const s = newSave(name); s.player.look = look; s.difficulty = difficulty || 'normal';
   if (occupation) startProfile(s, occupation, traits || []);          // v0.51: job + traits (realistic creator)
   else { s.player.perk = perk; PERKS[perk].kit(s.inv); }
+  newStory(s); s.inv.mask = 0; s.inv.filter = 0;   // THE LAST BREATH: the story starts in Shelter 9 (you find your mask there)
   startGame(s);
 });
 const local = loadLocal();

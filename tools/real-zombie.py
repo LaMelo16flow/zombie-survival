@@ -12,6 +12,7 @@ import numpy as np
 from PIL import Image, ImageChops, ImageFilter, ImageOps
 
 src = sys.argv[1]; seed = int(sys.argv[2]) if len(sys.argv) > 2 else 1
+BURNED = '--burned' in sys.argv   # THE LAST BREATH: charred skin split by glowing cracks -> <name>.burned.json
 rnd = random.Random(seed)
 g = base64.b64decode(json.load(open(src))['glb']); jl = struct.unpack('<I', g[12:16])[0]
 j = json.loads(g[20:20 + jl]); bin0 = g[20 + jl + 8:]
@@ -44,6 +45,37 @@ def dead(rgb):
     out = out * (0.75 + 0.35 * mot.mean(2, keepdims=True) / max(mot.mean(), 1e-3) * 0.7)
     return Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8))
 
+def cracks(size, cell=46):
+    """Voronoi crack lines (1 on a crack, 0 elsewhere), made here so it needs no download."""
+    w, h = size; r = np.random.default_rng(seed)
+    pts = r.random(((w // cell + 2) * (h // cell + 2), 2)) * [w, h]
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    d1 = np.full((h, w), 1e9, np.float32); d2 = d1.copy()
+    for px, py in pts:
+        d = (xx - px) ** 2 + (yy - py) ** 2
+        d2 = np.where(d < d1, d1, np.minimum(d2, d)); d1 = np.minimum(d1, d)
+    edge = np.sqrt(d2) - np.sqrt(d1)
+    lines = np.clip(1 - edge / 1.6, 0, 1)
+    # only some cracks are open and glowing: patches from blurred noise
+    patch = Image.fromarray((r.random((h // 32 + 1, w // 32 + 1)) * 255).astype(np.uint8)).resize((w, h), Image.BICUBIC)
+    patch = np.clip((np.asarray(patch).astype(np.float32) / 255 - 0.45) * 3, 0, 1)
+    return lines * patch
+
+def burnt(rgb):
+    a = np.asarray(rgb).astype(np.float32) / 255
+    L = a.mean(2, keepdims=True)
+    out = L * 0.55 * np.array([0.42, 0.3, 0.24]) + np.array([0.05, 0.03, 0.025])   # charred, nearly black-brown
+    mot = np.asarray(tiled('deadskin-real.webp', rgb.size, 2, blur=4)).astype(np.float32) / 255
+    out *= 0.7 + 0.6 * mot.mean(2, keepdims=True)
+    c = cracks(rgb.size)[..., None]
+    glow = np.array([1.0, 0.45, 0.08])                                                # ember orange in the cracks
+    halo = np.asarray(Image.fromarray((c[..., 0] * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(3))).astype(np.float32)[..., None] / 255
+    out = out * (1 - halo * 0.4) + glow * halo * 0.25
+    out = out * (1 - c * 0.85) + glow * c * 0.85
+    dark = Image.fromarray((cracks(rgb.size, 20) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.6))   # closed cracks: dark lines
+    out *= 1 - np.asarray(dark).astype(np.float32)[..., None] / 255 * 0.5
+    return Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8))
+
 def dirty(rgb):
     a = np.asarray(rgb).astype(np.float32) / 255; L = a.mean(2, keepdims=True)
     out = a * 0.55 + L * 0.45; out *= np.array([0.86, 0.82, 0.72])
@@ -70,9 +102,10 @@ for im in j['images']:
     p = pic(im).convert('RGB'); mask = skin_mask(p)
     if name == 'head': mask = Image.eval(mask, lambda v: v)        # hair and eyes keep their colour (not skin tones)
     clothes = blood(dirty(p), 9 if name == 'body' else 3)
-    skin = blood(dead(p), 4 if name == 'body' else 2)
+    if BURNED: clothes = Image.fromarray((np.asarray(clothes).astype(np.float32) * np.array([0.5, 0.46, 0.42])).astype(np.uint8))   # scorched, ash-black clothes   # scorched, ash-black clothes
+    skin = burnt(p) if BURNED else blood(dead(p), 4 if name == 'body' else 2)
     outp = Image.composite(skin, clothes, mask)
     buf = io.BytesIO(); outp.save(buf, 'JPEG', quality=86)
     result[name] = 'image/jpeg;' + base64.b64encode(buf.getvalue()).decode()
-out = src.replace('.json', '.zombie.json'); json.dump(result, open(out, 'w'))
+out = src.replace('.json', '.burned.json' if BURNED else '.zombie.json'); json.dump(result, open(out, 'w'))
 print(out, list(result), f'{sum(map(len, result.values())) / 1e3:.0f} KB')

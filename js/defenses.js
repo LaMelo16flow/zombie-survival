@@ -51,7 +51,7 @@ function unboard(d, broken = false) {
   G.scene.remove(d.b.mesh); removeCollider(d.b.coll); breakables.splice(breakables.indexOf(d.b), 1); d.b = null;
   delete saved()[d.id];
   burst(d.x, d.y + 1.2, d.z, 0xb0773f, 16, 4, 0.14); sfx.hit();
-  if (broken) { const P = G.player.pos; if (Math.hypot(P.x - d.x, P.z - d.z) < 40) toast('The zombies broke through a barricade!', 2.5); }
+  if (broken) { const P = G.player.pos; if (Math.hypot(P.x - d.x, P.z - d.z) < 40) toast('The Burned broke through a barricade!', 2.5); }
 }
 
 /* ---------- Zombies claw at whatever blocks them ---------- */
@@ -84,7 +84,7 @@ export const defenseSystem = {
         label: () => d.b ? (d.b.hp < BMAX ? `Repair the barricade (1 wood) · ${Math.round(d.b.hp / BMAX * 100)}%` : 'Take the barricade down') : 'Board up this door (3 wood)',
         action: () => {
           const inv = G.save.inv;
-          if (!d.b) { if ((inv.wood || 0) < 3) return toast('You need 3 wood to board up a door.'); inv.wood -= 3; board(d); sfx.hit(); toast('Door boarded up. Zombies will have to break through.'); G.emit('built', { type: 'boards' }); }
+          if (!d.b) { if ((inv.wood || 0) < 3) return toast('You need 3 wood to board up a door.'); inv.wood -= 3; board(d); sfx.hit(); toast('Door boarded up. The Burned will have to break through.'); G.emit('built', { type: 'boards' }); }
           else if (d.b.hp < BMAX) { if ((inv.wood || 0) < 1) return toast('You need 1 wood to repair it.'); inv.wood -= 1; d.b.hp = Math.min(BMAX, d.b.hp + 60); d.b.onDamage(); sfx.hit(); }
           else { unboard(d); inv.wood = (inv.wood || 0) + 1; toast('You pull the boards off (+1 wood).'); }
         } });

@@ -12,13 +12,13 @@ import { addFlag } from './props.js';
 import { attachMember, person, fillLook } from './survivors.js';
 import { LEADER_LINES } from './lines.js';
 
-export const FACTIONS = {
-  haven:  { name: 'Riverside Haven', leader: 'Mara', shirt: 0x5a7a4a, css: '#7fb069', loc: 'haven',
-            about: 'Families and farmers who still believe in helping strangers.', weapons: ['bat', 'pistol'] },
-  wolves: { name: 'Iron Wolves', leader: 'Kane', shirt: 0x2a2a2a, hat: 0x8a1a1a, css: '#d1495b', loc: 'steel',
-            about: 'Raiders who take what they want. Strength is the only law.', weapons: ['rifle', 'pistol', 'bat'] },
-  order:  { name: 'Order of the Signal', leader: 'Brother Elias', shirt: 0xe0dccf, css: '#e9d8a6', loc: 'tower',
-            about: 'A cult at the radio tower. They say the dead are a judgement — and the signal tells them what to do.', weapons: ['bat', 'pistol'] }
+export const FACTIONS = {   // THE LAST BREATH (the Ascension joins in Chapter 4)
+  haven:  { name: 'The Haven', leader: 'Mara Voss', shirt: 0x5a6a6a, css: '#7fb069', loc: 'haven',
+            about: 'Greyhaven\'s settlers. "We survive together, or we don\'t survive." They share air with anyone who works.', weapons: ['bat', 'pistol'] },
+  wolves: { name: 'The Ash Walkers', leader: 'Rook', shirt: 0x2a2a2a, hat: 0x8a1a1a, css: '#d1495b', loc: 'steel',
+            about: 'Scavengers, traders and raiders on the roads. "The world belongs to those who can take it."', weapons: ['rifle', 'pistol', 'bat'] },
+  order:  { name: 'The Iron Order', leader: 'Commander Viktor Hale', shirt: 0x4a5040, css: '#e9d8a6', loc: 'tower',
+            about: 'Soldiers who hold the oxygen stations. "Order is the last form of civilization."', weapons: ['rifle', 'pistol'] }
 };
 export const IDEOLOGIES = {
   protect:  { label: 'Protect the living', rep: { haven: 10, wolves: -5 } },
@@ -197,7 +197,7 @@ function claimBase(L) {
   for (const [k, v] of Object.entries(BASE_COST)) inv[k] -= v;
   mine.base = L.id;
   buildBaseVisuals(L);
-  toast(`<b>${L.name}</b> is now the base of ${esc(mine.name)}. No zombies will rise inside it.`, 4);
+  toast(`<b>${L.name}</b> is now the base of ${esc(mine.name)}. No Burned will rise inside it.`, 4);
   G.emit('baseClaimed', L);
 }
 

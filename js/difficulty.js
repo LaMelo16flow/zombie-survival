@@ -13,7 +13,7 @@ import { G } from './state.js';
 */
 export const DIFFICULTY = {
   story: {
-    name: 'Story', desc: 'For the story. Zombies hit soft, food lasts, loot is everywhere, hordes are small. If you fall, you get back up.',
+    name: 'Story', desc: 'For the story. The Burned hit soft, food lasts, loot is everywhere, hordes are small. If you fall, you get back up.',
     dmgTaken: 0.45, zHp: 0.7, density: 0.6, drain: 0.55, regen: 2, loot: 1.6, horde: 0.5, hordeKinds: 6, death: 'revive'
   },
   normal: {
@@ -21,11 +21,11 @@ export const DIFFICULTY = {
     dmgTaken: 1, zHp: 1, density: 1, drain: 1, regen: 1, loot: 1, horde: 1, hordeKinds: 0, death: 'reload'
   },
   hard: {
-    name: 'Hard', desc: 'For veterans. Zombies hit harder and take more hits, more of them, hunger bites, loot is scarce, hordes are huge. Die and you lose half your supplies.',
+    name: 'Hard', desc: 'For veterans. The Burned hit harder and take more hits, more of them, hunger bites, loot is scarce, hordes are huge. Die and you lose half your supplies.',
     dmgTaken: 1.35, zHp: 1.25, density: 1.3, drain: 1.3, regen: 0.6, loot: 0.7, horde: 1.4, hordeKinds: -3, death: 'halve'
   },
   nightmare: {
-    name: 'Nightmare', desc: 'One life. Everything is deadlier and scarcer, and the tough zombies come early. Die and the save is gone. You cannot leave Nightmare once you pick it.',
+    name: 'Nightmare', desc: 'One life. Everything is deadlier and scarcer, and the tough Burned come early. Die and the save is gone. You cannot leave Nightmare once you pick it.',
     dmgTaken: 1.7, zHp: 1.5, density: 1.5, drain: 1.5, regen: 0.4, loot: 0.5, horde: 1.6, hordeKinds: -5, death: 'permadeath'
   }
 };

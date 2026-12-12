@@ -42,21 +42,30 @@ export const inWater = (x, z) => heightAt(x, z) < WATER - 0.4;
 // Flat areas (towns, bases) register here so the terrain levels out under them.
 export const flats = [];                 // {x, z, r, h}
 
-/* ---------- Regions: the city (east), the snowy mountains (north), the swamp (south-west) ---------- */
+/* ---------- THE LAST BREATH map: the ruins of Ashford in the middle, a river to the east,
+   a scorched ridge to the north, dust flats to the west, Eden's hills in the far north-east. ---------- */
 const ss = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+export const RUINS = 270;                                                   // half-size of the ruined city square
+export const riverX = z => 445 + Math.sin(z / 170) * 55 + Math.sin(z / 61) * 12;
 export function biome(x, z) {
-  return { city: ss(560, 660, x) * (1 - ss(560, 700, -z) * 0.6), snow: ss(560, 680, -z), swamp: ss(520, 640, -x) * ss(300, 440, z) };
+  const city = (1 - ss(RUINS - 40, RUINS + 30, Math.abs(x))) * (1 - ss(RUINS - 40, RUINS + 30, Math.abs(z)));
+  const ridge = ss(430, 560, -z), dust = ss(380, 520, -x) * (1 - ridge * 0.7);
+  const eden = 1 - ss(120, 260, Math.hypot(x - 700, z + 660));
+  const river = 1 - ss(16, 46, Math.abs(x - riverX(z)));
+  return { city, snow: 0, swamp: 0, ridge, dust, eden, river };
 }
 export const CITY_H = 14;
 function rawHeight(x, z) {
   const n = fbm(x / 180, z / 180, SEED, 4);
-  const hills = Math.pow(n, 1.6) * 38;
+  let h = 8 + Math.pow(n, 1.5) * 34;
   const edge = Math.max(0, (Math.max(Math.abs(x), Math.abs(z)) - (HALF - 60)) / 60); // mountains at the border
-  let h = hills + edge * edge * 60;
+  h += edge * edge * 60;
   const b = biome(x, z);
-  if (b.snow > 0) h += b.snow * (22 + fbm(x / 90, z / 90, SEED + 9, 3) * 55);                  // big snowy peaks
-  if (b.swamp > 0) h = h * (1 - b.swamp) + b.swamp * (WATER - 0.9 + fbm(x / 35, z / 35, SEED + 4, 2) * 3.2);   // flat, half-flooded
-  if (b.city > 0) h = h * (1 - b.city) + b.city * CITY_H;                                     // flat city ground
+  if (b.ridge > 0) h += b.ridge * (26 + fbm(x / 80, z / 80, SEED + 9, 3) * 48);                    // the scorched ridge
+  if (b.eden > 0) h += b.eden * (18 + fbm(x / 60, z / 60, SEED + 13, 2) * 22);                      // Eden's hills
+  if (b.dust > 0) h = h * (1 - b.dust) + b.dust * (11 + fbm(x / 50, z / 50, SEED + 4, 2) * 3);      // flat dust plain
+  if (b.city > 0) h = h * (1 - b.city) + b.city * CITY_H;                                          // flat city ground
+  if (b.river > 0) h = h * (1 - b.river) + b.river * (WATER - 1.6);                                // the river channel
   const d = (WATER + 1.5) - h;           // dig lakes deeper so shores are crisp
   if (d > 0) h -= d * d * 0.9;
   return h;
@@ -187,7 +196,8 @@ export function topAt(x, z, maxY, r = 0.15) {
 export const withTop = (c, top) => { if (c) c.top = top; return c; };
 
 /* ---------- Building the 3D world (anime style) ---------- */
-const GRASS = [new THREE.Color(0x6cb24e), new THREE.Color(0x86c35a), new THREE.Color(0x58a047)], DRY = new THREE.Color(0xb6b65e), SOIL = new THREE.Color(0x8f7a52);
+const C_ASH = new THREE.Color(0x8c8580);
+const GRASS = [new THREE.Color(0x8a7a4e), new THREE.Color(0x9c8a56), new THREE.Color(0x6e6444)], DRY = new THREE.Color(0xb59a62), SOIL = new THREE.Color(0x5a4a3a);   // dead grass and ash
 export function buildTerrain(scene) {
   const SEG = 320;
   const geo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, SEG, SEG);
@@ -202,19 +212,19 @@ export function buildTerrain(scene) {
     const n = fbm(x / 40, z / 40, 99, 2);
     // painted bands rather than smooth noise
     const bm = biome(x, z);
-    if (bm.snow > 0.45 && h > 14) col.set(n > 0.55 ? 0xf4f8fc : h > 60 && n < 0.4 ? 0xb8c4cf : 0xe3ecf4);   // snow
-    else if (bm.city > 0.6) col.set(n > 0.5 ? 0x6d7178 : 0x62666d);                                      // asphalt and concrete
-    else if (h > 46) col.set(n > 0.5 ? 0xb9b2a6 : 0x9c958c);                // rock
-    else if (h > 38) col.set(0x7f9a5a);                                  // high meadow
-    else if (bm.swamp > 0.5 && h >= WATER - 0.3) col.set(n > 0.5 ? 0x5d7a3e : 0x4c6634);                 // boggy ground
-    else if (h < WATER + 0.9) col.set(h < WATER - 0.3 ? 0x6f8f8a : 0xe8d7a0); // lake bed / sand
+    const ash = fbm(x / 23, z / 23, 41, 2);
+    if (bm.city > 0.6) col.set(n > 0.5 ? 0x5e5a57 : 0x55514e).lerp(C_ASH, ash > 0.6 ? 0.35 : 0);       // cracked asphalt under ash
+    else if (h > 46 || bm.ridge > 0.6 && h > 30) col.set(n > 0.5 ? 0x7a6a5e : 0x5e4f46);                // scorched rock
+    else if (h < WATER + 0.9) col.set(h < WATER - 0.3 ? 0x5a4e40 : 0x8a7c66);                          // river mud / grey sand
+    else if (bm.dust > 0.5) col.set(n > 0.55 ? 0xb99a6c : 0xa8885c).lerp(C_ASH, ash > 0.65 ? 0.3 : 0);  // dust plain
     else { col.copy(GRASS[n < 0.42 ? 2 : n < 0.6 ? 0 : 1]);
       const fine = fbm(x / 7, z / 7, 31, 2), dryP = fbm(x / 60, z / 60, 57, 2);
-      col.multiplyScalar(0.92 + fine * 0.16);
-      if (dryP > 0.64) col.lerp(DRY, Math.min(1, (dryP - 0.64) * 4) * 0.55);            // sun-dried patches
-      if (fine > 0.74 && n < 0.5) col.lerp(SOIL, 0.35); }                                 // worn soil
+      col.multiplyScalar(0.9 + fine * 0.16);
+      if (dryP > 0.58) col.lerp(DRY, Math.min(1, (dryP - 0.58) * 4) * 0.6);              // bleached patches
+      if (fine > 0.7 && n < 0.55) col.lerp(SOIL, 0.45);                                   // burnt soil
+      if (ash > 0.62) col.lerp(C_ASH, 0.45); }                                              // ash drifts
     for (const f of flats) { const d = Math.hypot(x - f.x, z - f.z); if (d < f.r) { const path = fbm(x / 9, z / 9, 7, 2);
-      if (bm.snow > 0.45) col.set(path > 0.55 ? 0xc9d2da : 0xe8eff5); else if (bm.city > 0.6) col.set(path > 0.5 ? 0x8a8e95 : 0x7d8188); else col.set(d < f.r * 0.8 && path > 0.55 ? 0xd8c08e : path > 0.4 ? 0x9cc760 : 0x86b955); } }
+      if (bm.city > 0.6) col.set(path > 0.5 ? 0x6e6a66 : 0x625e5a); else col.set(d < f.r * 0.8 && path > 0.55 ? 0x9a8460 : path > 0.4 ? 0x8a7a56 : 0x7a6c4e); } }
     colors.set([col.r, col.g, col.b], i * 3);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
@@ -365,11 +375,11 @@ export const nearGrass = {
     const mats = [], cols = [], col = new THREE.Color();
     for (let i = 0; i < this.per; i++) {
       const x = (cx + r()) * GCELL, z = (cz + r()) * GCELL, h = heightAt(x, z), b = biome(x, z);
-      if (h < WATER + 0.8 || h > 42 || b.city > 0.4 || b.snow > 0.4 || this.avoid(x, z)) continue;
-      if (fbm(x / 14, z / 14, 61, 2) < 0.36) continue;                    // bare patches between clumps
+      if (h < WATER + 0.8 || h > 42 || b.city > 0.4 || b.dust > 0.7 || this.avoid(x, z)) continue;
+      if (fbm(x / 14, z / 14, 61, 2) < 0.46) continue;                    // bare patches between clumps
       const sc = 0.55 + r() * 0.6; q.setFromAxisAngle(up, r() * 6.28);
       m.compose(p.set(x, h - 0.04, z), q, s.set(sc, sc * (0.8 + r() * 0.5), sc)); mats.push(...m.elements);
-      col.setHSL(0.24 + r() * 0.07, 0.55 + r() * 0.15, 0.36 + r() * 0.12); cols.push(col.r, col.g, col.b);
+      col.setHSL(0.1 + r() * 0.05, 0.3 + r() * 0.15, 0.34 + r() * 0.12); cols.push(col.r, col.g, col.b);
     }
     c = { m: new Float32Array(mats), c: new Float32Array(cols) };
     if (this.cache.size > 600) this.cache.clear();
@@ -422,15 +432,15 @@ export function buildForest(scene, avoid = () => false) {
     const x = (r() - 0.5) * (WORLD_SIZE - 40), z = (r() - 0.5) * (WORLD_SIZE - 40);
     const density = fbm(x / 120, z / 120, SEED + 3, 2);
     const bm = biome(x, z);
-    if (density < (bm.swamp > 0.5 ? 0.42 : 0.48) || bm.city > 0.4 || avoid(x, z) || Math.hypot(x, z) < 15 || !dry(x, z)) continue;
+    if (density < 0.56 || bm.city > 0.4 || bm.dust > 0.6 || bm.river > 0.3 || avoid(x, z) || Math.hypot(x, z) < 15 || !dry(x, z)) continue;
     const h = heightAt(x, z);
-    if (h > (bm.snow > 0.4 ? 75 : 50)) continue;
+    if (h > 62) continue;
     const sc = 0.75 + r() * 0.7;
     q.setFromAxisAngle(up, r() * 6.28);
     m.compose(p.set(x, h - 0.2, z), q, s.set(sc, sc, sc));
     const pine = h > 22 || bm.snow > 0.4 || r() < 0.45;
-    if (pine && np < N) { pines.setMatrixAt(np, m); pines.setColorAt(np++, bm.snow > 0.4 ? c.setHSL(0.55, 0.18 + r() * 0.1, 0.78 + r() * 0.12) : c.setHSL(0.36 + r() * 0.05, 0.55, 0.32 + r() * 0.08)); }
-    else if (!pine && nr < N) { rounds.setMatrixAt(nr, m); rounds.setColorAt(nr++, bm.swamp > 0.4 ? c.setHSL(0.2 + r() * 0.05, 0.35, 0.28 + r() * 0.06) : c.setHSL(0.22 + r() * 0.1, 0.6, 0.42 + r() * 0.1)); }
+    if (pine && np < N) { pines.setMatrixAt(np, m); pines.setColorAt(np++, r() < 0.5 ? c.setHSL(0.07, 0.12, 0.13 + r() * 0.06) : c.setHSL(0.09 + r() * 0.03, 0.3, 0.26 + r() * 0.08)); }   // burnt or dead brown needles
+    else if (!pine && nr < N) { rounds.setMatrixAt(nr, m); rounds.setColorAt(nr++, c.setHSL(0.08 + r() * 0.05, 0.28, 0.3 + r() * 0.1)); }
     else continue;
     trunks.setMatrixAt(nt++, m);
     addCircle(x, z, 0.5 * sc); spots.tree.push({ x, z, i: spots.tree.length });
@@ -443,7 +453,7 @@ export function buildForest(scene, avoid = () => false) {
     for (let i = 0; i < ps.count; i += 3) { const k = 0.9 + rr() * 0.22; for (let j = 0; j < 3; j++) ps.setXYZ(i + j, ps.getX(i + j) * k, ps.getY(i + j) * k, ps.getZ(i + j) * k); }
     rockGeo.computeVertexNormals(); const nr = rockGeo.attributes.normal;
     for (let i = 0; i < ps.count; i++) { const up = nr.getY(i), moss = up > 0.55 ? 1 : 0, sh = 0.75 + 0.3 * (ps.getY(i) + 1) / 2;
-      rc.set(moss ? [0.62 * sh, 0.78 * sh, 0.45 * sh] : [sh, sh * 0.98, sh * 0.94], i * 3); } rockGeo.setAttribute('color', new THREE.BufferAttribute(rc, 3)); }
+      rc.set(moss ? [0.72 * sh, 0.68 * sh, 0.63 * sh] : [sh, sh * 0.98, sh * 0.94], i * 3); } rockGeo.setAttribute('color', new THREE.BufferAttribute(rc, 3)); }
   const rocks = new THREE.InstancedMesh(rockGeo, toon(0xb3ada2, { vertexColors: true }), 750);
   let k = 0;
   for (let i = 0; i < 750; i++) {
@@ -468,12 +478,12 @@ export function buildForest(scene, avoid = () => false) {
     const x = (r() - 0.5) * (WORLD_SIZE - 60), z = (r() - 0.5) * (WORLD_SIZE - 60);
     const h = heightAt(x, z);
     const gb = biome(x, z);
-    if (h < WATER + 1 || h > 40 || gb.city > 0.4 || gb.snow > 0.4 || avoid(x, z)) continue;
+    if (h < WATER + 1 || h > 40 || gb.city > 0.4 || gb.dust > 0.7 || avoid(x, z)) continue;
     const sc = 0.7 + r() * 0.9;
     q.setFromAxisAngle(up, r() * 6.28);
     m.compose(p.set(x, h, z), q, s.set(sc, sc, sc));
-    grass.setMatrixAt(g, m); grass.setColorAt(g++, c.setHSL(0.25 + r() * 0.06, 0.6, 0.38 + r() * 0.12));
-    if (f < 3000 && r() < 0.2) { m.compose(p.set(x + 0.3, h, z + 0.2), q, s.set(1, 1, 1)); flowers.setMatrixAt(f, m); flowers.setColorAt(f++, c.set(PETALS[Math.floor(r() * PETALS.length)])); }
+    grass.setMatrixAt(g, m); grass.setColorAt(g++, c.setHSL(0.1 + r() * 0.04, 0.32 + r() * 0.12, 0.34 + r() * 0.12));   // dry, dead grass
+    if (f < 3000 && r() < 0) { m.compose(p.set(x + 0.3, h, z + 0.2), q, s.set(1, 1, 1)); flowers.setMatrixAt(f, m); flowers.setColorAt(f++, c.set(PETALS[Math.floor(r() * PETALS.length)])); }
   }
   grass.count = g; flowers.count = f;
   G_grass.push(...splitInstanced(scene, grass, 90), ...splitInstanced(scene, flowers, 90));
@@ -486,10 +496,10 @@ export function buildForest(scene, avoid = () => false) {
   for (let i = 0; i < NB * 4 && nb < NB; i++) {
     const x = (r() - 0.5) * (WORLD_SIZE - 60), z = (r() - 0.5) * (WORLD_SIZE - 60), h = heightAt(x, z);
     const bb = biome(x, z);
-    if (h < WATER + 1 || h > 38 || bb.city > 0.4 || bb.snow > 0.4 || avoid(x, z)) continue;
+    if (h < WATER + 1 || h > 38 || bb.city > 0.4 || bb.dust > 0.7 || avoid(x, z)) continue;
     const herb = r() < 0.4;
     m.compose(p.set(x, h, z), q.setFromAxisAngle(up, r() * 6), s.set(1, 1, 1));
-    bushes.setMatrixAt(nb, m); bushes.setColorAt(nb, c.setHSL(herb ? 0.3 : 0.36, 0.5, herb ? 0.42 : 0.3));
+    bushes.setMatrixAt(nb, m); bushes.setColorAt(nb, c.setHSL(herb ? 0.16 : 0.1, herb ? 0.35 : 0.22, herb ? 0.34 : 0.24));   // hardy scrub; herbs still a little green
     for (let k = 0; k < 4; k++) { m.compose(p.set(x + (r() - 0.5) * 1.2, h + 0.7 + r() * 0.6, z + (r() - 0.5) * 1.2), q, s.set(1, 1, 1)); dots.setMatrixAt(nd, m); dots.setColorAt(nd++, c.set(herb ? 0xf4f0ff : 0xe8364a)); }
     spots.bush.push({ x, z, i: nb, herb }); nb++;
   }

@@ -1,3 +1,5 @@
+// set by air.js so this file doesn't import it
+export let G_air = null; export const setAirApi = a => { G_air = a; };
 // Every item, weapon and armour in one place.
 
 // Stackable items in the backpack. use = what happens when you tap it.
@@ -27,6 +29,10 @@ export const ITEMS = {
   ammo:    { name: 'Bullets', icon: 'ammo' },
   bolts:   { name: 'Crossbow bolts', icon: 'ammo' },
   fuel:    { name: 'Fuel can', icon: 'water' },
+  // THE LAST BREATH: what keeps you breathing outside
+  mask:    { name: 'Gas mask', icon: 'mask' },
+  filter:  { name: 'Mask filter', icon: 'air', use: { label: 'Fit', fx: () => G_air?.fit('filter'), msg: 'Fresh filter fitted' } },
+  tank:    { name: 'Oxygen tank', icon: 'air', use: { label: 'Fit', fx: () => G_air?.fit('tank'), msg: 'Oxygen tank connected' } },
   lakewater: { name: 'Lake water', icon: 'water', use: { label: 'Drink', fx: s => { s.thirst = Math.min(100, s.thirst + 20); if (Math.random() < 0.4) s.hp = Math.max(1, s.hp - 10); }, msg: '+20 water (boil it at a campfire to be safe)' } }
 };
 

@@ -1,4 +1,4 @@
-// Automated playtest for Dead Ground. Run it before every push.
+// Automated playtest for The Last Breath. Run it before every push.
 //
 //   npm i --no-save playwright-core            (once)
 //   python3 -m http.server 8765 &               (from the repo folder)
@@ -28,7 +28,11 @@ async function newGame(page, difficulty) {
   if (difficulty) { await page.click('[data-tab="story"]').catch(() => {}); await page.click(`[data-diff="${difficulty}"]`); }
   await page.click('#cc-go');
   await page.waitForFunction(() => window.G && G.player && G.save && G.running !== false, null, { timeout: 90000 });
-  await page.waitForSelector('#modal .choices [data-c]', { timeout: 20000 });   // Day 1 — The Radio
+  // THE LAST BREATH: skip the prologue, then bring up the shelter radio's choice (the first story decision)
+  await page.waitForSelector('#lb-skip', { state: 'visible', timeout: 60000 }); await page.click('#lb-skip');
+  await page.waitForFunction(() => G.save.lb?.step === 'wake', null, { timeout: 60000 });
+  await page.evaluate(() => { G.save.lb.step = 'gear'; G.emit('shelter', { what: 'radio' }); });
+  await page.waitForSelector('#modal .choices [data-c]', { timeout: 20000 });
 }
 
 async function run(label, ctxOpts, pc) {
@@ -51,7 +55,7 @@ async function run(label, ctxOpts, pc) {
     return { hidden, hint: !!document.querySelector('.morehint') };
   });
   check(!reach.hidden || reach.hint, `all story choices reachable (${reach.hidden ? 'scroll hint shown' : 'all on screen'})`);
-  await page.click('#modal [data-c="0"]');
+  await page.click('#modal [data-c="1"]');   // "Leave now": no follow-up dialog
   await page.waitForTimeout(2500);
   check(await page.evaluate(() => document.getElementById('modal').classList.contains('hidden')), 'story choice closes the sheet');
   check(!(await page.$('.morehint')), 'scroll hint goes away with the sheet');
@@ -102,7 +106,7 @@ async function run(label, ctxOpts, pc) {
   check(nums.story.loot > nums.normal.loot && nums.normal.loot > nums.hard.loot && nums.hard.loot > nums.nightmare.loot, 'loot: story > normal > hard > nightmare');
 
   // saving works
-  const saved = await page.evaluate(async () => { const s = await import('./js/storage.js'); s.saveLocal(); return !!localStorage.getItem('deadground.save') || Object.keys(localStorage).some(k => /save/.test(k)); });
+  const saved = await page.evaluate(async () => { const s = await import('./js/storage.js'); s.saveLocal(); return !!localStorage.getItem('lastbreath.save') || Object.keys(localStorage).some(k => /save/.test(k)); });
   check(saved, 'game saves to the device');
 
   // what dying does on each difficulty (pc only: same code on the phone)
@@ -113,7 +117,7 @@ async function run(label, ctxOpts, pc) {
       for (const d of ['story', 'normal', 'hard', 'nightmare']) {
         G.save = JSON.parse(snap); G.save.difficulty = d; G.dead = false; G.lockModal = false;
         st.saveLocal(); G.save.stats.hp = 0; G.dead = true; ui.showDeath('zombie');
-        r[d] = { btns: [...document.querySelectorAll('#modal button')].map(b => b.id), saveLeft: !!localStorage.getItem('deadground.save') };
+        r[d] = { btns: [...document.querySelectorAll('#modal button')].map(b => b.id), saveLeft: !!localStorage.getItem('lastbreath.save') };
         if (d === 'story') { document.getElementById('d-up').click(); r[d].revived = !G.dead && G.save.stats.hp >= 60 && G.player.iframes > 0; }
         G.lockModal = false; ui.closeModal();
       }

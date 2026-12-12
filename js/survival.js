@@ -34,8 +34,8 @@ export function damage(dmg, from, src) {
   const s = G.save.stats;
   if (G.dead) return;
   if (G.driving && G.damageCar) { G.damageCar(dmg, from); return; }   // in a car, the car takes the hit
-  if (G.defend) { dmg = G.defend(dmg, from, src); if (dmg <= 0) return; }   // dodge roll / block
-  if (from !== 'starving') dmg *= (1 - (ARMOR[G.save.inv.armor] || ARMOR.none).block) * diff('dmgTaken');   // armour, difficulty
+  if (G.defend && from !== 'air') { dmg = G.defend(dmg, from, src); if (dmg <= 0) return; }   // dodge roll / block
+  if (from !== 'starving' && from !== 'air') dmg *= (1 - (ARMOR[G.save.inv.armor] || ARMOR.none).block) * diff('dmgTaken');   // armour, difficulty
   s.hp -= dmg;
   onHurt(dmg, from);   // v0.51: wounds per body part
   if (dmg > 2) {

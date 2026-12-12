@@ -1,0 +1,325 @@
+/*
+  THE LAST BREATH — UI v5 (replaces the v4 steel kit; loaded after ui-v3.css and overrides it)
+  Melo's references: The Last of Us and Days Gone (little on screen, it fades when you're calm),
+  Metro Exodus and Atomfall (the gas mask: visor, fog, a filter timer), Dying Light 2 and The Division 2
+  (a compass strip on top, thin lines, crisp off-white with one accent).
+  Colour: dark smoked glass over the world; off-white #f4f1ea text; one accent, cold cyan #7fe3e6, for air and
+          the thing you can act on (it reads against the orange sky); red #ff5b4f only for danger.
+  Type: Barlow for reading, Barlow Condensed in small tracked capitals for labels and numbers. No stencil.
+  PC first: the vitals and minimap sit bottom-left, the compass on top, the menu is a full-screen layer with
+  a left rail, hover states and key hints everywhere.
+*/
+@font-face { font-family: 'Barlow'; src: url(../assets/fonts/barlow-500.woff2) format('woff2'); font-weight: 400 500; font-display: swap; }
+@font-face { font-family: 'Barlow'; src: url(../assets/fonts/barlow-600.woff2) format('woff2'); font-weight: 600; font-display: swap; }
+@font-face { font-family: 'Barlow'; src: url(../assets/fonts/barlow-700.woff2) format('woff2'); font-weight: 700 900; font-display: swap; }
+@font-face { font-family: 'Barlow Condensed'; src: url(../assets/fonts/barlow-condensed-600.woff2) format('woff2'); font-weight: 600; font-display: swap; }
+@font-face { font-family: 'Barlow Condensed'; src: url(../assets/fonts/barlow-condensed-700.woff2) format('woff2'); font-weight: 700 900; font-display: swap; }
+
+:root {
+  --txt: #f4f1ea; --txt2: #bdb7ac; --txt3: #8a847a; --cyan: #7fe3e6; --cyan2: #b6f2f3; --red: #ff5b4f;
+  --glass: rgba(14, 13, 12, .58); --glass2: rgba(14, 13, 12, .78); --hair: rgba(244, 241, 234, .14); --hair2: rgba(244, 241, 234, .3);
+  --paper: var(--glass2); --paper2: rgba(244,241,234,.06); --ink: #0b0a09; --ink2: var(--txt2); --signal: var(--cyan); --signal2: var(--cyan2);
+  --hp: #f4f1ea; --food: #d9b98a; --water: #8fc4d8; --stam: #c9d49a; --ok: #8cc59a; --bad: var(--red); --gold: var(--cyan);
+  --flare: var(--cyan); --flare2: var(--cyan2); --text: var(--txt); --dim: var(--txt2); --line: var(--hair); --line2: var(--hair2);
+  --ui: 'Barlow', system-ui, sans-serif; --display: 'Barlow Condensed', 'Barlow', sans-serif; --num: 'Barlow Condensed', 'Barlow', sans-serif;
+  --slant: 0deg; --line-w: 1px; --tone: none; --kit-card: rgba(255,255,255,.04); --kit-card2: rgba(255,255,255,.07);
+  --label: 600 11px/1 'Barlow Condensed', sans-serif;
+}
+html, body { font-family: var(--ui); color: var(--txt); }
+b, strong { font-weight: 600; }
+
+/* ---------- Buttons: flat, thin outline; hover fills a little; the main action is off-white ---------- */
+button { font: 600 14px var(--ui); letter-spacing: .02em; color: var(--txt); background: rgba(255,255,255,.04); border: 1px solid var(--hair2); border-radius: 2px;
+  transform: none; box-shadow: none; transition: background .15s, border-color .15s, color .15s; }
+button:hover { background: rgba(255,255,255,.1); border-color: rgba(244,241,234,.55); }
+button:active { transform: none; background: rgba(255,255,255,.16); box-shadow: none; }
+button:focus-visible { outline: 1px solid var(--cyan); outline-offset: 3px; }
+button.primary, #title .menu #btn-new:only-child, #title.fresh #btn-new, #title .menu button.primary { background: var(--txt); color: #121110; border-color: var(--txt); }
+button.primary:hover { background: #fff; }
+button:disabled { background: transparent; color: var(--txt3); border-color: var(--hair); }
+button.small { min-height: 32px; font-size: 13px; box-shadow: none; }
+input, select { background: rgba(0,0,0,.35); color: var(--txt); border: 1px solid var(--hair2); border-radius: 2px; font-family: var(--ui); }
+input:focus, select:focus { border-color: var(--cyan); }
+input[type=range] { accent-color: var(--cyan); }
+
+/* ---------- Panels: smoked glass, a hairline frame, a small label over a clean title ---------- */
+#modal { background: rgba(6, 5, 4, .45); }
+.panel { background: var(--glass2); color: var(--txt); border: 1px solid var(--hair); border-radius: 3px; box-shadow: 0 24px 60px rgba(0,0,0,.45);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); --text: var(--txt); --dim: var(--txt2); --line: var(--hair); --line2: var(--hair2); }
+.panel::before { display: none; }
+.panel h2, .kit-body h2 { font: 600 24px/1.2 var(--ui); letter-spacing: .01em; color: var(--txt); text-transform: none; }
+.panel h2 { display: block; padding: 0; margin: 0 0 14px; border: 0; }
+.panel h2::after { display: none; }
+.panel h3, .kit-body h3 { font: var(--label); color: var(--txt3); letter-spacing: .2em; text-transform: uppercase; }
+.panel p { color: var(--txt2); line-height: 1.6; } .panel i { color: var(--txt); }
+.panel label { color: var(--txt3); font: var(--label); letter-spacing: .16em; text-transform: uppercase; }
+.panel.death h2 { color: var(--red); font-size: 34px; letter-spacing: .04em; }
+.tabs button.on, .panel .choices button.on { background: var(--txt); border-color: var(--txt); color: #121110; }
+
+/* dialogue: subtitles style — a speaker label, the lines, then choices as a quiet list */
+.panel .choices { gap: 4px; }
+.panel .choices button { transform: none; border-radius: 2px; text-align: left; background: transparent; border: 1px solid transparent; border-left: 2px solid var(--hair2); }
+.panel .choices button:hover { background: rgba(255,255,255,.06); border-color: transparent; border-left-color: var(--cyan); }
+.panel .choices button .k { background: transparent; color: var(--cyan); border: 1px solid rgba(127,227,230,.5); border-radius: 2px; transform: none; font: 700 13px var(--num); }
+.panel .choices button small { color: var(--txt3); }
+.panel .choices button.primary { background: var(--txt); color: #121110; }
+#modal.dialog .panel h2 { font: var(--label); font-size: 13px; letter-spacing: .24em; text-transform: uppercase; color: var(--cyan); }
+body.cine #modal.dialog .panel { background: var(--glass2); }
+
+/* ---------- Title: the city behind, a quiet column of text ---------- */
+#title { background: linear-gradient(90deg, rgba(8, 6, 5, .85) 0%, rgba(8, 6, 5, .55) 34%, rgba(8, 6, 5, 0) 62%); }
+#title .logo h1 { font: 300 clamp(46px, min(9vw, 12vh), 104px)/.95 var(--ui); font-weight: 600; letter-spacing: .14em; color: var(--txt); transform: none; text-transform: uppercase; text-shadow: none; }
+#title .logo h1 span { color: var(--cyan); }
+#title .sub { color: var(--txt2); font-weight: 500; max-width: 36ch; line-height: 1.6; }
+#title .menu { gap: 8px; }
+#title .menu button { font: 600 13px var(--display); min-height: 46px; letter-spacing: .24em; text-transform: uppercase; text-align: left; padding-left: 18px; }
+#title .help, #title .ver { color: var(--txt3); }
+
+/* ---------- Hub: a full-screen layer, a left rail of sections, content on the right (PC) ---------- */
+#modal.kitwrap { background: linear-gradient(90deg, rgba(10,9,8,.97) 0%, rgba(14,13,12,.93) 45%, rgba(14,13,12,.88) 100%); backdrop-filter: blur(12px) saturate(.6); -webkit-backdrop-filter: blur(12px) saturate(.6); }
+[data-device=pc] .hub.kit { display: grid; grid-template-columns: 240px 1fr; grid-template-rows: 1fr; }
+[data-device=pc] .kit-top { flex-direction: column; align-items: stretch; gap: 18px; padding: 28px 18px; background: rgba(0,0,0,.28); border: 0; border-right: 1px solid var(--hair); }
+[data-device=pc] .hub.kit .rail { flex-direction: column; justify-content: flex-start; gap: 2px; overflow-y: auto; }
+[data-device=pc] .hub.kit .rail button { flex-direction: row; justify-content: flex-start; gap: 12px; min-height: 40px; padding: 8px 12px; font: 600 13px var(--display); letter-spacing: .16em; text-transform: uppercase; }
+[data-device=pc] .hub.kit .rail button svg { width: 16px; height: 16px; }
+[data-device=pc] .hub.kit .rail button kbd { position: static; margin-left: auto; opacity: .55; font: 600 11px var(--num); border: 1px solid var(--hair2); border-radius: 2px; padding: 1px 5px; }
+[data-device=pc] .kit-end { margin-top: auto; justify-content: space-between; }
+[data-device=pc] .kit-body { max-width: 1100px; margin: 0; padding: 34px 40px; }
+.hub.kit .rail button { transform: none; box-shadow: none; border: 0; background: none; color: var(--txt3); border-radius: 0; }
+.hub.kit .rail button:hover { background: rgba(255,255,255,.05); color: var(--txt); }
+.hub.kit .rail button.on { color: var(--txt); background: rgba(255,255,255,.07); box-shadow: inset 2px 0 0 var(--cyan); }
+.hub.kit .rail button.on::after { display: none; }
+.hub.kit .rail button.on svg { color: var(--cyan); }
+.kit-top { background: rgba(0,0,0,.28); border-bottom: 1px solid var(--hair); }
+.kit-av { width: 38px; height: 38px; font: 700 18px var(--num); color: #121110; background: var(--txt); border-radius: 2px; transform: none; box-shadow: none; }
+.kit-me b { color: var(--txt); font: 600 15px var(--ui); } .kit-me small { color: var(--txt3); } .kit-xp { background: var(--hair); height: 2px; } .kit-xp u { background: var(--cyan); }
+.kit-x { background: transparent; border-radius: 2px; }
+.kit-clock { color: var(--txt3); font: 600 12px var(--num); letter-spacing: .1em; }
+.kit-body { background: transparent; color: var(--txt); --text: var(--txt); --dim: var(--txt2); --line: var(--hair); --line2: var(--hair2); background-image: none; }
+.kit-body h2 { font: 600 28px/1.2 var(--ui); margin-bottom: 18px; }
+.kit-body .row { background: rgba(255,255,255,.035); border: 0; border-bottom: 1px solid var(--hair); border-radius: 0; box-shadow: none; }
+.kit-dim { color: var(--txt3); }
+/* inventory and crafting: square slots like a real backpack grid, details on hover */
+.kit-slot, .kit-tile, .kit-vit, .kit-recipe { background: rgba(255,255,255,.05); border: 1px solid var(--hair); border-radius: 2px; box-shadow: none; color: var(--txt); transition: border-color .15s, background .15s; }
+.kit-slot:hover, .kit-tile:hover, .kit-recipe:hover { border-color: var(--hair2); background: rgba(255,255,255,.06); }
+.kit-slot::before { width: 2px; background: var(--cyan); }
+.kit-slot-h .kit-ic, .kit-recipe-h .kit-ic { border-radius: 2px; border: 1px solid var(--hair); background: rgba(0,0,0,.25); color: var(--txt); transform: none; }
+.kit-slot-h b { font: 600 18px/1.2 var(--ui); }
+.kit-stat i, .kit-vit i { background: rgba(255,255,255,.08); border: 0; border-radius: 0; height: 3px; transform: none; }
+.kit-stat u, .kit-vit u { border-radius: 0; }
+.kit-vit b { font: 600 20px var(--num); }
+.kit-chips button.on, .kit-cats button.on { background: var(--txt); border-color: var(--txt); color: #121110; }
+.kit-tile { aspect-ratio: 1; }
+.kit-tile .kit-ic svg { color: var(--txt); }
+.kit-tile em { font: 700 12px var(--num); background: transparent; color: var(--txt2); border: 0; transform: none; }
+.kit-tile.empty { opacity: .35; }
+.kit-recipe { opacity: .6; }
+.kit-recipe.ready { opacity: 1; border-color: var(--hair2); box-shadow: inset 2px 0 0 var(--cyan); }
+.kit-recipe-h b { font: 600 16px var(--ui); }
+.kit-need span { border-radius: 2px; background: transparent; color: var(--ok); font: 600 12px var(--num); letter-spacing: .04em; }
+.kit-need span.no, .kit-need span.st.no { color: var(--red); background: transparent; } .kit-need span.st { color: var(--cyan); background: transparent; }
+.kit-map canvas { border: 1px solid var(--hair2); border-radius: 2px; box-shadow: 0 20px 50px rgba(0,0,0,.4); }
+.tier { background: transparent; color: var(--cyan); border-radius: 2px; border: 1px solid rgba(127,227,230,.45); }
+.bond { background: rgba(255,255,255,.08); border: 0; border-radius: 0; height: 3px; } .bond i { background: var(--cyan); border-radius: 0; }
+.chip { background: rgba(255,255,255,.06); color: var(--txt); border-radius: 2px; border: 1px solid var(--hair); }
+
+/* ---------- HUD (PC): compass on top, objective top-left, vitals + minimap bottom-left, prompts low centre ---------- */
+#hud { transition: opacity .8s; }
+body.hud-calm #status, body.hud-calm #minimap, body.hud-calm #moodles, body.hud-calm #mission { opacity: 0; transition: opacity 1.2s; }
+#status, #minimap, #moodles, #mission { transition: opacity .3s; }
+
+#compass { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: min(620px, 52vw); height: 34px; pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent); mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent); }
+#compass::before { content: ''; position: absolute; left: 0; right: 0; top: 16px; height: 1px; background: var(--hair2); }
+#compass .cp-c { position: absolute; left: 50%; top: 9px; width: 1px; height: 15px; background: var(--txt); }
+.cp-strip { position: absolute; inset: 0; }
+.cp-m { position: absolute; top: 0; transform: translateX(-50%); text-align: center; white-space: nowrap; color: var(--txt); text-shadow: 0 1px 3px rgba(0,0,0,.7); }
+.cp-card { top: 0; font: 700 13px/1 var(--num); letter-spacing: .06em; }
+.cp-sub { top: 2px; font: 600 10px/1 var(--num); color: var(--txt2); letter-spacing: .1em; }
+.cp-tick { top: 12px; width: 1px; height: 8px; background: var(--hair2); }
+.cp-obj { top: 6px; } .cp-obj b { display: block; width: 9px; height: 9px; margin: 0 auto; background: var(--cyan); transform: rotate(45deg); box-shadow: 0 0 10px rgba(127,227,230,.8); }
+.cp-obj span { display: block; margin-top: 6px; font: 700 11px/1 var(--num); color: var(--cyan); letter-spacing: .08em; }
+.cp-place { top: 20px; font: 600 9px/1 var(--num); color: var(--txt3); letter-spacing: .12em; text-transform: uppercase; }
+
+[data-device=pc] #minimap { top: auto; right: auto; bottom: max(22px, env(safe-area-inset-bottom)); left: max(22px, env(safe-area-inset-left)); width: 150px; height: 150px; border-radius: 50%;
+  border: 1px solid var(--hair2); box-shadow: 0 0 0 4px rgba(14,13,12,.35); opacity: .92; }
+#minimap { border: 1px solid var(--hair2); box-shadow: 0 0 0 4px rgba(14,13,12,.35); border-radius: 50%; }
+#hubbtn { background: transparent; color: var(--txt); border: 1px solid var(--hair2); border-radius: 2px; box-shadow: none; }
+[data-device=pc] #hubbtn { right: max(22px, env(safe-area-inset-right)); top: max(14px, env(safe-area-inset-top)); }
+#hubbtn em { background: var(--cyan); border: 0; border-radius: 50%; }
+#clock { display: none; }   /* time of day is in the hub and on the banner at dawn and dusk */
+
+/* vitals: thin bars with a label and a number, air first (the thing that kills you here) */
+#status { gap: 0; padding: 0; background: none; border: 0; box-shadow: none; }
+[data-device=pc] #status { top: auto; bottom: max(28px, env(safe-area-inset-bottom)); left: calc(max(22px, env(safe-area-inset-left)) + 168px); }
+#portrait { display: none; }
+#bars { flex-direction: column; gap: 14px; padding: 0; }
+.gauge { position: relative; width: 210px; height: 3px; margin: 0; border: 0; border-radius: 0; background: rgba(244,241,234,.16); transform: none; box-shadow: none; display: block; background-image: none; transition: opacity .4s; }
+.gauge::before { background: rgba(244,241,234,.4); border-radius: 0; }
+.gauge::after { display: none; }
+.gauge i { background: var(--c); border-radius: 0; box-shadow: none; }
+.gauge svg { display: none; }
+.gauge b { position: absolute; right: 0; bottom: 7px; top: auto; left: auto; transform: none; font: 700 14px/1 var(--num); color: var(--txt); text-shadow: 0 1px 3px rgba(0,0,0,.6); letter-spacing: .04em; }
+.gauge::marker { display: none; }
+.gauge[data-k]::before { content: ''; }
+.gauge > em, .gauge[data-k]:not([data-k=air]) > s { display: none; }
+.gauge[data-k=air] { --c: var(--cyan); height: 4px; }
+.gauge[data-k=air] b { color: var(--cyan); }
+.gauge[data-k=air] em { display: block; position: absolute; left: 0; bottom: 7px; font: var(--label); letter-spacing: .2em; color: var(--txt2); font-style: normal; white-space: nowrap; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+.gauge[data-k=hp] { height: 4px; }
+.gauge[data-k=hp] b { right: 0; left: auto; bottom: 7px; top: auto; transform: none; }
+.gauge:not([data-k=air]):not([data-k=hp]) { width: 140px; height: 2px; }
+.gauge.ok, .gauge.full { opacity: 0; height: 0; margin-top: -14px; transition: opacity .4s, height .3s, margin .3s; }
+.gauge[data-k=air].full { opacity: 1; height: 4px; margin-top: 0; }
+.gauge[data-k=hp]::after { display: block; content: 'HEALTH'; position: absolute; left: 0; bottom: 7px; inset: auto auto 7px 0; background: none; font: var(--label); letter-spacing: .2em; color: var(--txt2); text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+.gauge[data-k=hunger]::after, .gauge[data-k=thirst]::after, .gauge[data-k=stamina]::after, .gauge[data-k=warmth]::after { display: block; position: absolute; inset: auto auto 6px 0; background: none; font: var(--label); letter-spacing: .2em; color: var(--txt3); }
+.gauge[data-k=hunger]::after { content: 'FOOD'; } .gauge[data-k=thirst]::after { content: 'WATER'; } .gauge[data-k=stamina]::after { content: 'STAMINA'; } .gauge[data-k=warmth]::after { content: 'WARMTH'; }
+.gauge.low { animation: hudlow .6s infinite alternate; }
+.gauge[data-k=hp].low i { background: var(--red); }
+@keyframes hudlow { to { opacity: .55; } }
+
+#mission { background: none; border: 0; border-left: 2px solid var(--cyan); border-radius: 0; box-shadow: none; padding: 2px 0 2px 12px; max-width: 280px;
+  top: calc(max(14px, env(safe-area-inset-top)) + 4px); left: max(22px, env(safe-area-inset-left)); color: var(--txt); font: 500 14px/1.45 var(--ui); text-shadow: 0 1px 4px rgba(0,0,0,.7); }
+#mission b { color: var(--txt3); font: var(--label); letter-spacing: .2em; text-transform: uppercase; margin-bottom: 5px; display: block; }
+#mission span { color: var(--txt); }
+
+#toast { top: calc(max(14px, env(safe-area-inset-top)) + 54px); left: 50%; transform: translateX(-50%); background: var(--glass); color: var(--txt); border: 0; border-left: 2px solid var(--cyan); border-radius: 0;
+  box-shadow: none; font: 500 14px/1.4 var(--ui); max-width: min(480px, 70vw); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+#toast b { color: var(--cyan); font-weight: 600; }
+#banner .small { font: var(--label); font-size: 13px; color: var(--cyan); letter-spacing: .4em; text-transform: uppercase; background: none; padding: 0; transform: none; text-shadow: 0 1px 6px rgba(0,0,0,.6); }
+#banner .big { font: 600 clamp(28px, 5vw, 50px)/1.15 var(--ui); color: var(--txt); letter-spacing: .18em; text-transform: uppercase; transform: none; text-shadow: 0 2px 20px rgba(0,0,0,.6); }
+#banner .line { display: block; width: 60px; height: 1px; margin: 14px auto 0; background: var(--txt2); }
+#prompt { background: none; color: var(--txt); border: 0; border-radius: 0; box-shadow: none; font: 600 14px var(--ui); letter-spacing: .04em; text-transform: none; text-shadow: 0 1px 4px rgba(0,0,0,.8); }
+#prompt kbd { background: transparent; color: var(--txt); border: 1px solid var(--txt); border-radius: 2px; font: 700 13px var(--num); transform: none; width: 24px; height: 24px; }
+#tip { background: var(--glass); color: var(--txt); border: 0; border-left: 2px solid var(--cyan); border-radius: 0; box-shadow: none; backdrop-filter: blur(8px); }
+#tip b { color: var(--cyan); }
+#crosshair { width: 4px; height: 4px; margin: -2px; background: rgba(244,241,234,.9); box-shadow: 0 0 0 1px rgba(0,0,0,.35); }
+#dmg span { font: 700 18px var(--num); color: var(--txt); text-shadow: 0 1px 4px rgba(0,0,0,.8); }
+#dmg span.crit { color: var(--cyan); font-size: 24px; }
+#bossbar b { font: 600 14px var(--display); color: var(--txt); letter-spacing: .3em; text-transform: uppercase; text-shadow: 0 1px 4px #000; }
+#bossbar .hp { border: 0; border-radius: 0; background: rgba(244,241,234,.16); transform: none; height: 4px; }
+#bossbar .hp i { background: var(--red); }
+#drivehud { background: var(--glass); color: var(--txt2); border: 0; border-radius: 0; box-shadow: none; }
+#drivehud b { color: var(--txt); font: 600 30px var(--num); }
+#combo b { font: 600 40px/1 var(--num); color: var(--txt); text-shadow: 0 2px 10px rgba(0,0,0,.6); }
+#combo span { font: var(--label); letter-spacing: .24em; }
+.cmb-pop { font: 700 24px/1 var(--num); text-shadow: 0 2px 6px rgba(0,0,0,.7); }
+.cmb-pop.big { font-size: 38px; color: var(--cyan); }
+#grab { font: 600 24px/1.1 var(--ui); letter-spacing: .12em; text-transform: uppercase; text-shadow: 0 2px 8px #000; } #grab small { font: 500 14px var(--ui); }
+#grab i { border: 0; border-radius: 0; transform: none; background: rgba(244,241,234,.16); } #grab em { background: var(--txt); }
+.bubble { background: var(--glass2); color: var(--txt); border: 0; border-radius: 2px; font-weight: 500; box-shadow: none; }
+.bubble::after { border-top-color: var(--glass2); }
+.nametag { font: 600 12px/1 var(--num); letter-spacing: .08em; text-shadow: 0 1px 3px #000; }
+#update { background: var(--glass2); color: var(--txt); border: 1px solid var(--hair); border-radius: 2px; }
+.morehint { background: var(--txt); color: #121110; border-radius: 2px; }
+
+/* ---------- Touch: quiet round keys ---------- */
+#stick { background: rgba(14,13,12,.2); border: 1px solid var(--hair2); }
+#knob { background: rgba(244,241,234,.85); border: 0; box-shadow: none; }
+#buttons .tb { transform: none; background: rgba(14,13,12,.45); color: var(--txt); border: 1px solid var(--hair2); box-shadow: none; }
+#buttons .tb small { font: var(--label); letter-spacing: .14em; color: var(--txt); text-shadow: 0 1px 3px #000; }
+#buttons .tb[data-a=attack] { background: rgba(244,241,234,.9); color: #121110; border-color: var(--txt); box-shadow: none; }
+#buttons .tb[data-a=attack] small { color: var(--txt); text-shadow: 0 1px 3px #000; }
+#buttons .tb[data-a=heavy] { background: rgba(244,241,234,.25); }
+#buttons .tb[data-a=interact].ready { background: var(--cyan); color: #0b1a1b; border-color: var(--cyan); }
+#buildbar { background: var(--glass2); border: 1px solid var(--hair); border-radius: 2px; box-shadow: none; backdrop-filter: blur(10px); }
+#buildbar .bp { transform: none; box-shadow: none; }
+#buildbar .bp.on, #buildbar .bp.act, #buildbar .bp.cat.on { background: var(--txt); color: #121110; border-color: var(--txt); } #buildbar .bp.on small { color: #121110; }
+#buildbar .bp small { color: var(--txt3); }
+
+/* ---------- Creator ---------- */
+#modal.creator-v2 { background: linear-gradient(270deg, rgba(8, 6, 5, .72) 0%, rgba(8, 6, 5, .2) 40%, transparent 62%); }
+.creator-v2 .cc-hint { color: var(--txt2); text-shadow: 0 1px 3px #000; }
+.cc-foot { border-top: 1px solid var(--hair); }
+.cc-person { background: #0f0e0d; box-shadow: none; border: 1px solid var(--hair); border-radius: 2px; }
+.cc-person.on { outline: 1px solid var(--cyan); outline-offset: 2px; }
+.cc-sw { box-shadow: none; border: 1px solid var(--hair2); }
+.cc-sw.on, .cc-sw.on:hover { outline: 1px solid var(--cyan); outline-offset: 3px; color: #121110; }
+.cc-slider input[type=range] { accent-color: var(--cyan); }
+.cc-pts.plus { background: transparent; color: var(--ok); border: 1px solid rgba(140,197,154,.5); } .cc-pts.minus { background: transparent; color: var(--txt2); border: 1px solid var(--hair2); }
+.cc-trait { box-shadow: none; }
+.cc-trait.on, .cc-jobs button.on, .cc-jobs button.on:hover { background: rgba(127,227,230,.1); color: var(--txt); border-color: var(--cyan); box-shadow: none; }
+.cc-jobs button.on small { color: var(--txt2); }
+.cc-points { background: transparent; border-bottom: 1px solid var(--hair); }
+.cc-own { background: #0f0e0d; color: var(--txt2); }
+
+/* ---------- Moodles and the health screen ---------- */
+[data-device=pc] #moodles { top: auto; bottom: max(150px, env(safe-area-inset-bottom)); right: auto; left: calc(max(22px, env(safe-area-inset-left)) + 168px); transform: none; flex-direction: row; }
+.moodle { width: 30px; height: 30px; border: 1px solid var(--hair2); border-radius: 50%; background: rgba(14,13,12,.55); box-shadow: none; }
+.moodle svg { width: 16px; height: 16px; stroke: var(--txt); stroke-width: 2; }
+.moodle.l2 { border-color: var(--txt2); } .moodle.l3 { border-color: var(--food); } .moodle.l3 svg { stroke: var(--food); }
+.moodle.l4 { border-color: var(--red); background: rgba(255,91,79,.2); } .moodle.l4 svg { stroke: var(--red); }
+.moodle i { background: transparent; color: var(--txt2); right: -6px; bottom: -4px; }
+.moodle span { font: 500 12px var(--ui); color: var(--txt); text-shadow: 0 1px 3px #000; right: auto; left: 0; bottom: 38px; }
+.pz-body * { stroke: var(--txt3); stroke-width: 2; }
+.pz-wound { border-bottom: 1px solid var(--hair); }
+.pz-pips i { border: 0; background: rgba(255,255,255,.1); transform: none; border-radius: 0; height: 4px; } .pz-pips i.on { background: var(--cyan); }
+.pz-xp { background: rgba(255,255,255,.08); height: 2px; } .pz-xp i { background: var(--txt2); }
+.sws .sw { box-shadow: none; border: 1px solid var(--hair2); } .sws .sw.on { outline: 1px solid var(--cyan); }
+
+/* ---------- The visor (Metro Exodus): the mask rim, fog as air runs low, cracks when badly hurt ---------- */
+#visor { position: fixed; inset: 0; pointer-events: none; z-index: 4; opacity: 0; transition: opacity .6s; }
+body.masked #visor { opacity: 1; }
+#visor::before { content: ''; position: absolute; inset: 0;
+  background: radial-gradient(ellipse 64% 72% at 50% 47%, transparent 74%, rgba(8,7,6,.32) 88%, rgba(5,4,4,.82) 100%); }
+#visor::after { content: ''; position: absolute; inset: 0; opacity: var(--fog, 0); transition: opacity 1s;
+  background: radial-gradient(ellipse 55% 42% at 50% 100%, rgba(230,226,218,.5), transparent 70%), radial-gradient(ellipse 80% 80% at 50% 50%, transparent 55%, rgba(225,221,214,.45) 100%); }
+#visor .crack { position: absolute; inset: 0; width: 100%; height: 100%; opacity: var(--crack, 0); transition: opacity .3s; }
+#visor .crack path { fill: none; stroke: rgba(244,241,234,.6); stroke-width: 1.1; }
+body.air-low #hurt { opacity: 0 !important; }
+@media (prefers-reduced-motion: reduce) { #visor, #visor::after, #hud { transition: none; } }
+
+/* ---------- Prologue captions: subtitles ---------- */
+#lb-cap { font: 500 clamp(18px, 2.2vw, 26px)/1.45 var(--ui); color: var(--txt); }
+#lb-cap small { font: var(--label); font-size: .5em; letter-spacing: .4em; color: var(--cyan); }
+#lb-cap.radio span { font-family: var(--num); letter-spacing: .08em; text-transform: uppercase; }
+#lb-cap.title b { font: 600 clamp(38px, 7vw, 88px)/1 var(--ui); letter-spacing: .16em; color: var(--txt); text-transform: uppercase; }
+
+/* ---------- Phone: the touch controls own the bottom corners, so the vitals go top-left and the minimap top-right ---------- */
+[data-device=phone] #compass { width: 46vw; top: max(8px, env(safe-area-inset-top)); }
+[data-device=phone] #status { top: max(14px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); }
+[data-device=phone] .gauge { width: 130px; height: 3px; margin-left: 0; }
+[data-device=phone] .gauge[data-k=hp], [data-device=phone] .gauge[data-k=air] { width: 140px; height: 4px; }
+[data-device=phone] .gauge:not([data-k=air]):not([data-k=hp]) { width: 110px; height: 2px; }
+[data-device=phone] .gauge b { font-size: 12px; }
+[data-device=phone] #bars { gap: 16px; padding-top: 12px; }
+[data-device=phone] #status { top: calc(max(8px, env(safe-area-inset-top)) + 4px); }
+[data-device=phone] #mission { top: calc(max(10px, env(safe-area-inset-top)) + 74px); max-width: 190px; font-size: 12px; }
+[data-device=phone] #minimap { width: 92px; height: 92px; }
+[data-device=phone] .panel h2, [data-device=phone] .kit-body h2 { font-size: 20px; }
+body.creating #touch, body.creating #hud { display: none; }
+
+/* ---------- Brighter (Melo: "too dark / dull"): lighter warm glass, white text, colour on the things you use ---------- */
+:root { --glass: rgba(52, 47, 41, .66); --glass2: rgba(46, 42, 37, .9); --txt: #ffffff; --txt2: #d9d3c8; --txt3: #a9a297; --hair: rgba(255,255,255,.18); --hair2: rgba(255,255,255,.38); --cyan: #8ff0f2; }
+#modal.kitwrap { background: linear-gradient(90deg, rgba(44,40,35,.97) 0%, rgba(50,45,40,.93) 45%, rgba(54,49,43,.88) 100%); }
+[data-device=pc] .kit-top { background: rgba(0,0,0,.16); }
+.kit-slot, .kit-tile, .kit-vit, .kit-recipe { background: rgba(255,255,255,.08); }
+.kit-tile .kit-ic svg { color: #f2c27a; }
+.kit-tile:has([data-use=water]) .kit-ic svg, .kit-tile:has([data-use=lakewater]) .kit-ic svg { color: #7fc8ec; }
+.kit-tile:has([data-use=meds]) .kit-ic svg, .kit-tile:has([data-use=bandage]) .kit-ic svg { color: #ff8a7a; }
+.kit-slot-h .kit-ic svg, .kit-recipe-h .kit-ic svg { color: var(--cyan); }
+.panel { background: var(--glass2); }
+
+/* ---------- The survival wheel (hold Tab): time slows, the world dims, eight slices around you ---------- */
+#wheel { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; pointer-events: auto;
+  background: radial-gradient(circle at 50% 50%, rgba(20,18,16,.15) 0, rgba(20,18,16,.55) 60%, rgba(10,9,8,.75) 100%); animation: whin .14s ease-out; }
+#wheel[hidden] { display: none; }
+@keyframes whin { from { opacity: 0; } }
+body.wheel-open #hud > *:not(#status):not(#minimap) { opacity: .25; }
+body.wheel-open canvas#game { filter: saturate(.55) brightness(.85); transition: filter .2s; }
+.wh-ring { position: relative; width: min(440px, 78vmin); aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle, transparent 0 30%, rgba(46,42,37,.78) 30.5% 49%, transparent 49.5%);
+  box-shadow: 0 0 0 1px rgba(255,255,255,.14) inset; }
+.wh-ring::before { content: ''; position: absolute; inset: 21%; border-radius: 50%; border: 1px solid var(--hair); }
+.wh-s { position: absolute; width: 74px; height: 74px; margin: -37px 0 0 -37px; border-radius: 50%; display: grid; place-items: center; color: var(--txt);
+  background: rgba(62,56,49,.92); border: 1px solid var(--hair2); transition: transform .1s, background .1s, border-color .1s; cursor: pointer; }
+.wh-s svg { width: 30px; height: 30px; }
+.wh-s em { position: absolute; right: 4px; bottom: 6px; font: 700 13px/1 var(--num); font-style: normal; color: var(--txt); text-shadow: 0 1px 2px #000; }
+.wh-s.on { transform: scale(1.18); background: var(--cyan); border-color: var(--cyan); color: #0e1d1e; box-shadow: 0 0 24px rgba(143,240,242,.55); }
+.wh-s.on em { color: #0e1d1e; text-shadow: none; }
+.wh-s.off { opacity: .42; }
+.wh-c { position: absolute; left: 50%; top: 50%; width: 52%; transform: translate(-50%, -50%); text-align: center; }
+.wh-c b { display: block; font: 600 19px/1.2 var(--ui); color: var(--txt); }
+.wh-c span { display: block; margin-top: 6px; font: 500 13px/1.35 var(--ui); color: var(--txt2); }
+.wh-c small { display: block; margin-top: 8px; font: var(--label); letter-spacing: .14em; text-transform: uppercase; color: var(--txt3); }
+@media (prefers-reduced-motion: reduce) { #wheel { animation: none; } .wh-s { transition: none; } }
