@@ -2,7 +2,7 @@ import * as THREE from '../lib/three.module.min.js';
 import { G } from './state.js';
 import { heightAt, addBox, addOBox, withTop, topAt } from './world.js';
 import { addInteractable } from './interact.js';
-import { toon, paint, merge, grimy } from './style.js';
+import { toon, paint, merge, grimy, LOW_GFX } from './style.js';
 import { toast } from './ui.js';
 import { sfx } from './audio.js';
 import { registerDoor } from './defenses.js';
@@ -179,7 +179,7 @@ export function updateInteriors() {
     for (const c of b.g1.children) if (c !== b.roof) c.visible = !inside || up;
   }
   G.camBox = null;
-  for (const r of roofs) { const inside = Math.abs(P.x - r.x) < r.hw + 0.3 && Math.abs(P.z - r.z) < r.hd + 0.3; for (const o of r.objs) o.visible = !inside;
+  for (const r of roofs) { const inside = Math.abs(P.x - r.x) < r.hw + 0.3 && Math.abs(P.z - r.z) < r.hd + 0.3; for (const o of r.objs) o.visible = !inside || !LOW_GFX;   // PC: the ceiling stays (the camera stays under it), so the bunker is dark
     if (inside && Math.abs(P.x - r.x) < r.hw && Math.abs(P.z - r.z) < r.hd) G.camBox = r; }   // keep the camera under the shelter's ceiling
   G.indoors = indoors;
 }

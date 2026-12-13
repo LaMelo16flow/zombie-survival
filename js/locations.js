@@ -6,7 +6,7 @@ import { spawnGroup } from './zombies.js';
 import { toast, banner } from './ui.js';
 import { sfx } from './audio.js';
 import { rng } from './util.js';
-import { toon, paint, merge, grimy } from './style.js';
+import { toon, paint, merge, grimy, lightShaft, LOW_GFX } from './style.js';
 import { houseInterior, multiStory, updateInteriors, furniture, addSeat, houses, roofs } from './interiors.js';
 import { registerDoor } from './defenses.js';
 import { addSpinner } from './props.js';
@@ -68,6 +68,8 @@ const LOOT = {
 
 const mats = {};
 const M = c => mats[c] || (mats[c] = toon(c));
+const GHOST = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+function ghost(o, on) { if (o.userData.ghost === on) return; o.userData.ghost = on; o.traverse(m => { if (!m.isMesh) return; if (on) { m.userData.mat0 = m.material; m.material = GHOST; } else if (m.userData.mat0) m.material = m.userData.mat0; }); }
 export const buildings = [];   // {x,z,hw,hd,roof} — roofs hide when you walk inside
 
 // Hollow building with a door gap in the front (+z) wall.
@@ -670,8 +672,10 @@ export const locationSystem = {
     let inAny = false;
     for (const b of buildings) {
       const inside = Math.abs(P.pos.x - b.x) < b.hw + 0.5 && Math.abs(P.pos.z - b.z) < b.hd + 0.5;
-      b.roof.visible = !inside; if (inside) inAny = true;
+      if (LOW_GFX) b.roof.visible = !inside; else ghost(b.roof, inside);   // PC: the roof stays in the shadows (it still keeps the sun out), you just see through it
+      if (inside) inAny = true;
     }
+    G.indoors = G.indoors || inAny;
     const V = G.view || { dist: 7, zoom: 1 };
     P.camDist += ((inAny ? Math.min(3.6, V.dist * V.zoom) : V.dist * V.zoom) - P.camDist) * Math.min(1, dt * 4);
   }
@@ -737,6 +741,8 @@ function shelterDetail(scene, L, y0, W, D, H, box, gm) {
   for (const [z, s] of [[D / 2 - 0.35, 1], [-D / 2 + 0.35, -1]]) { pipe(W - 0.8, 0.12, 0, H - 0.35, z, 'x'); pipe(W - 0.8, 0.07, 0, H - 0.6, z - s * 0.05, 'x', 0x7a5a3a); }
   pipe(D - 0.8, 0.1, -9.6, H - 0.35, 0, 'z'); pipe(0.7, 0.15, -8.2, 2.95, -5.4, 'y'); pipe(0.7, 0.15, -5, 2.95, -5.4, 'y');   // from the plant up into the ceiling
   for (let x = -9; x <= 9; x += 3) add(new THREE.BoxGeometry(0.06, 0.4, 0.3), 0x3a3c3c, x, H - 0.3, D / 2 - 0.35);   // pipe brackets
+  if (!LOW_GFX) for (const [x, z, t] of [[-3.5, 3.6, 0.12], [4.2, -2.8, -0.1], [-7.2, -3.8, 0.08]]) {   // daylight through cracks in the ceiling, full of dust
+    const sh = lightShaft(0.18, 0.75, H - 0.1); sh.position.set(L.x + x, y0 + (H - 0.1) / 2, L.z + z); sh.rotation.z = t; scene.add(sh); }
   // caged lamps: one still gives a weak, warm light over the bunks
   const glow = new THREE.MeshBasicMaterial({ color: 0xffc070 }), dead = new THREE.MeshBasicMaterial({ color: 0x4a4436 });
   [[-6, 6.7], [0, 6.7], [6, 6.7], [0, -0.2]].forEach(([x, z], i) => { add(new THREE.BoxGeometry(0.5, 0.18, 0.22), 0, x, H - 0.9, z, 0, i === 1 ? glow : dead); add(new THREE.BoxGeometry(0.56, 0.24, 0.28), 0x2a2a28, x, H - 0.9, z + (z > 0 ? 0.04 : 0)).material.wireframe = true; });

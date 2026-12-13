@@ -1,5 +1,6 @@
 import * as THREE from '../lib/three.module.min.js';
 import { G } from './state.js';
+import { SOFT_DOT } from './style.js';
 import { isNight } from './daynight.js';
 import { sfx, updateAmbience, setTension } from './audio.js';
 import { toast } from './ui.js';
@@ -52,13 +53,13 @@ export const weatherSystem = {
     const ag = new THREE.BufferGeometry(); ashPos = new Float32Array(N_ASH * 3);
     for (let i = 0; i < N_ASH; i++) ashPos.set([Math.random() * BOX.x, Math.random() * BOX.y, Math.random() * BOX.z], i * 3);
     ag.setAttribute('position', new THREE.BufferAttribute(ashPos, 3));
-    ashMesh = new THREE.Points(ag, new THREE.PointsMaterial({ color: 0xb8aaa0, size: 0.09, transparent: true, opacity: 0, depthWrite: false, fog: true }));
+    ashMesh = new THREE.Points(ag, new THREE.PointsMaterial({ map: SOFT_DOT, color: 0xb8aaa0, size: 0.12, transparent: true, opacity: 0, depthWrite: false, fog: true }));
     ashMesh.frustumCulled = false; G.scene.add(ashMesh);
     // fireflies
     const fg = new THREE.BufferGeometry(); flyPos = new Float32Array(N_FLY * 3);
     for (let i = 0; i < N_FLY; i++) flyPos.set([(Math.random() - 0.5) * 50, Math.random() * 3 + 0.3, (Math.random() - 0.5) * 50], i * 3);
     fg.setAttribute('position', new THREE.BufferAttribute(flyPos, 3));
-    flies = new THREE.Points(fg, new THREE.PointsMaterial({ color: 0xd8ff7a, size: 5, sizeAttenuation: false, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    flies = new THREE.Points(fg, new THREE.PointsMaterial({ map: SOFT_DOT, color: 0xd8ff7a, size: 5, sizeAttenuation: false, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
     flies.frustumCulled = false; G.scene.add(flies);
   },
   update(dt) {

@@ -2,7 +2,7 @@ import * as THREE from '../lib/three.module.min.js';
 import { G } from './state.js';
 import { biome, heightAt, addBox, addCircle, CITY_H, HALF, RUINS, addCullable } from './world.js';
 import { nearLocation } from './locations.js';
-import { paint, merge, toon, grimy, facadeMaterial, LOW_GFX } from './style.js';
+import { paint, merge, toon, grimy, facadeMaterial, LOW_GFX, SOFT_DOT } from './style.js';
 import { addSpot } from './realprops.js';
 import { rng } from './util.js';
 import { banner } from './ui.js';
@@ -151,7 +151,7 @@ function buildSnow(scene) {
   const geo = new THREE.BufferGeometry(); snowPos = new Float32Array(NS * 3);
   for (let i = 0; i < NS; i++) snowPos.set([Math.random() * BOX, Math.random() * 24, Math.random() * BOX], i * 3);
   geo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
-  snow = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 3, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, fog: false }));
+  snow = new THREE.Points(geo, new THREE.PointsMaterial({ map: SOFT_DOT, color: 0xffffff, size: 4, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, fog: false }));
   snow.frustumCulled = false; scene.add(snow);
 }
 

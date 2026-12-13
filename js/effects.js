@@ -1,5 +1,6 @@
 import * as THREE from '../lib/three.module.min.js';
 import { G } from './state.js';
+import { SOFT_DOT } from './style.js';
 import { heightAt, WATER } from './world.js';
 import { quality, settings } from './settings.js';
 
@@ -94,7 +95,7 @@ export const effectsSystem = {
     { const g = new THREE.BufferGeometry(); motePos = new Float32Array(MOTES * 3); moteVel = new Float32Array(MOTES * 3);
       for (let i = 0; i < MOTES; i++) { for (let k = 0; k < 3; k++) { motePos[i * 3 + k] = Math.random() * MBOX; moteVel[i * 3 + k] = (Math.random() - 0.5) * 0.25; } motePos[i * 3 + 1] *= 0.25; }
       g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MOTES * 3), 3));
-      motes = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xfff2c4, size: 0.07, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+      motes = new THREE.Points(g, new THREE.PointsMaterial({ map: SOFT_DOT, color: 0xfff2c4, size: 0.07, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
       motes.frustumCulled = false; G.scene.add(motes); }
     for (let i = 0; i < 4; i++) {
       const mesh = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));

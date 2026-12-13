@@ -65,7 +65,8 @@ export const dayNight = {
     G.sun.intensity = (isDay ? 0.45 + light * 1.45 : 0.7) * (1 - Wt.overcast * 0.55) * (LOW_GFX ? 1 : 1.45);   // weaker sunlight (PC: the key light carries more of the scene)
     G.hemi.color.copy(top).lerp(C(0xfff0e0), 0.45); G.hemi.groundColor.copy(isDay ? C(0x4a3a22) : C(0x1c0e0a));
     G.hemi.intensity = (0.75 + light * 0.25) * (1 - Wt.overcast * 0.3) * (LOW_GFX ? 1 : 0.3) + Wt.flash * 2.5;
-    if (!LOW_GFX) G.scene.environmentIntensity = (isDay ? 0.18 + light * 0.42 : 0.12) * (1 - Wt.overcast * 0.2);   // sky light: dim at night
+    if (!LOW_GFX) { const tgt = (isDay ? 0.18 + light * 0.42 : 0.12) * (1 - Wt.overcast * 0.2) * (G.indoors ? 0.42 : 1);   // sky light: dim at night, and indoors
+      G.scene.environmentIntensity += (tgt - G.scene.environmentIntensity) * Math.min(1, dt * 3); }
     if (G.sky) {
       const u = G.sky.mat.uniforms;
       u.top.value.copy(top); u.horizon.value.copy(hor); u.sunDir.value.copy(G.sunDir);

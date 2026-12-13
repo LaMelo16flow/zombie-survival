@@ -7,6 +7,25 @@ import * as THREE from '../lib/three.module.min.js';
   • Sky: painted gradient dome with sun, puffy clouds and stars
 */
 
+// a soft round dot for particles (ash, dust motes, snow): points are drawn as squares without it
+export const SOFT_DOT = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d');
+  const g = x.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.45, 'rgba(255,255,255,0.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 32, 32); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+})();
+
+// a shaft of dusty light (through a crack in a ceiling, a broken window): an open cone drawn additively, brightest
+// at the top and fading at its edges and its foot, so it never looks like a solid object
+const SHAFT_MAT = new THREE.ShaderMaterial({
+  uniforms: { col: { value: new THREE.Color(1.0, 0.82, 0.6) }, k: { value: 0.32 } },
+  vertexShader: `varying float vY; varying vec3 vN; varying vec3 vV;
+    void main(){ vY = uv.y; vec4 wp = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-wp.xyz); gl_Position = projectionMatrix * wp; }`,
+  fragmentShader: `uniform vec3 col; uniform float k; varying float vY; varying vec3 vN; varying vec3 vV;
+    void main(){ float edge = pow(abs(dot(vN, vV)), 1.6); float a = k * edge * smoothstep(0.0, 0.6, vY) * (0.55 + 0.45 * vY); gl_FragColor = vec4(col * a, 1.0); }`,
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide
+});
+export function lightShaft(r0, r1, h) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 20, 1, true), SHAFT_MAT); m.castShadow = false; m.receiveShadow = false; m.renderOrder = 5; return m; }
+
 /* ---------- Toon materials ---------- */
 const gradient = (() => {
   // shadow → light, sampled smoothly: soft gradients with a gentle shoulder, toy-like rather than flat cel bands
@@ -266,7 +285,7 @@ export class Outline {
           col *= tint;                                                   // time-of-day grade
           col = mix(col, vec3(0.86, 0.62, 0.42) * (1.0 - night * 0.7), smoothstep(30.0, 220.0, D) * 0.18);   // airborne dust in the distance
           col = mix(col, ink * (0.75 + night * 0.5), inkAmt * edge * mix(0.85, 0.55, smoothstep(6.0, 30.0, D)));
-          col += (fract(sin(dot(vUv * 913.0 + time, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.028;   // film grain
+          col += (fract(sin(dot(vUv * 913.0 + time, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.024 * (0.3 + 0.7 * smoothstep(0.02, 0.4, l));   // film grain, finer in the dark
           vec2 vq = vUv - 0.5; col *= 1.0 - vig * pow(clamp(length(vq) * 1.45, 0.0, 1.0), 2.4);   // soft vignette
           gl_FragColor = vec4(max(col, 0.0), 1.0);
           #include <colorspace_fragment>

@@ -8,6 +8,7 @@ import { settleY, surfaceAt } from './interiors.js';
 import { makeHuman, animateHuman } from './characters.js';
 import { wear, isReal } from './vrm.js';
 import { clamp } from './util.js';
+import { LOW_GFX } from './style.js';
 import { damage } from './survival.js';
 import { zombies } from './zombies.js';
 import { npcs } from './npc.js';
@@ -184,7 +185,8 @@ export function followCamera(dt, x, y, z, dist, shoulder = 0) {
   // over-the-shoulder: shift the view to the right of the character (camera right = (cos yaw, 0, -sin yaw))
   // v0.49 indoors: closer and from higher up, looking down into the room (the roof is hidden), so walls don't block the view
   const inR = G.indoors && !G.driving; indoorK += ((inR ? 1 : 0) - indoorK) * Math.min(1, dt * 4);
-  dist = dist + (Math.min(dist, 4.4) - dist) * indoorK; const pitch = P.camPitch + (Math.max(P.camPitch, 0.9) - P.camPitch) * indoorK;
+  const under = !!G.camBox && !LOW_GFX;   // PC, in a room with its ceiling: a close shoulder camera at eye level instead of looking down from above
+  dist = dist + (Math.min(dist, under ? 3 : 4.4) - dist) * indoorK; const pitch = under ? Math.min(P.camPitch, 0.45) : P.camPitch + (Math.max(P.camPitch, 0.9) - P.camPitch) * indoorK;
   const sh = shoulder * Math.min(1, dist / 5);
   camTarget.set(x + Math.cos(P.camYaw) * sh, y, z - Math.sin(P.camYaw) * sh);
   const cp = Math.cos(pitch);
