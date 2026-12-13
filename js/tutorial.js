@@ -12,17 +12,17 @@ import { spawnZombie } from './zombies.js';
 const T = isTouch;
 const STEPS = [
   { id: 'move', text: T ? 'Move with your <b>left thumb</b>. Push it far to sprint.' : 'Move with <b>WASD</b>. Hold <b>Shift</b> to sprint.', done: () => G.player.moving },
-  { id: 'heavy', text: T ? 'Tap <b>HIT</b> up to 4 times for a combo. <b>HEAVY</b> hits hard and breaks shields. HIT, HIT, HEAVY = special move.' : 'Click or press <b>F</b> up to 4 times for a combo. <b>H</b> or a middle-click is a heavy hit that breaks shields. Light, light, heavy does a special move.', done: () => !!G.meleeState?.()?.m?.heavy || !!G.meleeState?.()?.m?.spin },
-  { id: 'jump', text: T ? 'Tap <b>JUMP</b> to jump. Next to a fence, crate or car it vaults over or climbs up.' : 'Press <b>Space</b> to jump. Next to a fence, a crate or a car, you vault over it or climb up. Roll with <b>Ctrl</b>.', done: () => G.player.air || !!G.player.mantle },
-  { id: 'look', text: T ? 'Drag on the <b>right side</b> of the screen to look around.' : '<b>Click</b> the game, then move the mouse to look around.', done: () => Math.abs(input.lookX) > 2 },
-  { id: 'loot', text: 'Walk up to crates, cupboards and fridges and press ' + (T ? '<b>USE</b>' : '<b>E</b>') + ' to search them.', ev: 'looted' },
-  { id: 'fight', text: 'The Burned! Hit them with ' + (T ? '<b>HIT</b>' : '<b>F</b> or a left click') + '. You turn to face the closest one by yourself.', ev: 'zombieKilled' },
-  { id: 'bag', text: 'Open your backpack ' + (T ? 'from the <b>hub</b> (grid button, top right)' : 'with <b>I</b>, or the hub with <b>Tab</b>') + ' to eat, drink and heal. Keep the food and water rings full.', ev: 'bagOpened' },
-  { id: 'gather', text: 'Chop trees and break rocks (' + (T ? 'USE' : 'E') + ') to get wood and stone.', ev: 'gathered' },
-  { id: 'craft', text: 'Open crafting ' + (T ? 'in the <b>hub</b>' : 'with <b>C</b>') + ' to make bandages, weapons and more.', ev: 'crafted' },
-  { id: 'build', text: (T ? 'Tap <b>Build</b> in the hub' : 'Press <b>B</b>') + ' to build a campfire, walls and a workbench.', ev: 'built' },
-  { id: 'crew', text: 'Found your own faction ' + (T ? 'in the hub under <b>Faction</b>' : 'with <b>Q</b>') + ' and invite survivors to join you.', ev: 'factionCreated' },
-  { id: 'quest', text: 'Talk to faction leaders for missions. Your tracked mission shows as a <b>gold beacon</b>.', ev: 'missionStarted' }
+  { id: 'heavy', text: T ? 'Tap <b>HIT</b> up to 4 times for a combo. <b>HEAVY</b> hits hard and breaks shields. HIT, HIT, HEAVY = special move.' : 'Click or press <b>F</b> to swing. <b>H</b> or a middle-click hits heavy and breaks shields.', done: () => !!G.meleeState?.()?.m?.heavy || !!G.meleeState?.()?.m?.spin },
+  { id: 'jump', text: T ? 'Tap <b>JUMP</b> to jump. Next to a fence, crate or car it vaults over or climbs up.' : '<b>Space</b> jumps, and vaults fences and cars. <b>Ctrl</b> rolls.', done: () => G.player.air || !!G.player.mantle },
+  { id: 'look', text: T ? 'Drag on the <b>right side</b> of the screen to look around.' : 'Move the mouse to look around.', done: () => Math.abs(input.lookX) > 2 },
+  { id: 'loot', text: 'Press ' + (T ? '<b>USE</b>' : '<b>E</b>') + ' to search cupboards, fridges and crates.', ev: 'looted' },
+  { id: 'fight', text: 'Burned. Hit them with ' + (T ? '<b>HIT</b>' : '<b>F</b> or a left click') + '.', ev: 'zombieKilled' },
+  { id: 'bag', text: (T ? 'Open the <b>hub</b>' : 'Press <b>I</b> for your backpack, or <b>Tab</b>') + ' to eat, drink and heal.', ev: 'bagOpened' },
+  { id: 'gather', text: 'Press ' + (T ? '<b>USE</b>' : '<b>E</b>') + ' on trees and rocks for wood and stone.', ev: 'gathered' },
+  { id: 'craft', text: (T ? 'Open crafting in the <b>hub</b>' : 'Press <b>C</b>') + ' to craft bandages and weapons.', ev: 'crafted' },
+  { id: 'build', text: (T ? 'Tap <b>Build</b> in the hub' : 'Press <b>B</b>') + ' to build.', ev: 'built' },
+  { id: 'crew', text: (T ? 'Open <b>Faction</b> in the hub' : 'Press <b>Q</b>') + ' to start your own group. Survivors can join it.', ev: 'factionCreated' },
+  { id: 'quest', text: 'Leaders give missions. Yours shows as a <b>gold beacon</b>.', ev: 'missionStarted' }
 ];
 /*
   v0.49 FIRST STEPS — a short guided start for a new game: five small goals, each with the gold beacon and

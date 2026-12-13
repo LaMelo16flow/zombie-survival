@@ -44,8 +44,8 @@ for (const f of ['js/breath.js', 'js/chapters.js']) {
 }
 // the end of Chapter 3 (who you brought home, and the regulator)
 for (const reg of [true, false]) for (const b of [[], ['Nell'], ['Dane'], ['Nell', 'Dane']])
-  add('lb_narrator', reg ? `You come back through the gate carrying St. Agnes's regulator${b.length ? `, with ${b.join(' and ')} behind you` : ''}. People stop what they're doing to watch.`
-    : `You come back with nothing but what you saw${b.length ? `, and with ${b.join(' and ')}` : ''}. St. Agnes's lights are still on, for strangers.`);
+  add('lb_narrator', reg ? `You walk back in with St. Agnes's regulator${b.length ? `, ${b.join(' and ')} behind you` : ''}. People stop to watch.`
+    : `You come back empty-handed${b.length ? `, with ${b.join(' and ')}` : ''}. St. Agnes keeps its lights on.`);
 for (const m of src('js/breath.js').matchAll(/\['(EMERGENCY BROADCAST)?', '((?:[^'\\]|\\.)*)'\]/g)) add(m[1] ? 'lb_broadcast' : 'lb_narrator', m[2]);
 
 // 3. tutorial tips (PC wording)
@@ -60,5 +60,5 @@ let man = {}; try { man = JSON.parse(src('audio/voice/manifest.json')); } catch 
 const todo = all.filter(l => !man[l.voice]?.includes(l.hash));
 const by = {}; for (const l of all) by[l.voice] = (by[l.voice] || 0) + 1;
 console.log(`${all.length} lines (${all.reduce((a, l) => a + l.chars, 0)} characters), ${todo.length} still to record`, by);
-fs.writeFileSync('/tmp/voice-todo.json', JSON.stringify(todo, null, 1));
+fs.writeFileSync('/tmp/voice-todo.json', JSON.stringify(todo, null, 1)); fs.writeFileSync('/tmp/voice-all.json', JSON.stringify(all, null, 1));
 if (process.argv.includes('--list')) for (const l of todo) console.log(l.voice.padEnd(13), l.hash, norm(l.text));

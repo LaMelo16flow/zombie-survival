@@ -63,8 +63,8 @@ const BROADCAST = [
   ['', 'Year zero.'],
   ['EMERGENCY BROADCAST', 'Remain indoors. Preserve oxygen.'],
   ['EMERGENCY BROADCAST', 'Do not approach exposed individuals.'],
-  ['', 'Over two weeks the sky turned orange. Then the air began to fail.'],
-  ['', 'The cities went quiet. The people who breathed it… changed.'],
+  ['', 'In two weeks the sky turned orange. Then the air started to fail.'],
+  ['', 'The cities went quiet. The people who breathed it changed.'],
   ['EMERGENCY BROADCAST', 'Remain indoors. Preserve— … —oxygen. Do not appr— …'],
   ['', 'Two years later.']
 ];
@@ -100,8 +100,8 @@ const STEPS = {
       const s = G.shelterSpot; G.player.pos.set(s.bed.x, heightAt(s.bed.x, s.bed.z) + 0.2, s.bed.z); G.player.camYaw = 0;
       G.airOverride = has('plantFixed') ? 0 : 1; G.save.stats.air = Math.min(G.save.stats.air, 55);
       scene(shelter(), [
-        { from: [-4.2, 2.7, 5.6], to: [-5.6, 2.2, 4.6], look: [-7.5, 0.6, 3.2], dur: 5, small: 'CHAPTER 1: THE STRANGER', cap: 'Shelter 9. The fans have stopped. A red light blinks somewhere down the corridor.' },
-        { from: [3, 2.6, 0.5], to: [0, 2.4, 1.5], look: [-7.5, 0.8, 3.2], dur: 4.5, cap: 'The other cots are empty. Whoever slept here left in a hurry, and you can\'t remember how you got here.' }
+        { from: [-4.2, 2.7, 5.6], to: [-5.6, 2.2, 4.6], look: [-7.5, 0.6, 3.2], dur: 5, small: 'CHAPTER 1: THE STRANGER', cap: 'Shelter 9. The fans have stopped. Something blinks red down the corridor.' },
+        { from: [3, 2.6, 0.5], to: [0, 2.4, 1.5], look: [-7.5, 0.8, 3.2], dur: 4.5, cap: 'The other cots are empty. You don\'t remember getting here.' }
       ], () => { G.banner?.('The Stranger', 'CHAPTER 1', 4); toast('An alarm beeps. The air tastes thin. Your <b>Air</b> bar is falling.', 4); });
     },
     on: { looted: e => e.id?.startsWith('shelter9') && 'gear', shelter: e => e.what === 'door' ? leaveEarly() : e.what === 'radio' ? (toast('First find something to breathe through. Search the lockers.', 3), null) : null } },
@@ -116,8 +116,8 @@ const STEPS = {
   radio: { goal: 'Decide what to do about the shelter\'s air plant.', target: () => ({ x: shelter().x - 6.6, z: shelter().z - 4 }),
     start() {
       say(null, 'The radio', `Static. You turn the dial until two voices come through.<br><br>
-        A woman, calm and tired: <i>"…this is Haven Station, Greyhaven. We have air. Follow the river road east. If you can hear this, you're not alone."</i><br><br>
-        Then another, closer, clipped: <i>"Do not trust Haven. <b>They know what happened.</b>"</i><br><br>The second voice cuts out.`,
+        A woman, calm and tired: <i>"…Haven Station, Greyhaven. We have air. River road, east. You're not alone."</i><br><br>
+        Then another, closer, clipped: <i>"Don't trust Haven. <b>They know what happened.</b>"</i><br><br>The second voice cuts out.`,
         [{ label: 'Try to restart the air plant first', note: 'Costs time and air. If it works, Shelter 9 stays a safe place', fn: () => { tryPlant(); } },
          { label: 'Leave now', note: 'Open the blast door and go', fn: () => { flag('plantLeft'); log('Left Shelter 9 without restarting the air plant.'); next('door'); } }]);
       log('Heard Greyhaven on the radio, and a voice warning not to trust them.');
@@ -148,8 +148,8 @@ const STEPS = {
       let k = 0; for (const z of zombies) if (z.alive && dist(z.pos, p) < 30) setTimeout(() => z.alive && hitZombie(z, 9999, n.pos.x, n.pos.z, 6), 300 + (k++) * 280);   // he cuts through them
       const a = G.player.rot;
       scene(p, [
-        { from: [Math.sin(a) * 3, 0.6, Math.cos(a) * 3], to: [Math.sin(a) * 4, 0.9, Math.cos(a) * 4], look: [3, 2.4, 2], dur: 3.5, cap: 'A figure drops from the wreck above you.' },
-        { from: [9, 4, -6], to: [6, 3, 8], look: [2, 1, 1], dur: 4.5, cap: 'He goes through the Burned fast and quiet, like he\'s done this many times before.' }
+        { from: [Math.sin(a) * 3, 0.6, Math.cos(a) * 3], to: [Math.sin(a) * 4, 0.9, Math.cos(a) * 4], look: [3, 2.4, 2], dur: 3.5, cap: 'Someone drops from the wreck above you.' },
+        { from: [9, 4, -6], to: [6, 3, 8], look: [2, 1, 1], dur: 4.5, cap: 'He goes through them fast and quiet. He\'s done this before.' }
       ], () => meetElias());
     } },
   escort: { goal: 'Follow Elias to Greyhaven.', target: () => live.elias?.pos,
@@ -169,8 +169,8 @@ const STEPS = {
       person('mara', H.x - 26, H.z + 2); person('ted', H.x - 22, H.z + 6); person('imani', H.x - 22, H.z - 3); person('jun', H.x - 4, H.z - 14);
       if (live.elias) live.elias.home = { x: H.x - 24, z: H.z - 1 };
       scene(H, [
-        { from: [-80, 30, -50], to: [-60, 18, -20], look: [0, 3, 0], dur: 5.5, small: 'CHAPTER 2: THE LIVING', cap: 'Greyhaven. Forty people, one air scrubber, and a wall made of shipping containers.' },
-        { from: [-40, 3, 6], to: [-34, 2.4, 4], look: [-26, 1.6, 2], dur: 4.5, cap: 'Someone on the wall has been watching you since the river road. She\'s waiting at the gate.' }
+        { from: [-80, 30, -50], to: [-60, 18, -20], look: [0, 3, 0], dur: 5.5, small: 'CHAPTER 2: THE LIVING', cap: 'Greyhaven. Shipping containers stacked into a wall.' },
+        { from: [-40, 3, 6], to: [-34, 2.4, 4], look: [-26, 1.6, 2], dur: 4.5, cap: 'Someone\'s been watching you from the wall since the river road.' }
       ], () => G.banner?.('The Living', 'CHAPTER 2', 4));
     } },
   settle: { goal: 'Earn your air: help two people in Greyhaven.', target: () => { const id = ['imani', 'ted', 'scrubber'].find(j => !S().jobs[j]); return id === 'scrubber' ? G.havenScrubber : live[id]?.pos; },
@@ -181,8 +181,8 @@ const STEPS = {
   end2: { goal: 'A run to St. Agnes Hospital is being planned. Rest, gear up, and talk to Elias when you\'re ready.', target: () => live.elias?.pos,
     start() { log('Chapter 2 ends. Elias is planning a run to St. Agnes Hospital.');
       scene(haven(), [
-        { from: [-10, 9, 22], to: [-4, 6, 14], look: [0, 1.5, 0], dur: 5, small: 'END OF CHAPTER 2', cap: 'That night Greyhaven argues about air. You can hear it from the other side of the wall.' },
-        { from: [-30, 2.2, 3], to: [-27, 1.9, 1.5], look: [-24, 1.2, -1], dur: 5, cap: has('promisedAnna') ? 'Elias sits on his own, sharpening his machete. You made him a promise, and he hasn\'t forgotten it.' : 'Elias sits on his own, sharpening his machete. He\'s going to St. Agnes soon, with you or without you.' }
+        { from: [-10, 9, 22], to: [-4, 6, 14], look: [0, 1.5, 0], dur: 5, small: 'END OF CHAPTER 2', cap: 'That night they argue about air. You can hear it through the wall.' },
+        { from: [-30, 2.2, 3], to: [-27, 1.9, 1.5], look: [-24, 1.2, -1], dur: 5, cap: has('promisedAnna') ? 'Elias sits alone, sharpening his machete. He hasn\'t forgotten your promise.' : 'Elias sits alone, sharpening his machete. He\'s leaving for St. Agnes soon. With or without you.' }
       ], () => G.banner?.('To be continued', 'END OF CHAPTER 2', 5)); } }
 };
 
@@ -205,28 +205,28 @@ function tryPlant() {
 
 function meetElias() {
   say('elias', 'Elias', `He doesn't lower the machete. Thirty, maybe. Mask pushed up, eyes everywhere.<br><br>
-    <i>"Don't thank me. You were heading the same way I was, and you were making noise. Who are you? Nobody comes out of the shelters any more."</i>`,
+    <i>"Don't thank me. You were loud. Who are you? Nobody comes out of the shelters anymore."</i>`,
     [{ label: 'Tell the truth: you don\'t remember', note: 'He may trust you later', fn: () => { flag('eliasTruth'); remember('elias', 'told me the truth about not remembering', 10); log('Told Elias the truth: no memory of the days before the seal.');
-        say('elias', 'Elias', '<i>"…Huh. Either you\'re honest or you\'re a very bad liar."</i> He lowers the blade an inch. <i>"Greyhaven\'s east. Keep up."</i>', [{ label: 'Follow him', fn: () => next('escort') }]); } },
+        say('elias', 'Elias', '<i>"Huh. Honest, or a really bad liar."</i> He lowers the blade an inch. <i>"Greyhaven\'s east. Keep up."</i>', [{ label: 'Follow him', fn: () => next('escort') }]); } },
      { label: 'Lie: say you\'re from another settlement', note: 'He may find out', fn: () => { flag('eliasLie'); remember('elias', 'claimed to be from another settlement', -5); log('Lied to Elias about where you came from.');
-        say('elias', 'Elias', '<i>"Which one?"</i> You name a place. He doesn\'t believe you, and he doesn\'t say so. <i>"Fine. Greyhaven\'s east. Walk in front of me."</i>', [{ label: 'Go', fn: () => next('escort') }]); } },
+        say('elias', 'Elias', '<i>"Which one?"</i> You name a place. He doesn\'t believe you, and he doesn\'t say so. <i>"Fine. East. Walk in front of me."</i>', [{ label: 'Go', fn: () => next('escort') }]); } },
      { label: 'Say nothing', fn: () => { flag('eliasSilent'); remember('elias', 'said nothing when I asked'); log('Said nothing to Elias.');
-        say('elias', 'Elias', '<i>"The quiet type. Good. The Burned hear talkers."</i> He turns east. <i>"Come on."</i>', [{ label: 'Follow him', fn: () => next('escort') }]); } }]);
+        say('elias', 'Elias', '<i>"Quiet. Good. They hear talkers."</i> He turns east. <i>"Come on."</i>', [{ label: 'Follow him', fn: () => next('escort') }]); } }]);
 }
 
 /* what each person says, by step (null = nothing to say right now) */
 const TALK = {
   elias: () => {
     const st = S().step;
-    if (st === 'escort') return () => say('elias', 'Elias', '<i>"Keep your filter fresh and your voice down. Ask your questions at Greyhaven."</i>', [
-      { label: 'What happened to the air?', fn: () => say('elias', 'Elias', '<i>"Nobody knows. Or somebody does and isn\'t saying. The sky went orange, the air thinned out, people burned. That\'s the version everyone tells."</i>', [{ label: 'Keep walking', fn: () => {} }]) },
-      { label: 'What are those things?', fn: () => say('elias', 'Elias', '<i>"The Burned. Hollows walk, Runners hunt. If one\'s standing still and watching you, that\'s a Watcher. Don\'t turn your back on it."</i>', [{ label: 'Keep walking', fn: () => {} }]) },
+    if (st === 'escort') return () => say('elias', 'Elias', '<i>"Filter fresh, voice down. Questions can wait."</i>', [
+      { label: 'What happened to the air?', fn: () => say('elias', 'Elias', '<i>"Nobody knows. Or somebody does and won\'t say. The sky went orange and people started burning. That\'s all anyone tells you."</i>', [{ label: 'Keep walking', fn: () => {} }]) },
+      { label: 'What are those things?', fn: () => say('elias', 'Elias', '<i>"Hollows shamble. Runners hunt. If one just stands there watching you, don\'t turn your back on it."</i>', [{ label: 'Keep walking', fn: () => {} }]) },
       { label: 'Never mind', fn: () => {} }]);
-    if (st === 'anna') return () => say('elias', 'Elias', `He's sharpening the machete without looking at it.<br><br><i>"My sister, Anna. Nineteen. Three months ago she went on a supply run to St. Agnes Hospital with four others. None of them came back. Mara says we can't spare the air to look."</i>`, [
+    if (st === 'anna') return () => say('elias', 'Elias', `He's sharpening the machete without looking at it.<br><br><i>"My sister. Anna. She went to St. Agnes Hospital on a supply run three months ago. Nobody came back. Mara says we can't spare the air to look."</i>`, [
       { label: '"We\'ll find her."', note: 'A promise he will remember', fn: () => { flag('promisedAnna'); remember('elias', 'promised to help find Anna', 15); log('Promised Elias to help find his sister Anna.'); next('ration'); } },
       { label: '"Three months is a long time."', fn: () => { flag('doubtedAnna'); remember('elias', 'said Anna is probably gone', -5); log('Told Elias that three months is a long time.'); next('ration'); } },
       { label: 'Just listen', fn: () => { remember('elias', 'listened about Anna', 5); log('Listened to Elias talk about his sister Anna.'); next('ration'); } }]);
-    if (st === 'end2') return () => say('elias', 'Elias', '<i>"St. Agnes. Get your filters, get your strength back. I\'m going with or without Mara\'s blessing."</i>', [
+    if (st === 'end2') return () => say('elias', 'Elias', '<i>"St. Agnes. Rest up, get filters. I\'m going whether Mara likes it or not."</i>', [
       { label: '"I\'m ready. Let\'s go."', note: 'Starts Chapter 3', fn: () => next('run') }, { label: '"Not yet."', fn: () => {} }]);
     return null;
   },
@@ -236,43 +236,43 @@ const TALK = {
     if (st === 'ration') return () => rationMeeting();
     return null;
   },
-  imani: () => S().step === 'settle' && !S().jobs.imani ? () => say('imani', 'Dr. Imani Okoye', '<i>"New lungs! Welcome. I\'m out of clean dressings. Two pieces of cloth and I can make bandages for the whole yard."</i>', [
+  imani: () => S().step === 'settle' && !S().jobs.imani ? () => say('imani', 'Dr. Imani Okoye', '<i>"New lungs. Welcome. I\'m out of dressings. Bring me two bits of cloth?"</i>', [
     { label: (G.save.inv.cloth || 0) >= 2 ? 'Give her 2 cloth' : 'You need 2 cloth', disabled: (G.save.inv.cloth || 0) < 2, fn: () => { G.save.inv.cloth -= 2; G.save.inv.bandage = (G.save.inv.bandage || 0) + 1; S().jobs.imani = true; remember('imani', 'brought cloth for bandages', 10); log('Brought cloth to Dr. Okoye for bandages.'); toast('Imani gives you a bandage back. "For the next time you bleed."', 3); } },
     { label: 'Later', fn: () => {} }]) : null,
-  ted: () => S().step === 'settle' && !S().jobs.ted ? () => say('ted', 'Ted Brandt', '<i>"Every newcomer\'s another mouth and another pair of lungs. You want to earn yours? Two waters for the store."</i>', [
+  ted: () => S().step === 'settle' && !S().jobs.ted ? () => say('ted', 'Ted Brandt', '<i>"Want to earn your keep? Two waters. For the store."</i>', [
     { label: (G.save.inv.water || 0) >= 2 ? 'Give him 2 water' : 'You need 2 water', disabled: (G.save.inv.water || 0) < 2, fn: () => { G.save.inv.water -= 2; S().jobs.ted = true; remember('ted', 'paid two waters into the store', 8); log('Brought water to Ted\'s store.'); toast('Ted grunts. "Hm. Maybe you\'ll last."', 3); } },
     { label: 'Later', fn: () => {} }]) : null,
   jun: () => S().step === 'warning' ? () => warningVoice() : null
 };
 
 function meetMara() {
-  const word = has('eliasTruth') ? 'He told me the truth when lying was easier. I\'ll vouch for him.' : has('eliasLie') ? 'Says he\'s from another settlement. He isn\'t. But he can fight.' : 'Doesn\'t talk much. Fights well.';
+  const word = has('eliasTruth') ? 'He told me the truth when he didn\'t have to. I\'ll vouch for him.' : has('eliasLie') ? 'Says he\'s from another camp. He isn\'t. He can fight, though.' : 'Doesn\'t talk much. Fights well.';
   say('mara', 'Mara Voss', `A woman in her fifties with an engineer's hands steps out from the container wall.<br><br>
-    <i>"I'm Mara. This is Greyhaven: forty people and one air scrubber. We vote on who comes in."</i><br><br>
-    Ted, from the stores: <i>"Another mouth. Another pair of lungs. We can't."</i><br>
+    <i>"Mara. Forty people, one scrubber. We vote on who comes in."</i><br><br>
+    Ted, from the stores: <i>"Another mouth. We can't."</i><br>
     Dr. Okoye: <i>"We were all strangers once, Ted."</i><br>
     Elias: <i>"${word}"</i>`,
     [{ label: 'Ask to stay and work for your air', fn: () => { remember('mara', 'asked to stay and work', 5); vote(); } },
-     { label: 'Ask what happened to the air', note: 'Mara looks away for a moment', fn: () => { flag('askedMara'); remember('mara', 'asked what happened to the air'); say('mara', 'Mara Voss', '<i>"…If I knew how to fix it, I would have."</i> It isn\'t quite an answer.', [{ label: 'Ask to stay', fn: vote }]); } }]);
+     { label: 'Ask what happened to the air', note: 'Mara looks away for a moment', fn: () => { flag('askedMara'); remember('mara', 'asked what happened to the air'); say('mara', 'Mara Voss', '<i>"If I knew how to fix it, I would\'ve."</i> It isn\'t quite an answer.', [{ label: 'Ask to stay', fn: vote }]); } }]);
 }
 function vote() {
   const yes = 2 + (has('eliasTruth') ? 1 : 0) - (has('eliasLie') ? 1 : 0);
   log(`Greyhaven voted to let you in (${yes + 18} to ${22 - yes}).`);
-  say('mara', 'The vote', `Hands go up in the yard. It's closer than you'd like.<br><br><i>"You're in,"</i> Mara says. <i>"Air is shared here, so is work. Help where you can."</i>`,
+  say('mara', 'The vote', `Hands go up in the yard. It's closer than you'd like.<br><br><i>"You're in,"</i> Mara says. <i>"Air's shared here. So's the work."</i>`,
     [{ label: 'Thank her', fn: () => { S().jobs = {}; next('settle'); toast('Help two people: Dr. Okoye, Ted, or fix the scrubber filter (1 scrap).', 4); } }]);
 }
 function rationMeeting() {
   say('mara', 'The air ration', `Everyone's in the laundry. The scrubber is wearing out.<br><br>
-    Ted: <i>"Cut newcomers to half rations until they've been here a month."</i> That includes you.<br>
-    Mara: <i>"Everyone shares equally. That's what Greyhaven is."</i><br>
-    Elias: <i>"Stop arguing about crumbs. Send a run to St. Agnes. The hospital has an oxygen plant."</i>`,
+    Ted: <i>"Half rations for new people. First month."</i> That includes you.<br>
+    Mara: <i>"Everyone gets the same. That's the whole point of this place."</i><br>
+    Elias: <i>"You're fighting over crumbs. St. Agnes has an oxygen plant. Send a run."</i>`,
     [{ label: 'Back Mara: share equally', fn: () => { flag('backedMara'); remember('mara', 'backed equal shares', 10); remember('ted', 'sided against me on the ration', -10); log('Backed Mara: the air is shared equally.'); next('warning'); } },
      { label: 'Back Ted: cut newcomers\' rations', note: 'Even your own', fn: () => { flag('backedTed'); remember('ted', 'took a cut to back me', 15); remember('mara', 'backed cutting rations', -5); log('Backed Ted: newcomers get half rations, you too.'); next('warning'); } },
      { label: 'Back Elias: go to St. Agnes', fn: () => { flag('backedElias'); remember('elias', 'backed the hospital run', 10); remember('mara', 'pushed for a risky run', -5); log('Backed Elias: a run to St. Agnes for the oxygen plant.'); next('warning'); } }]);
 }
 function warningVoice() {
   say('jun', 'Jun', `A teenager hunched over a stack of salvaged radios.<br><br>
-    <i>"There it is again."</i> The clipped voice: <i>"…Haven. They know what happened. Ask Mara Voss what she built before the sky went orange."</i><br><br>
+    <i>"There it is again."</i> The clipped voice: <i>"Haven. They know what happened. Ask Mara Voss what she built before the sky went orange."</i><br><br>
     <i>"It's closer than last week,"</i> Jun whispers. <i>"Should I tell Mara?"</i>`,
     [{ label: 'Tell Mara', fn: () => { flag('warnTold'); remember('mara', 'told me about the warning broadcast', 5); log('Told Mara about the warning voice.'); next('end2'); } },
      { label: 'Keep it between you and Jun', note: 'A secret is a kind of power', fn: () => { flag('warnKept'); remember('jun', 'kept the broadcast secret with me', 10); log('Kept the warning voice secret with Jun.'); next('end2'); } },
