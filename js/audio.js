@@ -190,6 +190,10 @@ export const sfx = {
   chop() { if (!ctx) return; if (!play('chop', { gain: 0.6, jitter: 0.08 })) this.hit('heavy'); },
   reload() { if (!ctx) return; play('reload', { gain: 0.55 }); },
   filter() { if (!ctx) return; play('filter', { gain: 0.6 }); },
+  glass(x, z) { if (!ctx) return; if (!play('glass_break', { x, z, maxD: 45, gain: 0.9, curve: 1.4 })) this.hit(); },   // a window goes in
+  doorOpen(x, z) { if (!ctx) return; play('door_open', { x, z, maxD: 20, gain: 0.55 }); },
+  doorShut(x, z) { if (!ctx) return; play('door_shut', { x, z, maxD: 25, gain: 0.7 }); },
+  hammer(x, z) { if (!ctx) return; if (!play('hammer', { x, z, maxD: 35, gain: 0.75 })) this.hit(); },
   discover() { if (!ctx) return; const t = now(); [523, 659, 784].forEach((f, i) => tone(f, 0.6, { type: 'sine', gain: 0.035, t: t + i * 0.09, bus: musicBus })); },
   night() { if (!ctx) return; const t = now(); [220, 207.6, 196].forEach((f, i) => tone(f, 1.2, { type: 'sine', gain: 0.02, t: t + i * 0.35, a: 0.3, bus: musicBus })); },
   death() { if (!ctx) return; cue('grief', { fade: 1.5 }); return; const t = now(); [392, 349, 311, 262].forEach((f, i) => tone(f, 0.9, { type: 'triangle', gain: 0.2, t: t + i * 0.3, a: 0.05, bus: musicBus })); },

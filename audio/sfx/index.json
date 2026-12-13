@@ -27,5 +27,9 @@
  "amb_bunker": 1,
  "amb_camp": 1,
  "mask_breath": 1,
- "mask_breath_hard": 1
+ "mask_breath_hard": 1,
+ "glass_break": 2,
+ "door_open": 1,
+ "door_shut": 1,
+ "hammer": 2
 }

@@ -9,11 +9,12 @@
    The roof of the building you're in is cut away so the camera can look in. */
 import * as THREE from '../lib/three.module.min.js';
 import { G } from './state.js';
-import { addBox, addCircle, addSlab, CITY_H, addCullable, heightAt } from './world.js';
+import { addBox, addCircle, addSlab, CITY_H, addCullable, heightAt, removeCollider } from './world.js';
 import { LOCATIONS } from './locations.js';
 import { LOW_GFX } from './style.js';
 import { addInteractable } from './interact.js';
-import { registerDoor } from './defenses.js';
+import { breakables } from './defenses.js';
+import { burst } from './effects.js';
 import { addSpot, loadProp } from './realprops.js';
 import { rng } from './util.js';
 import { toast } from './ui.js';
@@ -55,7 +56,12 @@ export function townMat(cut = false) {
   if (LOW_GFX) {
     const m = new THREE.MeshLambertMaterial({ vertexColors: true });
     m.onBeforeCompile = sh => { sh.uniforms.uCut = CUT;
-      sh.vertexShader = 'varying vec3 vTW;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n  vTW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.vertexShader = 'varying vec3 vTW;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+        { vec4 tw4 = vec4(transformed, 1.0);
+          #ifdef USE_INSTANCING
+            tw4 = instanceMatrix * tw4;
+          #endif
+          vTW = (modelMatrix * tw4).xyz; }`);
       sh.fragmentShader = 'uniform vec4 uCut; varying vec3 vTW;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n' + (cut ? CUT_GL : '')); };
     m.customProgramCacheKey = () => 'townL' + key; return (mats[key] = m);
   }
@@ -64,7 +70,11 @@ export function townMat(cut = false) {
   m.onBeforeCompile = sh => {
     sh.uniforms.tAlb = { value: alb }; sh.uniforms.tNR = { value: nr }; sh.uniforms.uCut = CUT; sh.uniforms.uDay = DAY;
     sh.vertexShader = 'attribute float aLayer; varying float vLay; varying vec3 vTW; varying vec3 vTN;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
-      vTW = (modelMatrix * vec4(transformed, 1.0)).xyz; vTN = normalize(mat3(modelMatrix) * objectNormal); vLay = aLayer;`);
+      { vec4 tw4 = vec4(transformed, 1.0); vec3 tn3 = objectNormal;
+        #ifdef USE_INSTANCING
+          tw4 = instanceMatrix * tw4; tn3 = mat3(instanceMatrix) * tn3;
+        #endif
+        vTW = (modelMatrix * tw4).xyz; vTN = normalize(mat3(modelMatrix) * tn3); vLay = aLayer; }`);
     sh.fragmentShader = `uniform highp sampler2DArray tAlb, tNR; uniform vec4 uCut; uniform float uDay; varying float vLay; varying vec3 vTW; varying vec3 vTN;
       const float SCL[${NL}] = float[${NL}](${SC.map(f).join(',')});
       const vec3 MEANC[${NL}] = vec3[${NL}](${MEAN.map(v => `vec3(${v.map(f).join(',')})`).join(',')});
@@ -101,7 +111,7 @@ const FACES = [[1, 0, 0, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1, 1, 1], [-1, 0, 0, -1,
   [0, 1, 0, -1, 1, 1, 1, 1, 1, 1, 1, -1, -1, 1, -1], [0, -1, 0, -1, -1, -1, 1, -1, -1, 1, -1, 1, -1, -1, 1],
   [0, 0, 1, -1, -1, 1, 1, -1, 1, 1, 1, 1, -1, 1, 1], [0, 0, -1, 1, -1, -1, -1, -1, -1, -1, 1, -1, 1, 1, -1]];
 export const NOBOT = 8;   // skip the bottom face
-class Geo {
+export class Geo {
   constructor() { this.nv = 0; this.ni = 0; this.alloc(4096, 6144); this.frame(0, 0, 0, 0); }
   alloc(v, i) {
     const P = new Float32Array(v * 3), N = new Int8Array(v * 3), C = new Uint8Array(v * 3), A = new Uint8Array(v), I = new Uint32Array(i);
@@ -342,7 +352,8 @@ const FABRIC = [0x6a5a48, 0x4a5a6a, 0x7a4a3a, 0x5a6a4a, 0x8a7a62, 0x3e3e44];
 const TRIM = 0xe6e2d8, WALLTOP = [0xc8c0b0, L.plas], WOODC = K(L.wood, 1.15), CONC = 0x9a958c;
 const H = 2.75, TW = 0.2, TI = 0.12;
 export const houses = [];   // { x0, z0, x1, z1, slab } — the roof is cut away while you're inside
-export const windows = [];  // { x, z, along, w, coll } — every window, for boarding up and breaking (building)
+export const windows = [];  // every window: glass that breaks, boards that go up (see 'Doors and windows' below)
+export const DOORS = [];    // every outside door: a leaf that opens and shuts
 
 // A building being built: its geometry, its place in the world, and helpers for colliders in local coordinates.
 class Bld {
@@ -393,24 +404,29 @@ function wallRun(bd, along, c, a0, a1, th, hh, fA, fB, opens = [], cuts = [], ou
         for (const e of [o.a - 0.05, o.b + 0.05]) put(e, s * (th / 2 + 0.02), o.head / 2, 0.1, 0.05, o.head, tc, L.plas);
         put(mid, s * (th / 2 + 0.02), o.head + 0.05, w + 0.2, 0.05, 0.1, tc, L.plas);
         if (o.step !== false) put(mid, s * (th / 2 + 0.4), 0.07, w + 0.5, 0.8, 0.14, CONC, L.conc);
-        const wx = along === 'x' ? bd.wx(mid, c) : bd.wx(c, mid), wz = along === 'x' ? bd.wz(mid, c) : bd.wz(c, mid);
-        registerDoor('t' + bd.nid(), wx, wz, w, (along === 'x') !== bd.sw() ? 0 : Math.PI / 2);
+        // the door itself: one leaf, or two for a wide doorway. It opens inward; you can shut it behind you
+        const leaves = w > 1.65 ? [[o.a, w / 2, 1], [o.b, w / 2, -1]] : [[o.a, w, 1]];
+        const closedY = along === 'x' ? bd.yaw : bd.yaw - Math.PI / 2, inward = along === 'x' ? s * Math.PI / 2 : -s * Math.PI / 2;
+        for (const [hu, lw, dir] of leaves) {
+          const hx = along === 'x' ? bd.wx(hu, c) : bd.wx(c, hu), hz = along === 'x' ? bd.wz(hu, c) : bd.wz(c, hu);
+          const cy = closedY + (dir < 0 ? Math.PI : 0);
+          DOORS.push({ hx, hz, w: lw, closedY: cy, openY: cy + inward * dir, along: (along === 'x') !== bd.sw() ? 'x' : 'z', col: look.door ?? 0x6a4a3a, id: 'd' + Math.round(hx * 10) + '_' + Math.round(hz * 10),
+            outY: along === 'x' ? bd.yaw + (s > 0 ? 0 : Math.PI) : bd.yaw + (s > 0 ? Math.PI / 2 : -Math.PI / 2) });
+        }
       }
       continue;
     }
     const cl = bd.wcoll(along, c, o.a, o.b, th, hh);
-    windows.push({ x: along === 'x' ? bd.wx(mid, c) : bd.wx(c, mid), z: along === 'x' ? bd.wz(mid, c) : bd.wz(c, mid), along: (along === 'x') !== bd.sw() ? 'x' : 'z', w, sill: o.sill, coll: cl });
-    if (!s) continue;
     const ym = (o.sill + o.head) / 2, hgt = o.head - o.sill, ov = s * (th / 2 + 0.025);
+    const wx = along === 'x' ? bd.wx(mid, c) : bd.wx(c, mid), wz = along === 'x' ? bd.wz(mid, c) : bd.wz(c, mid);
+    if (s) windows.push({ x: wx, z: wz, y: B + ym, w, h: hgt, sill: o.sill, th, coll: cl, along: (along === 'x') !== bd.sw() ? 'x' : 'z',
+      outY: along === 'x' ? bd.yaw + (s > 0 ? 0 : Math.PI) : bd.yaw + (s > 0 ? Math.PI / 2 : -Math.PI / 2), v: o.v, id: 'w' + Math.round(wx * 10) + '_' + Math.round(wz * 10) });
+    if (!s) continue;
     for (const e of [o.a - 0.05, o.b + 0.05]) put(e, ov, ym, 0.1, 0.05, hgt + 0.1, tc, L.plas);
     put(mid, ov, o.head + 0.05, w + 0.2, 0.05, 0.1, tc, L.plas);
     put(mid, s * (th / 2 + 0.06), o.sill - 0.03, w + 0.24, 0.14, 0.06, tc, L.plas);
-    const inner = along === 'x' ? (s > 0 ? 5 : 4) : (s > 0 ? 1 : 0);
-    if (o.v !== 'broken') put(mid, 0, ym, w, 0.02, hgt, K(L.glass), L.glass, { f: { [inner]: [o.v === 'boarded' ? 0x6a6258 : 0xe0d8c4, L.glass] } });
-    else put(o.a + 0.18, 0, o.head - 0.22, 0.34, 0.02, 0.42, K(L.glass), L.glass, along === 'x' ? { rz: 0.5 } : { rx: 0.5 });
+    if (o.v === 'broken') put(o.a + 0.18, 0, o.head - 0.22, 0.34, 0.02, 0.42, K(L.glass), L.glass, along === 'x' ? { rz: 0.5 } : { rx: 0.5 });   // a shard left in the frame
     if (o.v === 'glass' || o.v === 'curtain') { put(mid, s * 0.02, ym, 0.04, 0.03, hgt, tc, L.plas); if (hgt > 0.9) put(mid, s * 0.02, ym, w, 0.03, 0.04, tc, L.plas); }
-    if (o.v === 'boarded') for (let k = 0; k < 3; k++) { const t = (k - 1) * 0.13 + (bd.q() - 0.5) * 0.08;
-      put(mid, s * (th / 2 + 0.06 + k * 0.012), o.sill + hgt * (0.2 + k * 0.3), w + 0.34, 0.035, 0.19, 0x8a7458, L.plank, along === 'x' ? { rz: t } : { rx: -t }); }
     if (o.v === 'curtain') for (const e of [o.a + 0.22, o.b - 0.22]) put(e, -s * (th / 2 + 0.06), ym + 0.1, 0.46, 0.04, hgt + 0.3, look.curtain ?? 0x8a6a5a, L.carpet);
   }
 }
@@ -999,6 +1015,116 @@ function buildSigns(scene) {
   const m = new THREE.Mesh(g, LOW_GFX ? new THREE.MeshLambertMaterial({ map: tex }) : new THREE.MeshStandardMaterial({ map: tex, roughness: 0.75 })); m.receiveShadow = true; scene.add(m);
 }
 
+/* ---------- Doors and windows: shut a door behind you; the Burned smash windows and climb in; board them up ---------- */
+const WD = () => (G.save.world.wd = G.save.world.wd || {});   // saved by id: o open, h door hp, x door broken, g glass broken, b boards hp, s boards on the inside
+const BOARD_HP = 150, DOOR_HP = 170, GLASS_HP = 20;
+const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), EU = new THREE.Euler(), V3 = new THREE.Vector3(), S3 = new THREE.Vector3(), ZERO = new THREE.Vector3(0, 0, 0);
+let glassIM, leafIM, boardIM;
+const place = (im, i, x, y, z, yaw, sx, sy, sz = 1) => { EU.set(0, yaw, 0); Q.setFromEuler(EU); M4.compose(V3.set(x, y, z), Q, S3.set(sx, sy, sz)); im.setMatrixAt(i, M4); im.instanceMatrix.needsUpdate = true; };
+const hide = (im, i) => { M4.compose(V3.set(0, -100, 0), Q.identity(), ZERO); im.setMatrixAt(i, M4); im.instanceMatrix.needsUpdate = true; };
+// boards over window or door number i (boards slot = index in OPENINGS)
+const OPENINGS = [];   // windows first, then doors: { kind, ...record, st, bslot }
+function showBoards(o) {
+  o.bShown = o.st.b > 0;
+  if (!o.bShown) return hide(boardIM, o.bslot);
+  const inSide = !!o.st.s, yaw = (o.kind === 'win' ? o.outY : o.outY) + (inSide ? Math.PI : 0), off = (o.th || 0.2) / 2 + 0.06;
+  const x = o.cx + Math.sin(yaw) * off, z = o.cz + Math.cos(yaw) * off;
+  place(boardIM, o.bslot, x, o.cy, z, yaw, o.w + 0.36, o.kind === 'win' ? o.h + 0.1 : 2.1);
+}
+function openingColliders(o) {   // what's solid in the opening right now
+  for (const c of o.cols || []) removeCollider(c); o.cols = [];
+  const s = o.along === 'x', solidTop = o.kind === 'win' ? B + 2.75 : B + 2.2;
+  const box = top => o.cols.push(addBox(o.cx, o.cz, s ? o.w : 0.2, s ? 0.2 : o.w, top));
+  if (o.kind === 'win') { if (o.st.b > 0 || !o.st.g) box(solidTop); else box(B + o.sill); }   // a broken window still has its sill: climb over it
+  else if (o.st.b > 0 || (!o.st.o && !o.st.x)) box(solidTop);
+}
+function breakGlass(o, quiet) {
+  if (o.st.g) return; o.st.g = 1; hide(glassIM, o.gslot); openingColliders(o);
+  if (!quiet) { burst(o.cx, o.cy, o.cz, 0xb8d4e0, 18, 3.5, 0.1); (G.sfx?.glass || sfx.hit)?.(o.cx, o.cz); G.emit?.('noise', { x: o.cx, z: o.cz, r: 18 }); }
+}
+function setDoor(o, open) {
+  if (o.st.x) return; o.st.o = open;
+  place(leafIM, o.lslot, o.hx, B, o.hz, open ? o.openY : o.closedY, o.w, 1, 1); openingColliders(o);
+}
+function buildOpenings(scene) {
+  const ms = WD(), mat = townMat();
+  // glass: a unit pane scaled to each window; its +z face is outdoors (dark glass), -z faces into the room (daylight)
+  const gg = new Geo(); gg.box(0, 0, 0, 1, 1, 0.02, K(L.glass), L.glass, { f: { 5: [0xe0d8c4, L.glass] } });
+  // boards: four rough planks across a unit opening, nailed on the +z side
+  const bg = new Geo(); [-0.36, -0.12, 0.12, 0.36].forEach((y, k) => bg.box(0, y, 0, 1, 0.2, 0.035, k % 2 ? 0x8a7458 : 0x9a8466, L.plank, { rz: (k % 2 ? 1 : -1) * (0.05 + k * 0.012) }));
+  // a door leaf: hinged at x = 0, one unit wide, panels and a handle
+  const lg = new Geo(); lg.box(0.5, 1.05, 0, 0.98, 2.08, 0.05, 0xffffff, L.plas); for (const y of [0.55, 1.45]) lg.box(0.5, y, 0.03, 0.7, 0.6, 0.01, 0xd8d8d8, L.plas); lg.box(0.86, 1.0, 0.05, 0.06, 0.06, 0.08, 0x9a8a60, L.metal);
+  const wins = windows, n = wins.length + DOORS.length;
+  glassIM = new THREE.InstancedMesh(gg.mesh(mat).geometry, mat, Math.max(1, wins.length));
+  boardIM = new THREE.InstancedMesh(bg.mesh(mat).geometry, mat, Math.max(1, n));
+  leafIM = new THREE.InstancedMesh(lg.mesh(mat).geometry, mat, Math.max(1, DOORS.length));
+  for (const im of [glassIM, boardIM, leafIM]) { im.castShadow = true; im.receiveShadow = true; }
+  const tint = new THREE.Color();
+  wins.forEach((w, i) => {
+    const st = ms[w.id] || { g: w.v === 'broken' ? 1 : 0, b: w.v === 'boarded' ? BOARD_HP : 0 };
+    const o = { kind: 'win', ...w, cx: w.x, cz: w.z, cy: w.y, st, gslot: i, bslot: OPENINGS.length }; OPENINGS.push(o);
+    removeCollider(w.coll); o.cols = [];
+    place(glassIM, i, w.x, w.y, w.z, w.outY, w.w, w.h); glassIM.setColorAt(i, tint.setScalar(w.v === 'boarded' || st.b > 0 ? 0.35 : 1));
+    if (st.g) hide(glassIM, i);
+    openingColliders(o); showBoards(o);
+  });
+  DOORS.forEach((d, i) => {
+    const st = ms[d.id] || { o: true, h: DOOR_HP };
+    const cx = d.hx + Math.cos(d.closedY) * d.w / 2, cz = d.hz - Math.sin(d.closedY) * d.w / 2;
+    const o = { kind: 'door', ...d, cx, cz, cy: B + 1.05, th: 0.2, st, lslot: i, bslot: OPENINGS.length };
+    OPENINGS.push(o); o.cols = [];
+    leafIM.setColorAt(i, tint.set(d.col));
+    if (st.x) hide(leafIM, i); else place(leafIM, i, d.hx, B, d.hz, st.o ? d.openY : d.closedY, d.w, 1, 1);
+    openingColliders(o); showBoards(o);
+    addInteractable({ x: cx, z: cz, y: B, r: 1.5, enabled: () => !st.x && !(st.b > 0), label: () => st.o ? 'Close the door' : 'Open the door',
+      action: () => { setDoor(o, !st.o); ms[d.id] = st; (st.o ? G.sfx?.doorOpen : G.sfx?.doorShut)?.(cx, cz); } });
+  });
+  for (let i = DOORS.length + wins.length; i < n; i++) hide(boardIM, i);
+  for (const im of [glassIM, boardIM, leafIM]) { if (im.instanceColor) im.instanceColor.needsUpdate = true; im.computeBoundingSphere(); scene.add(im); }
+  // the Burned claw at boards, shut doors and glass; they climb in through broken windows
+  for (const o of OPENINGS) {
+    const st = o.st, rot = o.along === 'x' ? 0 : Math.PI / 2;
+    breakables.push({ x: o.cx, z: o.cz, hw: o.w / 2 + 0.1, hd: 0.3, rot, max: BOARD_HP, opening: o,
+      get hp() { return st.b > 0 ? st.b : o.kind === 'win' ? (st.g ? 0 : (st.gh ?? GLASS_HP)) : (st.x || st.o ? 0 : (st.h ?? DOOR_HP)); },
+      set hp(v) { if (st.b > 0) st.b = v; else if (o.kind === 'win') st.gh = v; else st.h = v; },
+      closed: () => st.b > 0 || (o.kind === 'win' ? !st.g : !st.o && !st.x),
+      onDamage() { WD()[o.id] = st; if (o.bShown && !(st.b > 0)) { st.b = 0; showBoards(o); openingColliders(o); burst(o.cx, o.cy, o.cz, 0xb0773f, 16, 4, 0.14);
+        const P = G.player.pos; if (Math.hypot(P.x - o.cx, P.z - o.cz) < 40) toast('The Burned tore the boards off!', 2); } },
+      onBreak() { if (o.kind === 'win') breakGlass(o); else { st.x = 1; hide(leafIM, o.lslot); openingColliders(o); burst(o.cx, o.cy, o.cz, 0x8a6a4a, 20, 4, 0.14); sfx.hit(); } WD()[o.id] = st; },
+      climb(zb, dt, tx, tz) {   // a broken, unboarded window: they haul themselves over the sill
+        if (o.kind !== 'win' || !st.g || st.b > 0) return false;
+        const dx = zb.pos.x - o.cx, dz = zb.pos.z - o.cz, lx = rot ? dz : dx, lz = rot ? -dx : dz, tlz = rot ? -(tx - o.cx) : tz - o.cz;
+        if (Math.abs(lx) > o.w / 2 + 0.2 || Math.abs(lz) > 1.0 || lz * tlz > 0) { zb.climbT = 0; return false; }
+        zb.climbT = (zb.climbT || 0) + dt; zb.atkAnim = 0.6;
+        if (zb.climbT > 1.3) { zb.climbT = 0; const k = -Math.sign(lz) * (Math.abs(lz) + 0.95); if (rot) zb.pos.x -= k; else zb.pos.z += k; }
+        return true;
+      } });
+  }
+}
+// what you can board up or break near a point: the nearest window or door in front of you
+export function openingNear(x, z, fx, fz, r = 2.6) {
+  let best = null, bd = r;
+  for (const o of OPENINGS) { const dx = o.cx - x, dz = o.cz - z, d = Math.hypot(dx, dz); if (d < bd && (dx * fx + dz * fz) > -0.3) { bd = d; best = o; } }
+  return best;
+}
+// board it up from the side you're standing on (or repair the boards already there)
+export function boardUp(o, px, pz) {
+  const st = o.st, inside = ((px - o.cx) * Math.sin(o.outY) + (pz - o.cz) * Math.cos(o.outY)) < 0;
+  if (!(st.b > 0)) st.s = inside ? 1 : 0;
+  st.b = BOARD_HP; WD()[o.id] = st; showBoards(o); openingColliders(o); (G.sfx?.hammer || sfx.hit)?.(o.cx, o.cz);
+}
+export function unboard(o) { o.st.b = 0; WD()[o.id] = o.st; showBoards(o); openingColliders(o); }
+// a melee swing near glass breaks it; a swing at boards or a shut door knocks them about
+function hitWorld(x, z, fx, fz, range, dmg) {
+  const o = openingNear(x, z, fx, fz, range + 0.6); if (!o) return false;
+  const st = o.st;
+  if (st.b > 0) { st.b -= dmg * 0.5; burst(o.cx, o.cy, o.cz, 0xb0773f, 6, 2.5, 0.1); if (st.b <= 0) { st.b = 0; showBoards(o); openingColliders(o); } WD()[o.id] = st; return true; }
+  if (o.kind === 'win' && !st.g) { breakGlass(o); WD()[o.id] = st; return true; }
+  if (o.kind === 'door' && !st.o && !st.x) { st.h = (st.h ?? DOOR_HP) - dmg * 0.6; burst(o.cx, o.cy, o.cz, 0x8a6a4a, 6, 2.5, 0.1); if (st.h <= 0) { st.x = 1; hide(leafIM, o.lslot); openingColliders(o); } WD()[o.id] = st; return true; }
+  return false;
+}
+export function openingGhost(o) { return o ? { x: o.cx, y: o.cy, z: o.cz, yaw: o.outY, w: o.w + 0.36, h: o.kind === 'win' ? o.h + 0.1 : 2.1, th: o.th || 0.2 } : null; }
+
 /* ---------- Build it all; work out which building you're in ---------- */
 const HG = new Map(), hk = (x, z) => Math.floor(x / 30) + ',' + Math.floor(z / 30);
 let cur = null;
@@ -1040,7 +1166,8 @@ export function buildTown(scene) {
   }
   const sg = new Geo(); buildStreets(sg, plan, rng(77)); verts += sg.nv; scene.add(sg.mesh(main));
   if (LOWCARS) scene.add(LOWCARS.mesh(main));
-  buildSigns(scene); buildPickups(scene);
+  buildSigns(scene); buildPickups(scene); buildOpenings(scene);
+  G.hitWorld = hitWorld;
   for (const h of houses) for (let cx = Math.floor(h.x0 / 30); cx <= Math.floor(h.x1 / 30); cx++) for (let cz = Math.floor(h.z0 / 30); cz <= Math.floor(h.z1 / 30); cz++) {
     const k = cx + ',' + cz; (HG.get(k) || HG.set(k, []).get(k)).push(h); }
   G.townInside = townInside;

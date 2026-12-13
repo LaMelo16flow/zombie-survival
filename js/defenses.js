@@ -57,8 +57,10 @@ function unboard(d, broken = false) {
 /* ---------- Zombies claw at whatever blocks them ---------- */
 export function clawCheck(zb, dt, tx, tz) {
   for (const b of breakables) {
-    if (!b.closed() || b.hp <= 0) continue;
     const dx = zb.pos.x - b.x, dz = zb.pos.z - b.z;
+    if (dx > 4 || dx < -4 || dz > 4 || dz < -4) continue;   // thousands of windows in town: only look at the ones right here
+    if (b.climb && !b.closed()) { if (b.climb(zb, dt, tx, tz)) return true; continue; }
+    if (!b.closed() || b.hp <= 0) continue;
     const lx = dx * Math.cos(b.rot) - dz * Math.sin(b.rot), lz = dx * Math.sin(b.rot) + dz * Math.cos(b.rot);
     if (Math.abs(lx) > b.hw + 0.6 || Math.abs(lz) > b.hd + 0.9) continue;
     const tlz = (tx - b.x) * Math.sin(b.rot) + (tz - b.z) * Math.cos(b.rot);
@@ -90,6 +92,7 @@ export const defenseSystem = {
         } });
     }
     G.clawCheck = clawCheck;
+    G.boardDoor = d => { if (d.b) { d.b.hp = BMAX; d.b.onDamage(); } else board(d); sfx.hit(); };   // build mode's 'Board up' on a place's doorway
   },
   update(dt) { updateCamps(dt); }
 };

@@ -72,6 +72,8 @@ function landHits() {
   const range = w.range * m.range, mult = (G.save.world.mods.playerDmg || 1) * (G.skillMul?.('melee') || 1) * (cur.crit || 1) * upgDmg(G.save.inv, cur.id);
   const dmg = w.dmg * m.dmg * mult;
   let hits = 0, kills = 0, killedStaggered = false;
+  const swungAtNothing = !zombies.some(zb => zb.alive && Math.hypot(zb.pos.x - P.pos.x, zb.pos.z - P.pos.z) < range + 0.5);
+  if (swungAtNothing && G.hitWorld?.(P.pos.x, P.pos.z, fx, fz, range, dmg)) { shake(0.06); G.emit?.('noise', { x: P.pos.x, z: P.pos.z, r: 14 }); }   // glass, boards, a shut door
   const reachOf = t => range * (t.k?.scale || 1) + (m.aoe || 0);
   for (const zb of zombies) {
     if (!zb.alive) continue;

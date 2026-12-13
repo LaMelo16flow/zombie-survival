@@ -1,7 +1,9 @@
 import * as THREE from '../lib/three.module.min.js';
 import { G } from './state.js';
 import { pressed, addTouchButton, isTouch } from './input.js';
-import { heightAt, addOBox, addCircle, removeCollider } from './world.js';
+import { heightAt, addOBox, addCircle, removeCollider, addSlab, withTop } from './world.js';
+import { Geo, townMat, L as TL, openingNear, boardUp, unboard, openingGhost } from './town.js';
+import { doors as locDoors } from './defenses.js';
 import { addInteractable, removeInteractable } from './interact.js';
 import { toon, paint, merge, grimy } from './style.js';
 import { toast, showChoice, showModal, closeModal, icon } from './ui.js';
@@ -46,18 +48,56 @@ Object.assign(PIECES, {
   rain:      { name: 'Rain collector', cost: { wood: 4, cloth: 2, scrap: 2 }, hp: 80, size: [1.6, 1.6], desc: 'Clean water every day (more when it rains)' },
   wardrobe:  { name: 'Wardrobe', cost: { wood: 6, cloth: 2, scrap: 1 }, hp: 70, size: [1.3, 0.7], desc: 'Change your look: person, colours, body, scars' }
 });
+// THE LAST BREATH: carpentry on a grid, like Project Zomboid. Walls, doors and windows sit on the edges of 1.5 m
+// squares, floors and roofs fill the squares. 'Board up' nails planks over any window or door you face.
+export const GRID = 1.5, WALL_H = 2.75;
+Object.assign(PIECES, {
+  boardup: { name: 'Board up', cost: { wood: 2 }, hp: 0, desc: 'Nail planks over the window or door in front of you (or repair them)', special: true },
+  cwall:  { name: 'Plank wall', cost: { wood: 3 }, hp: 220, size: [GRID, 0.22], blocks: true, edge: true, top: WALL_H, desc: 'A wall on the grid' },
+  cdoor:  { name: 'Door', cost: { wood: 4, scrap: 1 }, hp: 180, size: [GRID, 0.16], blocks: true, edge: true, top: 2.3, desc: 'A door that opens and shuts' },
+  cwin:   { name: 'Window', cost: { wood: 3, scrap: 1 }, hp: 180, size: [GRID, 0.22], blocks: true, edge: true, top: WALL_H, desc: 'A wall with a window to look out of' },
+  cfence: { name: 'Fence', cost: { wood: 1 }, hp: 90, size: [GRID, 0.12], blocks: true, edge: true, top: 1.1, desc: 'Low fence: you can hop it, the Burned can\'t' },
+  cfloor: { name: 'Floor', cost: { wood: 1 }, hp: 100, cell: true, desc: 'Plank floor' },
+  croof:  { name: 'Roof', cost: { wood: 2 }, hp: 120, cell: true, roof: true, desc: 'A flat roof on top of your walls' }
+});
 const ORDER = Object.keys(PIECES);
 const CATS = {
+  Carpentry: ['boardup', 'cwall', 'cdoor', 'cwin', 'cfence', 'cfloor', 'croof'],
   Defense: ['wall', 'stonewall', 'barricade', 'door', 'gate', 'spikes', 'tower'],
   Survival: ['fire', 'bed', 'chest', 'wardrobe', 'torch', 'garden', 'rain'],
   Crafting: ['bench', 'forge', 'tanning', 'smoke'],
   Hunting: ['snare', 'stand']
 };
-let cat = 'Defense';
+let cat = 'Carpentry';
 
 /* ---------- Models (one merged mesh each, anime wood) ---------- */
 const WOOD = 0xb0773f, WOOD_D = 0x7a4f2a, METAL = 0x9aa3ad;
+// carpentry pieces use the town's photo materials (one plank texture for everything)
+const PLANK = 0x9a8466, PLANK_D = 0x7a6650, POST = 0x6a5442;
+function carpentry(type, open) {
+  const g = new Geo(), hw = GRID / 2;
+  if (type === 'cwall' || type === 'cwin' || type === 'cdoor') {
+    for (const x of [-hw + 0.06, hw - 0.06]) g.box(x, WALL_H / 2, 0, 0.12, WALL_H, 0.16, POST, TL.plank);
+    g.box(0, WALL_H - 0.06, 0, GRID, 0.12, 0.18, POST, TL.plank);
+    const panel = (y0, y1) => g.box(0, (y0 + y1) / 2, 0, GRID - 0.24, y1 - y0, 0.1, PLANK, TL.plank);
+    if (type === 'cwall') panel(0, WALL_H - 0.12);
+    if (type === 'cwin') { panel(0, 0.9); panel(2.0, WALL_H - 0.12); g.box(0, 0.93, 0, GRID - 0.24, 0.06, 0.2, POST, TL.plank); g.box(0, 1.45, 0, GRID - 0.24, 1.04, 0.02, 0x1a2228, TL.glass, { f: { 5: [0xd8d0bc, TL.glass] } });
+      g.box(0, 1.45, 0.02, 0.05, 1.04, 0.03, POST, TL.plank); g.box(0, 1.45, 0.02, GRID - 0.24, 0.05, 0.03, POST, TL.plank); }
+    if (type === 'cdoor') { panel(2.25, WALL_H - 0.12); g.box(0, 2.22, 0, GRID - 0.24, 0.08, 0.18, POST, TL.plank);
+      const leaf = (gg, ox, oz, yaw) => { const s = Math.sin(yaw), c = Math.cos(yaw), lw = GRID - 0.26;
+        gg.box(ox + c * lw / 2, 1.1, oz - s * lw / 2, lw, 2.15, 0.06, 0x8a6a4a, TL.plank, { ry: yaw }); gg.box(ox + c * (lw - 0.12), 1.05, oz - s * (lw - 0.12) + 0.05, 0.05, 0.05, 0.08, 0x9a8a60, TL.metal, { ry: yaw }); };
+      leaf(g, -hw + 0.13, 0, open ? Math.PI / 2 : 0); }
+  } else if (type === 'cfence') {
+    for (const x of [-hw + 0.05, hw - 0.05]) g.box(x, 0.58, 0, 0.1, 1.16, 0.1, POST, TL.plank);
+    for (const y of [0.32, 0.86]) g.box(0, y, 0, GRID, 0.08, 0.05, POST, TL.plank);
+    for (let x = -hw + 0.18; x < hw - 0.1; x += 0.2) g.box(x, 0.55, 0.04, 0.12, 1.05, 0.025, PLANK, TL.plank);
+  } else if (type === 'cfloor') g.box(0, 0.09, 0, GRID - 0.02, 0.14, GRID - 0.02, PLANK, TL.plank);
+  else if (type === 'croof') { g.box(0, WALL_H + 0.06, 0, GRID + 0.04, 0.12, GRID + 0.04, PLANK_D, TL.plank); g.box(0, WALL_H - 0.04, 0, 0.14, 0.12, GRID, POST, TL.plank); }
+  else if (type === 'boardup') [-0.36, -0.12, 0.12, 0.36].forEach((y, k) => g.box(0, y, 0, 1, 0.2, 0.035, PLANK, TL.plank, { rz: (k % 2 ? 1 : -1) * 0.06 }));
+  const m = g.mesh(townMat()); m.matrixAutoUpdate = true; return m;   // these get moved and turned
+}
 function model(type, open = false) {
+  if (PIECES[type].edge || PIECES[type].cell || type === 'boardup') return carpentry(type, open);
   const g = [];
   if (type === 'stonewall') {
     for (let row = 0; row < 4; row++) for (let i = 0; i < 4; i++) { const w = row % 2 ? 0.75 : 0.72; g.push(P(box(w - 0.04, 0.58, 0.6, -1.125 + i * 0.75 + (row % 2 ? 0.2 : 0), 0.3 + row * 0.6, 0), [0xb9b2a6, 0xa7a196, 0x9c958c][(row + i) % 3])); }
@@ -176,6 +216,8 @@ function spawnPiece(data) {
   G.scene.add(mesh);
   const r = { data, mesh };
   if (def.blocks && !data.open) r.coll = addOBox(data.x, data.z, def.size[0], def.size[1], data.rot);
+  if (def.edge && r.coll) withTop(r.coll, heightAt(data.x, data.z) + def.top);   // hop a fence, not a wall
+  if (def.roof) { r.slab = addSlab(data.x, data.z, GRID, GRID, heightAt(data.x, data.z) + WALL_H - 0.1, heightAt(data.x, data.z) + WALL_H + 0.3); roofs.push(r); }
   if (data.type === 'bed' || data.type === 'bench' || data.type === 'chest' || data.type === 'wardrobe') r.coll = addCircle(data.x, data.z, 0.6);
   if (data.type === 'forge' || data.type === 'smoke') r.coll = addCircle(data.x, data.z, 1);
   if (data.type === 'tanning') r.coll = addOBox(data.x, data.z, 2, 0.4, data.rot);
@@ -193,6 +235,7 @@ function spawnPiece(data) {
   }
   const actions = {
     door: { label: () => data.open ? 'Close door' : 'Open door', action: () => toggleDoor(r) },
+    cdoor: { label: () => data.open ? 'Close the door' : 'Open the door', action: () => toggleDoor(r) },
     gate: { label: () => data.open ? 'Close gate' : 'Open gate', action: () => toggleDoor(r) },
     tower: { label: () => G.player.elevated ? 'Climb down' : 'Climb the watchtower', action: () => climb(data, 6.1) },
     garden: { label: () => !data.planted ? 'Plant seeds (2 seeds)' : G.save.world.day >= data.planted + 2 ? 'Harvest vegetables' : `Growing… ready on day ${data.planted + 2}`, action: () => garden(r) },
@@ -214,8 +257,10 @@ function spawnPiece(data) {
   placed.push(r);
   return r;
 }
+const roofs = [];   // built roofs: hidden while you stand under one, so the camera can see you
 function removePiece(r, refund = false) {
   G.scene.remove(r.mesh); if (r.coll) removeCollider(r.coll); if (r.inter) removeInteractable(r.inter);
+  if (r.slab) { removeCollider(r.slab); roofs.splice(roofs.indexOf(r), 1); }
   if (r.light) G.scene.remove(r.light); if (r.flame) G.scene.remove(r.flame);
   placed.splice(placed.indexOf(r), 1);
   G.save.builds = G.save.builds.filter(b => b !== r.data);
@@ -245,7 +290,8 @@ function toggleDoor(r) {
   r.data.open = !r.data.open;
   G.scene.remove(r.mesh); r.mesh = model(r.data.type, r.data.open); r.mesh.position.set(r.data.x, heightAt(r.data.x, r.data.z), r.data.z); r.mesh.rotation.y = r.data.rot; G.scene.add(r.mesh);
   if (r.coll) { removeCollider(r.coll); r.coll = null; }
-  if (!r.data.open) r.coll = addOBox(r.data.x, r.data.z, 3, 0.4, r.data.rot);
+  const def = PIECES[r.data.type];
+  if (!r.data.open) { r.coll = addOBox(r.data.x, r.data.z, def.size?.[0] || 3, def.size?.[1] || 0.4, r.data.rot); if (def.edge) withTop(r.coll, heightAt(r.data.x, r.data.z) + def.top); }
   r.coll && (r.coll.piece = r);
   sfx.ui();
 }
@@ -276,8 +322,22 @@ let building = false, sel = 0, rot = 0, ghost = null, ghostType = null, bar = nu
 const ghostOK = new THREE.MeshBasicMaterial({ color: 0x7ad35a, transparent: true, opacity: 0.45, depthWrite: false });
 const ghostBad = new THREE.MeshBasicMaterial({ color: 0xe8364a, transparent: true, opacity: 0.45, depthWrite: false });
 
+// the window or door you'd board up: a town opening, or the doorway of a place
+function boardTarget() {
+  const P = G.player, yaw = P.camYaw + Math.PI, fx = Math.sin(yaw), fz = Math.cos(yaw);
+  const o = openingNear(P.pos.x, P.pos.z, fx, fz, 3);
+  let best = o ? { o, d: Math.hypot(o.cx - P.pos.x, o.cz - P.pos.z) } : null;
+  for (const d of locDoors) { const dd = Math.hypot(d.x - P.pos.x, d.z - P.pos.z); if (dd < 3 && (!best || dd < best.d)) best = { loc: d, d: dd }; }
+  return best;
+}
 function ghostSpot() {
-  const P = G.player, d = PIECES[ORDER[sel]].size[1] > 1.5 ? 3 : 2.6;
+  const P = G.player, def = PIECES[ORDER[sel]], yaw0 = P.camYaw + Math.PI;
+  if (def.edge || def.cell) {   // snap to the grid: edges for walls, squares for floors and roofs
+    const ax = P.pos.x + Math.sin(yaw0) * 1.9, az = P.pos.z + Math.cos(yaw0) * 1.9, mid = v => (Math.floor(v / GRID) + 0.5) * GRID, line = v => Math.round(v / GRID) * GRID;
+    if (def.cell) return { x: mid(ax), z: mid(az) };
+    return Math.abs(Math.sin(rot)) < 0.5 ? { x: mid(ax), z: line(az) } : { x: line(ax), z: mid(az) };
+  }
+  const d = def.size[1] > 1.5 ? 3 : 2.6;
   const yaw = P.camYaw + Math.PI;
   let x = P.pos.x + Math.sin(yaw) * d, z = P.pos.z + Math.cos(yaw) * d;
   x = Math.round(x * 2) / 2; z = Math.round(z * 2) / 2;      // snap to half-metres
@@ -293,15 +353,22 @@ function ghostSpot() {
 function canPlace(x, z) {
   const def = PIECES[ORDER[sel]];
   if (!has(def.cost)) return false;
+  if (def.special) return !!boardTarget();
   if (heightAt(x, z) < 4.6) return false;    // not in water
+  if (def.edge || def.cell) {   // only one of a kind per edge or square (a floor and a roof can share one)
+    const turn = Math.abs(Math.sin(rot)) > 0.5;
+    return !placed.some(r => { const o = PIECES[r.data.type]; if (Math.hypot(r.data.x - x, r.data.z - z) > 0.1) return false;
+      return def.edge ? o.edge && (Math.abs(Math.sin(r.data.rot)) > 0.5) === turn : o.cell && !!o.roof === !!def.roof; });
+  }
   return !placed.some(r => Math.hypot(r.data.x - x, r.data.z - z) < 0.8);
 }
 function enter() {
   building = true; G.building = true; sel = Math.min(sel, ORDER.length - 1);
   bar.classList.remove('hidden'); renderBar();
-  toast(isTouch ? 'Build mode — pick a piece, ROT to turn, PLACE to build' : 'Build mode — Z category · 1-7 pick · T rotate · F / click place · X remove · B exit', 3);
+  toast(isTouch ? 'Build mode — pick a piece, ROT to turn, PLACE to build' : 'Build mode — Z category · 1-7 pick · T turn · F place · X remove · B done. Walls snap to the grid; Board up covers the window or door you face.', 4);
 }
-function exit() { building = false; G.building = false; bar.classList.add('hidden'); if (ghost) { G.scene.remove(ghost); ghost = null; ghostType = null; } }
+let gridLines = null;
+function exit() { building = false; G.building = false; bar.classList.add('hidden'); if (ghost) { G.scene.remove(ghost); ghost = null; ghostType = null; } if (gridLines) gridLines.visible = false; }
 function renderBar() {
   bar.innerHTML = Object.keys(CATS).map(c => `<button class="bp cat ${c === cat ? 'on' : ''}" data-cat="${c}"><b>${c}</b></button>`).join('') +
     CATS[cat].map((k, n) => { const i = ORDER.indexOf(k), p = PIECES[k]; return `<button class="bp ${i === sel ? 'on' : ''}" data-p="${i}" ${has(p.cost) ? '' : 'data-poor="1"'} title="${p.desc}">
@@ -312,6 +379,15 @@ function renderBar() {
   bar.querySelectorAll('[data-a]').forEach(b => b.onpointerdown = e => { e.stopPropagation(); ({ rot: () => rot += Math.PI / 2, place, del: demolish, exit })[b.dataset.a](); });
 }
 function place() {
+  if (PIECES[ORDER[sel]].special) {   // board up a window or a door
+    const t = boardTarget(), cost = PIECES.boardup.cost;
+    if (!t) return toast('Face a window or a door to board it up.', 1.5);
+    if (!has(cost)) return toast(`Need ${costText(cost)}.`, 1.5);
+    pay(cost); const P = G.player.pos;
+    if (t.o) boardUp(t.o, P.x, P.z); else G.boardDoor?.(t.loc);
+    burst(t.o ? t.o.cx : t.loc.x, (t.o ? t.o.cy : t.loc.y + 1), t.o ? t.o.cz : t.loc.z, 0xc08a50, 10, 3, 0.12);
+    G.emit('built', { type: 'boards' }); toast('Boarded up. The Burned will have to tear through it.', 1.8); renderBar(); return;
+  }
   const { x, z } = ghostSpot();
   if (!canPlace(x, z)) { toast(has(PIECES[ORDER[sel]].cost) ? 'Can\'t build there.' : `Need ${costText(PIECES[ORDER[sel]].cost)}.`, 1.5); return; }
   pay(PIECES[ORDER[sel]].cost);
@@ -323,6 +399,8 @@ function place() {
 function demolish() {
   const P = G.player.pos; let best = null, bd = 4;
   for (const r of placed) { const d = Math.hypot(r.data.x - P.x, r.data.z - P.z); if (d < bd) { bd = d; best = r; } }
+  const t = boardTarget();
+  if (t?.o && t.o.st.b > 0 && (!best || t.d < bd)) { unboard(t.o); G.save.inv.wood = (G.save.inv.wood || 0) + 1; toast('You pry the boards off (+1 wood).', 1.5); return; }
   if (!best) return toast('Nothing to remove here.', 1.2);
   removePiece(best, true); toast(`Removed ${PIECES[best.data.type].name} (half refunded).`, 1.5); renderBar();
 }
@@ -342,6 +420,10 @@ export const buildingSystem = {
   update(dt) {
     if (pressed('build')) building ? exit() : enter();
     const P = G.player.pos;
+    // under a roof you built: those roofs aren't drawn (the camera looks down into your house, like in the town)
+    if (roofs.length) { const under = roofs.some(r => Math.abs(P.x - r.data.x) < GRID / 2 + 0.2 && Math.abs(P.z - r.data.z) < GRID / 2 + 0.2);
+      for (const r of roofs) { const near = under && Math.hypot(P.x - r.data.x, P.z - r.data.z) < 14; r.mesh.visible = !near; r.slab.off = near; }
+      if (under) G.indoors = true; }
     // campfires: flicker, light at night, heal nearby
     for (const r of placed) if (r.roof) { const e = G.player.elevated; r.roof.visible = !(e && e.x === r.data.x && e.z === r.data.z); }
     for (const r of placed) if (r.flame) {
@@ -378,10 +460,21 @@ export const buildingSystem = {
     if (pressed('attack')) place();
     if (pressed('demolish')) demolish();
     if (pressed('menu')) exit();
-    const type = ORDER[sel];
+    const type = ORDER[sel], def = PIECES[type];
     if (ghostType !== type) { if (ghost) G.scene.remove(ghost); ghost = model(type); ghost.castShadow = false; G.scene.add(ghost); ghostType = type; }
     const { x, z } = ghostSpot(), ok = canPlace(x, z);
-    ghost.material = ok ? ghostOK : ghostBad;
-    ghost.position.set(x, heightAt(x, z), z); ghost.rotation.y = rot;
+    ghost.material = ok ? ghostOK : ghostBad; ghost.scale.set(1, 1, 1); ghost.visible = true;
+    if (def.special) {   // the planks show on the window or door you're facing
+      const t = boardTarget(), gh = t?.o ? openingGhost(t.o) : t?.loc ? { x: t.loc.x, y: t.loc.y + 1.05, z: t.loc.z, yaw: t.loc.rot, w: t.loc.w + 0.4, h: 2.1, th: 0.3 } : null;
+      ghost.visible = !!gh;
+      if (gh) { const P2 = G.player.pos, side = ((P2.x - gh.x) * Math.sin(gh.yaw) + (P2.z - gh.z) * Math.cos(gh.yaw)) < 0 ? Math.PI : 0, yy = gh.yaw + side, off = gh.th / 2 + 0.08;
+        ghost.position.set(gh.x + Math.sin(yy) * off, gh.y, gh.z + Math.cos(yy) * off); ghost.rotation.y = yy; ghost.scale.set(gh.w, gh.h, 1); }
+    } else { ghost.position.set(x, heightAt(x, z), z); ghost.rotation.y = rot; }
+    // the grid you build on, around the spot (Project Zomboid style)
+    if (!gridLines) { const pts = [], N = 5; for (let i = -N; i <= N; i++) { pts.push(i * GRID, 0, -N * GRID, i * GRID, 0, N * GRID, -N * GRID, 0, i * GRID, N * GRID, 0, i * GRID); }
+      const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+      gridLines = new THREE.LineSegments(gg, new THREE.LineBasicMaterial({ color: 0xf0e6c8, transparent: true, opacity: 0.3, depthWrite: false })); G.scene.add(gridLines); }
+    gridLines.visible = !!(def.edge || def.cell);
+    if (gridLines.visible) gridLines.position.set(Math.round(x / GRID) * GRID, heightAt(x, z) + 0.07, Math.round(z / GRID) * GRID);
   }
 };
