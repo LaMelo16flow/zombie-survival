@@ -47,3 +47,12 @@ export function findPath(sx, sz, tx, tz, { cell, pad = 60, maxIt = 300000 } = {}
   if (found >= 0) out.push({ x: tx, z: tz });
   return { ok: found >= 0, pts: out };
 }
+
+// the nearest open spot to (x, z), for placing people and things where a player can reach them
+export function freeSpot(x, z, maxR = 12, r = 0.6) {
+  if (!blockedAt(x, z, r)) return { x, z };
+  for (let rr = 0.75; rr <= maxR; rr += 0.75) for (let a = 0; a < 6.28; a += 0.35) {
+    const px = x + Math.sin(a) * rr, pz = z + Math.cos(a) * rr; if (!blockedAt(px, pz, r)) return { x: px, z: pz };
+  }
+  return { x, z };
+}

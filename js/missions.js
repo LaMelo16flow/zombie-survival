@@ -7,6 +7,7 @@ import { spawnZombie } from './zombies.js';
 import { spawnNPC, removeNPC, npcs, randomName } from './npc.js';
 import { addInteractable, removeInteractable } from './interact.js';
 import { heightAt } from './world.js';
+import { freeSpot } from './nav.js';
 import { toast, showChoice, showModal, showHub, closeModal, esc } from './ui.js';
 import { sfx } from './audio.js';
 
@@ -26,7 +27,7 @@ const ITEMNAME = { meds: 'medkits', fuel: 'fuel cans', water: 'water', food: 'fo
 const CHAINS = {
   haven: [
     { title: 'Medicine run', desc: 'Mara needs 3 medkits for the sick children.', type: 'fetch', needs: { meds: 3 }, reward: { food: 4, water: 4 }, rep: 12, xp: 80 },
-    { title: 'The lost scout', desc: 'Haven\'s scout Ellie went to Kerr Farm and never came back. Find her and bring her home.', type: 'rescue', at: 'farm', name: 'Ellie', back: 'haven', reward: { meds: 2, seeds: 4 }, rep: 15, xp: 140 },
+    { title: 'The lost scout', desc: 'Haven\'s scout Wren went to Kerr Farm and never came back. Find her and bring her home.', type: 'rescue', at: 'farm', name: 'Wren', back: 'haven', reward: { meds: 2, seeds: 4 }, rep: 15, xp: 140 },
     { title: 'Defend the Haven', desc: 'A horde is marching on Greyhaven. Clear it before it breaks the walls.', type: 'clear', at: 'haven', count: 14, kinds: ['walker', 'runner', 'brute', 'exploder'], reward: { meds: 4, seeds: 6, metal: 4 }, rep: 30, xp: 300, done: 'Mara offers Haven\'s full support. (Alliance unlocked if you have a faction.)' }
   ],
   wolves: [
@@ -36,6 +37,8 @@ const CHAINS = {
   order: []   // the old Order chain (Elias, the Signal, Patient Zero) was removed: it belonged to the old story
 };
 const GIVER = { haven: 'Mara', wolves: 'Rook' };
+const KIND_NAME = { armored: 'riot-armoured Burned', inmate: 'prisoner Burned', drowned: 'drowned Burned', frozen: 'frozen Burned' };
+const KILL_AT = { armored: 'police', inmate: 'prison', drowned: 'bayou', frozen: 'lodge' };   // kill missions point at a place where that kind lives
 
 /* ---------- Side missions from survivors ---------- */
 function sideMission(giverName) {
@@ -105,12 +108,17 @@ function targetOf(m) {
   if (m.at) { const L = loc(m.at); return { x: L.x, z: L.z, r: L.r }; }
   if (m.type === 'boss') { const L = loc(m.boss === 'colonel' ? 'fort' : 'lab'); return { x: L.x, z: L.z, r: L.r }; }
   if (m.type === 'fetch') { if (m.giverXZ) return { ...m.giverXZ, r: 4 }; if (m.chain) { const L = loc(FACTIONS[m.chain].loc); return { x: L.x, z: L.z, r: L.r }; } }
+  if (m.type === 'kill') { const L = loc(KILL_AT[m.kind] || 'downtown'); return L ? { x: L.x, z: L.z, r: L.r } : null; }   // where that kind is found
+  if (m.type === 'hunt') {   // the nearest animal of that kind, so the marker leads you to one
+    const P = G.player.pos; let best = null, bd = 1e9;
+    for (const a of G.animalList?.() || []) if (a.alive && a.kind === m.kind) { const d = Math.hypot(a.pos.x - P.x, a.pos.z - P.z); if (d < bd) { bd = d; best = a; } }
+    return best ? { x: best.pos.x, z: best.pos.z, r: 6 } : null; }
   return null;
 }
 export function objectiveText(m) {
   switch (m.type) {
     case 'fetch': return `Bring ${Object.entries(m.needs).map(([k, v]) => `${Math.min(G.save.inv[k] || 0, v)}/${v} ${ITEMNAME[k] || k}`).join(', ')} to ${m.giver}`;
-    case 'kill': return `Kill ${m.kind}s: ${m.progress}/${m.count}`;
+    case 'kill': return `Kill ${KIND_NAME[m.kind] || m.kind + 's'}: ${m.progress}/${m.count}${KILL_AT[m.kind] ? ` (they gather at ${loc(KILL_AT[m.kind]).name})` : ''}`;
     case 'hunt': return `Hunt ${m.kind}: ${m.progress}/${m.count}`;
     case 'clear': return m.spawned ? `Clear the horde: ${m.left ?? m.count} left` : `Go to ${loc(m.at).name}`;
     case 'rescue': return m.stage === 0 ? `Find ${m.name} at ${loc(m.at).name}` : `Bring ${m.name} back${m.back ? ' to ' + loc(m.back).name : ''}`;
@@ -130,19 +138,23 @@ function tick(m) {
   if (m.type === 'clear') {
     if (!m.spawned && d < 70) {
       m.spawned = true; r.z = [];
-      for (let i = 0; i < m.count; i++) r.z.push(spawnZombie(t.x + (Math.random() - 0.5) * 24, t.z + (Math.random() - 0.5) * 24, m.kinds[i % m.kinds.length], { mission: m.id, state: 'chase' }));
+      for (let i = 0; i < m.count; i++) { const f = freeSpot(t.x + (Math.random() - 0.5) * 24, t.z + (Math.random() - 0.5) * 24); r.z.push(spawnZombie(f.x, f.z, m.kinds[i % m.kinds.length], { mission: m.id, state: 'chase' })); }
       G.banner?.('Horde!', m.title.toUpperCase(), 2);
     }
     if (m.spawned) {
       if (!r.z) { m.spawned = false; return; }        // reloaded mid-fight: respawn when you come back
       m.left = r.z.filter(z => z.alive).length;
       if (m.left === 0) complete(m);
+      else if (m.left <= 2) {   // the last few: if they hang back (stuck somewhere, or wandered off), they come for you
+        r.lastT = (r.lastT || 0) + 0.4;
+        if (r.lastT > 25) for (const z of r.z) if (z.alive) { z.state = 'chase'; const dz = Math.hypot(z.pos.x - P.x, z.pos.z - P.z); if (dz > 45) { const f = freeSpot(P.x + 25, P.z + 25); z.pos.set(f.x, heightAt(f.x, f.z), f.z); } }
+      } else r.lastT = 0;
     }
   }
   if (m.type === 'rescue') {
     if (m.stage === 0 && d < 80 && !r.npc) {
       const L = loc(m.at);
-      r.npc = spawnNPC({ name: m.name, role: 'escort', shirt: 0x7a5a3a, x: L.x + 6, z: L.z + 6, weapon: 'bat', hp: 90 });
+      const f = freeSpot(L.x + 6, L.z + 6); r.npc = spawnNPC({ name: m.name, role: 'escort', shirt: 0x7a5a3a, x: f.x, z: f.z, weapon: 'bat', hp: 90 });
       r.npc.mode = 'idle';
       r.inter = addInteractable({ getPos: () => r.npc.pos, r: 2.6, enabled: () => r.npc.alive && m.stage === 0, label: () => `Talk to ${m.name}`, action: () => {
         m.stage = 1; r.npc.mode = 'follow'; toast(`${m.name}: "Thank you! Get me out of here!"`, 3);
@@ -159,7 +171,7 @@ function tick(m) {
   if (m.type === 'goto') {
     if (!r.item && d < 80) {
       const L = loc(m.at), mesh = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.35, 0.3), new THREE.MeshBasicMaterial({ color: 0xffc94a }));
-      const x = L.x - 6, z = L.z - 8; mesh.position.set(x, heightAt(x, z) + 0.8, z); G.scene.add(mesh); r.item = mesh;
+      const { x, z } = freeSpot(L.x - 6, L.z - 8); mesh.position.set(x, heightAt(x, z) + 0.8, z); G.scene.add(mesh); r.item = mesh;
       r.inter = addInteractable({ x, z, r: 2.4, label: () => `Take ${m.item}`, action: () => { complete(m); } });
     }
     if (r.item) r.item.rotation.y += 0.03;
@@ -185,7 +197,7 @@ export const missionSystem = {
   init() {
     M();
     G.openMissions = openMissions;
-    G.missions = { leaderChoice, wandererChoice, tracked: trackedMission, objectiveText, start, complete };
+    G.missions = { leaderChoice, wandererChoice, tracked: trackedMission, objectiveText, start, complete, chains: CHAINS, side: sideMission };
     beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 120, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0xffc94a, transparent: true, opacity: 0.35, depthWrite: false, fog: false, side: THREE.DoubleSide }));
     beacon.visible = false; G.scene.add(beacon);
     panel = document.createElement('div'); panel.id = 'mission'; document.getElementById('hud').appendChild(panel);

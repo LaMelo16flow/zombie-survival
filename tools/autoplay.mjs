@@ -70,6 +70,7 @@ await page.addInitScript(() => {
     return { ok: found >= 0, pts: out.slice(1), left: found >= 0 ? 0 : +(bestH * cell).toFixed(1) };
   };
   window.__enemy = async r => { const Z = await import('./js/zombies.js'), N = await import('./js/npc.js'); const P = G.player.pos; let best = null, bd = r;
+    if (window.__hunt) for (const a of G.animalList?.() || []) { if (!a.alive || a.kind !== window.__hunt) continue; const d = Math.hypot(a.pos.x - P.x, a.pos.z - P.z); if (d < bd) { bd = d; best = { x: a.pos.x, z: a.pos.z, d, kind: a.kind }; } }
     for (const z of Z.zombies) { if (!z.alive) continue; const d = Math.hypot(z.pos.x - P.x, z.pos.z - P.z); if (d < bd) { bd = d; best = { x: z.pos.x, z: z.pos.z, d, kind: z.kind }; } }
     for (const n of N.npcs) { if (!n.alive || !(n.hostile || n.role === 'raider')) continue; const d = Math.hypot(n.pos.x - P.x, n.pos.z - P.z); if (d < bd) { bd = d; best = { x: n.pos.x, z: n.pos.z, d, kind: n.role }; } }
     return best; };
@@ -148,6 +149,47 @@ async function interactNear(goal, x, z) {
   return t.lab;
 }
 
+// ---------- side missions: start each one and play it like a player ----------
+async function missionMode() {
+  for (let i = 0; i < 20; i++) { const s = await st(); if (!(await handleModalOrScene(s))) break; }   // let the wake-up scene finish first
+  await js(() => { G.save.lb.ch = 4; G.lbNext('end4'); G.shelterDoor?.open(); const P = G.player.pos; P.x = 30; P.z = 200; });   // the story is over; start outside the shelter
+  await step(2); for (let i = 0; i < 6; i++) { const s = await st(); if (!(await handleModalOrScene(s))) break; }
+  const list = await js(() => { const c = G.missions.chains; const out = [];
+    c.haven.forEach((m, i) => out.push({ ...m, chain: 'haven', step: i, giver: 'Mara' }));
+    c.wolves.forEach((m, i) => out.push({ ...m, chain: 'wolves', step: i, giver: 'Rook' }));
+    G.save.world.discovered.push('pine', 'gas', 'school', 'mall'); G.save.inv.cloth = 9;
+    for (let k = 0; k < 12 && out.length < 9; k++) { const m = G.missions.side('Ada'); if (!out.some(o => o.type === m.type && !o.chain)) out.push({ ...m, giver: 'Ada' }); }
+    return out; });
+  const results = [];
+  for (const m of list) {
+    if (elapsed() > MAXMIN) break;
+    const t1 = Date.now();
+    await js(m => { if (m.type === 'fetch') for (const [k, v] of Object.entries(m.needs)) G.save.inv[k] = (G.save.inv[k] || 0) + v; if (m.giverHere) m.giverXZ = { x: G.player.pos.x + 3, z: G.player.pos.z }; G.missions.start(m); window.__hunt = m.type === 'hunt' ? m.kind : null; }, m);
+    log(`== mission: ${m.title} (${m.type})`);
+    let done = false, tries = 0, lastLab = '';
+    while (!done && tries++ < 60 && (Date.now() - t1) / 60000 < 6) {
+      const s = await st(); if (process.env.DEBUG && tries < 8) log('dbg', JSON.stringify(s), await js(() => document.querySelector('#modal:not(.hidden)')?.innerText.slice(0, 120) || ''));
+      if (await handleModalOrScene(s)) { done = await js(t => !G.save.missions.active.some(a => a.title === t), m.title); continue; }
+      await fight(25);
+      if (!s.t) { if (tries === 1) note(`no marker for mission`, m.title); await step(3); }
+      else {
+        const d = Math.hypot(s.x - s.t.x, s.z - s.t.z);
+        if (d > Math.max(3, s.t.r * 0.6)) await walkTo(s.t.x, s.t.z, Math.max(2, Math.min(8, s.t.r * 0.5)), m.title);
+        else { const lab = await interactNear(m.title + ' ' + (m.giver || '') + ' talk', s.t.x, s.t.z); if (!lab) await step(3); lastLab = lab || lastLab; }
+      }
+      done = await js(t => !G.save.missions.active.some(a => a.title === t), m.title);
+    }
+    const mins = ((Date.now() - t1) / 60000).toFixed(1), info = await js(t => { const a = G.save.missions.active.find(a => a.title === t); return a ? G.missions.objectiveText(a) : 'done'; }, m.title);
+    results.push(`${done ? 'DONE ' : 'STUCK'}  ${m.title} (${m.type})  ${mins} min  — ${info}`); log(results.at(-1));
+    if (!done) { note('mission not finished', `${m.title}: ${info}`); await shot('mission_' + m.title); await js(t => { G.save.missions.active = G.save.missions.active.filter(a => a.title !== t); }, m.title); }
+    for (let i = 0; i < 4; i++) { const s = await st(); if (!(await handleModalOrScene(s))) break; }
+  }
+  console.log('\n==== missions ====\n' + results.join('\n'));
+  console.log(`\n==== ${notes.length} problems, ${deaths} deaths ====`); for (const n of notes) console.log(' - ' + n);
+  for (const e of [...new Set(errs)].slice(0, 10)) console.log(' ! ' + e);
+  await browser.close();
+}
+
 // ---------- new game ----------
 await page.goto(base + '?nosw', { waitUntil: 'load' }); await page.waitForTimeout(2500);
 await page.click('#btn-new'); await page.waitForSelector('#cc-go'); await page.waitForTimeout(4000);
@@ -159,6 +201,7 @@ await js(() => __goVirtual()); await draw(false); await step(2);
 // survival stats are not what this test is about: keep air, food and water up (health is left alone)
 await js(() => setInterval(() => { const s = G.save.stats; s.air = 100; s.hunger = Math.max(s.hunger, 80); s.thirst = Math.max(s.thirst, 80); }, 200));
 
+if (process.env.MISSIONS) { await missionMode(); process.exit(0); }
 let lastStep = null, stepT = 0, tries = 0, lastLab = '', sameLab = 0;
 const seen = new Set();
 for (let i = 0; i < 60 && !(await js(() => G.save.lb.step)); i++) await step(1);   // the prologue plays by itself

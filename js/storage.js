@@ -53,10 +53,14 @@ export function openPause() {
 
 let autoT = 30;
 export const storageSystem = {
-  init() { addTouchButton('MENU', 'menu', true); G.openPause = openPause; },
+  init() { addTouchButton('MENU', 'menu', true); G.openPause = openPause; G.checkpoint = () => { autoT = Math.min(autoT, 1); }; },   // story steps ask for a save soon
   update(dt) {
     if (pressed('menu')) openPause();
-    autoT -= dt; if (autoT <= 0) { autoT = 30; saveLocal(); }
+    autoT -= dt;
+    if (autoT <= 0) {   // checkpoint only when it's safe: never save you into a death (low health, or the Burned on you)
+      const st = G.save.stats, P = G.player?.pos, near = P && (G.zombieList?.() || []).some(z => z.alive && Math.hypot(z.pos.x - P.x, z.pos.z - P.z) < 20);
+      if (G.dead || st.hp < st.maxHp * 0.3 || near) autoT = 5; else { autoT = 30; saveLocal(); }
+    }
   }
 };
 addEventListener('pagehide', saveLocal);

@@ -110,6 +110,8 @@ export function showDeath(cause) {
   on('d-up', () => {                       // Story: get back up where you fell
     const st = s.stats; st.hp = Math.max(st.hp, 60); st.hunger = Math.max(st.hunger, 40); st.thirst = Math.max(st.thirst, 40);
     G.player.iframes = 4; G.dead = false; G.lockModal = false; closeModal(); toast('You got back up.');
+    const P = G.player.pos;   // the Burned around you are thrown back, so you don't go straight down again
+    for (const z of G.zombieList?.() || []) { if (!z.alive) continue; const dx = z.pos.x - P.x, dz = z.pos.z - P.z, d = Math.hypot(dx, dz); if (d < 10) { z.stagger = 3; z.kx = dx / (d || 1) * 9; z.kz = dz / (d || 1) * 9; } }
   });
   on('d-hard', () => {                     // Hard: last save, minus half of every supply
     const last = loadLocal();

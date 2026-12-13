@@ -284,7 +284,7 @@ const API = { S, flag, has, L, P, dist, log, remember, person, say, live, CAST, 
 installChapters(API);
 
 /* ---------- running the steps ---------- */
-function start(id) { S().step = id; const st = STEPS[id]; st.start?.(); setGoal(); }
+function start(id) { S().step = id; const st = STEPS[id]; st.start?.(); setGoal(); G.checkpoint?.(); }   // every new objective is a checkpoint
 function next(id) { start(id); }
 const CHAPTERS = { 1: 'Chapter 1 — The Stranger', 2: 'Chapter 2 — The Living', 3: 'Chapter 3 — The Price of Trust', 4: 'Chapter 4 — The Four Powers' };
 function setGoal() {
