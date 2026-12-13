@@ -148,8 +148,8 @@ function attack(n, target, d, isPlayer) {
   const dmg = (ranged ? (n.weapon === 'rifle' ? 34 : 18) : 14) * (n.dmgMul || 1);
   if (ranged) tracer(new THREE.Vector3(n.pos.x, n.pos.y + 1.4, n.pos.z), new THREE.Vector3(target.pos.x, target.pos.y + 1.2, target.pos.z));
   if (isPlayer) G.player.hurt(dmg * 0.6, 'raider', n);
-  else if (target.k) hitZombie(target, dmg, n.pos.x, n.pos.z, 3);
-  else if (target.onHit) target.onHit(dmg);
+  else if (target.onHit) target.onHit(dmg);                                  // animals (they also carry a .k, so check them first)
+  else if (target.k && target.mesh) hitZombie(target, dmg, n.pos.x, n.pos.z, 3);
   else target.hurt?.(dmg);
   return true;
 }
@@ -250,6 +250,11 @@ export const npcSystem = {
         else moveToward(n, th.t.pos.x, th.t.pos.z, 4.5, dt);
       } else if (follower) {
         if (dP > 3.5) moveToward(n, P.pos.x, P.pos.z, dP > 12 ? 8.5 : (P.sprinting ? 8 : 4.6), dt);
+      } else if (n.route && n.route.i < n.route.pts.length) {
+        // walking a route (story escorts): waits and looks back when you fall behind
+        if (n.route.wait?.(n, dP)) { const a = Math.atan2(P.pos.x - n.pos.x, P.pos.z - n.pos.z); n.rot += Math.atan2(Math.sin(a - n.rot), Math.cos(a - n.rot)) * Math.min(1, dt * 4); }
+        else { const w = n.route.pts[n.route.i]; moveToward(n, w.x, w.z, n.route.speed || 4.2, dt); if (Math.hypot(w.x - n.pos.x, w.z - n.pos.z) < 1.2) n.route.i++; }
+        n.home = { x: n.pos.x, z: n.pos.z };
       } else {
         // idle near home, face player when close
         const dh = Math.hypot(n.home.x - n.pos.x, n.home.z - n.pos.z);

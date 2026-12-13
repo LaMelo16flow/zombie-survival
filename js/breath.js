@@ -6,6 +6,7 @@ import { spawnNPC, npcs } from './npc.js';
 import { spawnZombie, zombies, hitZombie } from './zombies.js';
 import { addInteractable } from './interact.js';
 import { heightAt } from './world.js';
+import { findPath } from './nav.js';
 import { toast, showChoice, showModal, closeModal, showHub, esc } from './ui.js';
 import { installChapters, sideGoal, chaptersInit, chaptersUpdate, scene } from './chapters.js';
 
@@ -33,6 +34,11 @@ const CAST = {
   jun:   { name: 'Jun', real: 'rb-male-01', build: 'm' }
 };
 const live = {};
+// Elias leads you to Greyhaven's gate along a real path (round the buildings), and waits when you fall behind
+function routeElias(n) {
+  const H = haven(), r = findPath(n.pos.x, n.pos.z, H.x - 36, H.z);
+  n.route = { pts: r.pts, i: 0, speed: 4.4, wait: (m, dP) => dP > 12 && dist(P(), H) > dist(m.pos, H) };   // only waits when you're behind him
+}
 function person(id, x, z, role = 'escort') {
   if (live[id]?.alive) return live[id];
   const c = CAST[id];
@@ -147,13 +153,14 @@ const STEPS = {
       ], () => meetElias());
     } },
   escort: { goal: 'Follow Elias to Greyhaven.', target: () => live.elias?.pos,
-    start() { const n = live.elias; if (n) n.mode = 'stay'; },
+    start() { const n = live.elias; if (n) { n.mode = 'stay'; routeElias(n); } },
     tick(dt) {
       const n = live.elias, p = P(), H = haven();
-      if (n) { const dx = H.x - p.x, dz = H.z - p.z, d = Math.hypot(dx, dz) || 1, lead = Math.min(9, d);   // he walks a little ahead of you
-        n.home = { x: p.x + dx / d * lead, z: p.z + dz / d * lead }; }
-      if (n && dist(n.pos, p) > 22) { const dx = H.x - p.x, dz = H.z - p.z, d = Math.hypot(dx, dz) || 1, x = p.x - dx / d * 6, z = p.z - dz / d * 6; n.pos.set(x, heightAt(x, z), z); }   // he catches up if you run ahead
-      if (dist(p, H) < 45) return 'gate';
+      if (n) {
+        if (!n.route || n.route.i >= n.route.pts.length && dist(n.pos, H) > 50) routeElias(n);
+        if (dist(n.pos, p) > 40) { const x = p.x + 3, z = p.z + 2; n.pos.set(x, heightAt(x, z), z); routeElias(n); }   // you ran off ahead: he catches up and finds a new way
+      }
+      if (dist(p, H) < 45) { if (n) n.route = null; return 'gate'; }
     } },
   // CHAPTER 2 — THE LIVING
   gate: { goal: 'Speak to the woman at the gate.', target: () => live.mara?.pos,

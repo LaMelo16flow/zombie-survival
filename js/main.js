@@ -105,6 +105,7 @@ function startGame(save) {
 }
 
 let last = performance.now();
+const seenErr = new Set();
 function loop(now) {
   requestAnimationFrame(loop);
   const cap = settings.fpsCap; if (cap && now - last < 1000 / cap - 2) return;   // frame limit (Settings → Graphics): less heat and fan noise on laptops
@@ -117,7 +118,10 @@ function loop(now) {
   if (G.running && !G.paused && !G.dead) {
     G.time += dt;
     updatePlayer(dt);
-    for (const s of G.systems) s.update(dt);
+    for (const s of G.systems) {   // one broken system must not stop the others (the story, missions, saving)
+      try { s.update(dt); }
+      catch (e) { const k = e.message + (e.stack || '').split('\n')[1]; if (!seenErr.has(k)) { seenErr.add(k); console.error('system error:', e); } }
+    }
     // keep the shadow camera around the player
     const p = G.player.pos;
     G.sun.position.copy(p).addScaledVector(G.sunDir, 100); G.sun.target.position.copy(p);
