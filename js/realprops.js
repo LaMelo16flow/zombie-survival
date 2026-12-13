@@ -9,6 +9,18 @@ export const SPOTS = [];
 // k: model name; a: turn; s: scale; tilt/roll: lean (fallen lamps, a car in a ditch); y: lift off the ground
 export function addSpot(k, x, z, a = 0, s = 1, o = {}) { SPOTS.push({ k, x, z, a, s, ...o }); }
 
+// one model's meshes (geometry baked, standing on y = 0), loaded once
+const parts = {};
+export function loadProp(k) {
+  return parts[k] || (parts[k] = new GLTFLoader().loadAsync(`assets/props/${k}.glb`).then(gltf => {
+    gltf.scene.updateMatrixWorld(true); const out = [];
+    gltf.scene.traverse(o => { if (o.isMesh) { const g = o.geometry.clone(); g.morphAttributes = {}; g.applyMatrix4(o.matrixWorld); out.push({ g, m: o.material }); } });   // no shape keys: these never move
+    const box = new THREE.Box3(); for (const p of out) { p.g.computeBoundingBox(); box.union(p.g.boundingBox); }
+    for (const p of out) { p.g.translate(0, -box.min.y, 0); p.m.envMapIntensity = 0.8; }
+    return out;
+  }));
+}
+
 const CELL = 150;
 export async function buildRealProps(scene) {
   const loader = new GLTFLoader(), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();

@@ -8,6 +8,7 @@ import { settings, initSettings, trackFrame, openGameSettings, quality } from '.
 import { tutorialSystem } from './tutorial.js';
 import { initInstall } from './install.js';
 import { regionSystem } from './regions.js';
+import { townTrees } from './town.js';
 import { initView } from './view.js';
 import { combatSystem } from './combat.js';
 import { defenseSystem } from './defenses.js';
@@ -96,7 +97,7 @@ function initRenderer() {
 function buildWorld() {
   registerFlats();
   buildTerrain(G.scene);
-  buildForest(G.scene, (x, z) => nearLocation(x, z, 6));
+  buildForest(G.scene, (x, z) => nearLocation(x, z, 6), townTrees());
   buildLocations(G.scene);
 }
 

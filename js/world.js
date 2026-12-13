@@ -124,7 +124,7 @@ export function solidAt(x, y, z) {
   const list = grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL)));
   if (list) for (const c of list) {
     if (c.t === 1 && c.top !== undefined && y < c.top && Math.abs(x - c.x) < c.hw + 0.3 && Math.abs(z - c.z) < c.hd + 0.3) return true;
-    if (c.t === 3 && y > c.bottom && y < c.top && Math.abs(x - c.x) < c.hw && Math.abs(z - c.z) < c.hd) return true;
+    if (c.t === 3 && !c.off && y > c.bottom && y < c.top && Math.abs(x - c.x) < c.hw && Math.abs(z - c.z) < c.hd) return true;   // off: the roof of the house you're in
   }
   return false;
 }
@@ -224,7 +224,7 @@ export function buildTerrain(scene) {
     // painted bands rather than smooth noise
     const bm = biome(x, z);
     const ash = fbm(x / 23, z / 23, 41, 2);
-    if (bm.city > 0.6) col.set(n > 0.5 ? 0x5e5a57 : 0x55514e).lerp(C_ASH, ash > 0.6 ? 0.35 : 0);       // cracked asphalt under ash
+    if (bm.city > 0.6) col.set(n > 0.5 ? 0x6e6a52 : 0x5e5c4a).lerp(C_ASH, ash > 0.6 ? 0.45 : 0.12);   // Ashford's yards: dead lawns under ash
     else if (h > 46 || bm.ridge > 0.6 && h > 30) col.set(n > 0.5 ? 0x7a6a5e : 0x5e4f46);                // scorched rock
     else if (h < WATER + 0.9) col.set(h < WATER - 0.3 ? 0x5a4e40 : 0x8a7c66);                          // river mud / grey sand
     else if (bm.dust > 0.5) { col.set(n > 0.55 ? 0xa88a5e : 0x967650).lerp(C_ASH, ash > 0.65 ? 0.3 : 0);  // dust plain
@@ -235,12 +235,13 @@ export function buildTerrain(scene) {
       if (dryP > 0.58) col.lerp(DRY, Math.min(1, (dryP - 0.58) * 4) * 0.6);              // bleached patches
       if (fine > 0.7 && n < 0.55) col.lerp(SOIL, 0.45);                                   // burnt soil
       if (ash > 0.62) col.lerp(C_ASH, 0.45); }                                              // ash drifts
-    for (const f of flats) { const d = Math.hypot(x - f.x, z - f.z); if (d < f.r) { const path = fbm(x / 9, z / 9, 7, 2);
+    let inFlat = false;
+    for (const f of flats) { const d = Math.hypot(x - f.x, z - f.z); if (d < f.r) { const path = fbm(x / 9, z / 9, 7, 2); inFlat = true;
       if (bm.city > 0.6) col.set(path > 0.5 ? 0x6e6a66 : 0x625e5a); else col.set(d < f.r * 0.8 && path > 0.55 ? 0x9a8460 : path > 0.4 ? 0x8a7a56 : 0x7a6c4e); } }
     colors.set([col.r, col.g, col.b], i * 3);
     // which photo texture shows here: asphalt in the ruins, dust on the flats, dirt on rock, mud and bare patches, dead grass elsewhere
     const sm = (a, b, v) => Math.max(0, Math.min(1, (v - a) / (b - a)));
-    const asph = sm(0.45, 0.7, bm.city), dust = sm(0.35, 0.6, bm.dust) * (1 - asph);
+    const asph = inFlat ? sm(0.45, 0.7, bm.city) : 0, dust = sm(0.35, 0.6, bm.dust) * (1 - asph);   // town streets are their own meshes; parking lots stay asphalt
     const pan = dust * sm(0.55, 0.65, fbm(x / 35, z / 35, 71, 2));                     // hardpan shows the cracked dirt texture
     const bare = Math.max(h > 46 || h < WATER + 0.9 ? 1 : 0, sm(0.5, 0.7, fbm(x / 30, z / 30, 23, 2)), ash > 0.62 ? 0.6 : 0) * (1 - asph - dust);
     surf.set([Math.max(0, 1 - asph - dust - bare), bare + pan, asph, dust - pan], i * 4);
@@ -421,7 +422,7 @@ export const nearGrass = {
     this.mesh.count = n; this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor.needsUpdate = true;
   }
 };
-export function buildForest(scene, avoid = () => false) {
+export function buildForest(scene, avoid = () => false, extra = []) {
   nearGrass.init(scene, avoid);
   const r = rng(SEED + 7);
   const dry = (x, z) => heightAt(x, z) > WATER + 0.8;
@@ -448,6 +449,15 @@ export function buildForest(scene, avoid = () => false) {
   const pines = new THREE.InstancedMesh(pineGeo, windMaterial(toon(0xffffff, { unique: true, vertexColors: true }), 2.5, 0.028), N);
   const rounds = new THREE.InstancedMesh(roundGeo, windMaterial(toon(0xffffff, { unique: true, vertexColors: true }), 2.5, 0.04), N);
   let nt = 0, np = 0, nr = 0;
+  const r2 = rng(SEED + 99);
+  for (const t of extra) {   // THE LAST BREATH: trees the town plants (front yards, back yards, the park)
+    const h = heightAt(t.x, t.z), sc = 0.7 + r2() * 0.45, pine = r2() < 0.2;
+    q.setFromAxisAngle(up, r2() * 6.28); m.compose(p.set(t.x, h - 0.2, t.z), q, s.set(sc, sc, sc));
+    if (pine) { pines.setMatrixAt(np, m); pines.setColorAt(np++, c.setHSL(0.07, 0.12, 0.13 + r2() * 0.06)); }
+    else { rounds.setMatrixAt(nr, m); rounds.setColorAt(nr++, c.setHSL(0.08 + r2() * 0.05, 0.28, 0.3 + r2() * 0.1)); }
+    trunks.setMatrixAt(nt++, m);
+    spots.tree.push({ x: t.x, z: t.z, i: spots.tree.length, sc, coll: addCircle(t.x, t.z, 0.5 * sc), trunk: nt - 1, crown: pine ? np - 1 : nr - 1, pine });
+  }
   for (let tries = 0; (np + nr) < N * 1.7 && tries < N * 10; tries++) {
     const x = (r() - 0.5) * (WORLD_SIZE - 40), z = (r() - 0.5) * (WORLD_SIZE - 40);
     const density = fbm(x / 120, z / 120, SEED + 3, 2);

@@ -11,6 +11,7 @@ import { houseInterior, multiStory, updateInteriors, furniture, addSeat, houses,
 import { registerDoor } from './defenses.js';
 import { addSpinner } from './props.js';
 import { scaleCount, diff } from './difficulty.js';
+import { MELEE } from './items.js';
 
 // The places to explore. "type" decides buildings and loot.
 export const LOCATIONS = [   // THE LAST BREATH map (ids kept so older systems still find their places)
@@ -63,7 +64,34 @@ const LOOT = {
   mill:     { wood: [2, 5], rope: [0, 1], seeds: [1, 3], scrap: [0, 2] },
   prison:   { ammo: [2, 8], meds: [0, 2], cloth: [1, 3], metal: [0, 2], scrap: [1, 2], armor: 0.1 },
   village:  { food: [1, 4], water: [1, 2], seeds: [1, 3], veg: [1, 3], rope: [0, 1], wood: [1, 3], cloth: [0, 2] },
-  camp: {}, raider: {}, tower: {}
+  camp: {}, raider: {}, tower: {},
+  // Ashford's houses and shops (town.js): most cupboards are empty two years on
+  sofa:      { scrap: [0, 1, 0.3], ammo: [1, 3, 0.15], cloth: [0, 1, 0.3] },
+  living:    { cloth: [0, 1, 0.35], scrap: [0, 1, 0.3], ammo: [1, 2, 0.12], meds: [1, 1, 0.06], rope: [1, 1, 0.08] },
+  cupboard:  { food: [1, 2, 0.45], water: [1, 1, 0.3] },
+  oven:      { food: [1, 1, 0.2], scrap: [1, 1, 0.15] },
+  fridge:    { water: [1, 2, 0.35], food: [1, 1, 0.12], veg: [1, 1, 0.05] },
+  bed:       { ammo: [1, 4, 0.2], cloth: [1, 1, 0.3], meds: [1, 1, 0.08], bat: 0.04 },
+  wardrobe:  { cloth: [1, 2, 0.6], leather: [1, 1, 0.12], bat: 0.06 },
+  dresser:   { cloth: [1, 2, 0.45], meds: [1, 1, 0.1], ammo: [1, 2, 0.12], filter: [1, 1, 0.06] },
+  nightstand:{ meds: [1, 1, 0.18], ammo: [1, 3, 0.2], bandage: [1, 1, 0.15], filter: [1, 1, 0.05] },
+  medicine:  { meds: [1, 1, 0.35], bandage: [1, 2, 0.45], herbs: [1, 1, 0.1] },
+  desk:      { scrap: [1, 1, 0.3], ammo: [1, 2, 0.12], cloth: [1, 1, 0.2], meds: [1, 1, 0.06] },
+  tools:     { scrap: [1, 2, 0.6], metal: [1, 1, 0.3], rope: [1, 1, 0.3], wood: [1, 2, 0.35], fuel: [1, 1, 0.2], filter: [1, 1, 0.1], axe: 0.05, sledge: 0.03 },
+  trunk:     { fuel: [1, 1, 0.3], scrap: [1, 2, 0.35], water: [1, 1, 0.2], food: [1, 1, 0.15], rope: [1, 1, 0.15] },
+  grocery:   { food: [1, 3, 0.55], water: [1, 2, 0.45] },
+  pharmacy:  { meds: [1, 2, 0.5], bandage: [1, 2, 0.55], filter: [1, 1, 0.18], herbs: [1, 1, 0.15] },
+  hardware:  { scrap: [1, 3, 0.6], metal: [1, 2, 0.4], rope: [1, 1, 0.35], wood: [1, 2, 0.45], filter: [1, 1, 0.25], fuel: [1, 1, 0.2], axe: 0.06, sledge: 0.04 },
+  diner:     { food: [1, 2, 0.45], water: [1, 2, 0.35] },
+  bar:       { water: [1, 2, 0.4], food: [1, 1, 0.2], ammo: [1, 3, 0.12] },
+  clothes:   { cloth: [1, 3, 0.65], leather: [1, 1, 0.2], armor: 0.03 },
+  pawn:      { ammo: [2, 6, 0.4], scrap: [1, 2, 0.4], gun: 0.06, melee: 0.08 },
+  shop:      { scrap: [1, 2, 0.4], cloth: [1, 1, 0.3], food: [1, 1, 0.2], water: [1, 1, 0.2] },
+  register:  { scrap: [1, 1, 0.3], ammo: [1, 2, 0.1] },
+  storage:   { scrap: [1, 2, 0.45], wood: [1, 2, 0.4], cloth: [1, 2, 0.3], food: [1, 1, 0.2], water: [1, 1, 0.2] },
+  warehouse: { scrap: [1, 3, 0.55], metal: [1, 2, 0.35], wood: [1, 3, 0.5], rope: [1, 1, 0.3], fuel: [1, 1, 0.25] },
+  church:    { cloth: [1, 2, 0.45], water: [1, 2, 0.35], food: [1, 1, 0.25], meds: [1, 1, 0.15] },
+  motel:     { cloth: [1, 1, 0.3], ammo: [1, 2, 0.15], water: [1, 1, 0.2] }
 };
 
 const mats = {};
@@ -258,6 +286,8 @@ export function giveLoot(type) {
     if (k === 'gun') { if (Math.random() < v * diff('loot')) { const g = Math.random() < 0.4 ? 'rifle' : Math.random() < 0.5 ? 'shotgun' : 'pistol'; if (!(inv.ownedGuns || []).includes(g)) { own('ownedGuns', g); inv.gun = inv.gun || g; got.push('a ' + g + '!'); } inv.ammo += scaleCount(6); } continue; }
     if (k === 'armor') { if (Math.random() < v * diff('loot') && !(inv.ownedArmor || []).includes('riot')) { own('ownedArmor', 'riot'); if (!inv.armor || inv.armor === 'none' || inv.armor === 'leather') inv.armor = 'riot'; got.push('riot gear!'); } continue; }
     if (k === 'melee') { if (Math.random() < v * diff('loot') && !(inv.ownedMelee || []).includes('machete')) { own('ownedMelee', 'machete'); inv.melee = 'machete'; got.push('a machete!'); } continue; }
+    if (MELEE[k] && typeof v === 'number') { if (Math.random() < v * diff('loot') && !(inv.ownedMelee || []).includes(k)) { own('ownedMelee', k); if (!inv.melee || (MELEE[inv.melee]?.tier || 0) < MELEE[k].tier) inv.melee = k; got.push('a ' + MELEE[k].name.toLowerCase() + '!'); } continue; }
+    if (v.length > 2 && Math.random() > v[2]) continue;   // [min, max, chance]: often there's none
     let n = v[0] + Math.floor(Math.random() * (v[1] - v[0] + 1));
     if (G.skillMul && Math.random() < G.skillMul('loot') - 1) n++;   // scavengers find a bit more
     n = scaleCount(n);   // difficulty
@@ -676,6 +706,7 @@ export const locationSystem = {
       if (LOW_GFX) b.roof.visible = !inside; else ghost(b.roof, inside);   // PC: the roof stays in the shadows (it still keeps the sun out), you just see through it
       if (inside) inAny = true;
     }
+    if (G.townInside?.(P.pos)) inAny = true;   // a house, shop or shed in Ashford (town.js cuts its roof away)
     G.indoors = G.indoors || inAny;
     const V = G.view || { dist: 7, zoom: 1 };
     P.camDist += ((inAny ? Math.min(3.6, V.dist * V.zoom) : V.dist * V.zoom) - P.camDist) * Math.min(1, dt * 4);

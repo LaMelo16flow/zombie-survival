@@ -6,7 +6,7 @@ import { spawnNPC, npcs } from './npc.js';
 import { spawnZombie, zombies, hitZombie } from './zombies.js';
 import { addInteractable } from './interact.js';
 import { heightAt } from './world.js';
-import { findPath } from './nav.js';
+import { findPath, freeSpot } from './nav.js';
 import { toast, showChoice, showModal, closeModal, showHub, esc } from './ui.js';
 import { installChapters, sideGoal, chaptersInit, chaptersUpdate, scene } from './chapters.js';
 
@@ -143,7 +143,7 @@ const STEPS = {
     tick(dt) { ambushT += dt; const st = G.save.stats; if (ambushT > 18 || st.hp < st.maxHp * 0.55) return 'elias'; } },
   elias: { goal: 'Talk to the stranger.', target: () => live.elias?.pos,
     start() {
-      const p = P(), n = person('elias', p.x + 3, p.z + 2);
+      const p = P(), sp = freeSpot(p.x + 3, p.z + 2, 8, 0.6), n = person('elias', sp.x, sp.z);   // not inside a wall or a cupboard
       G.save.stats.hp = Math.max(G.save.stats.hp, 25);
       let k = 0; for (const z of zombies) if (z.alive && dist(z.pos, p) < 30) setTimeout(() => z.alive && hitZombie(z, 9999, n.pos.x, n.pos.z, 6), 300 + (k++) * 280);   // he cuts through them
       const a = G.player.rot;

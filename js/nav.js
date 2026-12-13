@@ -12,7 +12,7 @@ export function clearLine(a, b) {
 
 export function findPath(sx, sz, tx, tz, { cell, pad = 60, maxIt = 300000 } = {}) {
   const dist = Math.hypot(tx - sx, tz - sz);
-  cell = cell || (dist < 80 ? 0.5 : dist < 250 ? 1 : 2);
+  cell = cell || (dist < 150 ? 0.5 : dist < 300 ? 1 : 2);   // fine enough near towns to find the doorways
   const x0 = Math.min(sx, tx) - pad, z0 = Math.min(sz, tz) - pad, x1 = Math.max(sx, tx) + pad, z1 = Math.max(sz, tz) + pad;
   const nx = Math.ceil((x1 - x0) / cell), nz = Math.ceil((z1 - z0) / cell), N = nx * nz;
   const block = new Int8Array(N).fill(-1), g = new Float32Array(N).fill(1e9), from = new Int32Array(N).fill(-1), closed = new Uint8Array(N);

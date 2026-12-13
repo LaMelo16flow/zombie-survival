@@ -10,7 +10,8 @@ export const HOURS_PER_SEC = 24 / (12 * 60);
 const C = h => new THREE.Color(h);
 const SKY = {   // [top, horizon] — THE LAST BREATH: the sky died orange; nights are a dark rust, not blue
   night: [C(0x0e0605), C(0x2c120b)], dawn: [C(0x5a2414), C(0xd8622a)],
-  day: [C(0x86695a), C(0xc4a68c)],   // a dusty, faded day sky (less orange) dusk: [C(0x4a160c), C(0xc8401c)]
+  day: [C(0x86695a), C(0xc4a68c)],   // a dusty, faded day sky (less orange)
+  dusk: [C(0x4a160c), C(0xc8401c)]
 };
 const top = new THREE.Color(), hor = new THREE.Color(), tmp = new THREE.Color();
 const SUN_DAY = C(0xffc58a), SUN_DUSK = C(0xff7a3a), MOON = C(0xc08a6a);   // a weak copper sun
