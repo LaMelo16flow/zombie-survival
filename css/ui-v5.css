@@ -125,8 +125,8 @@ body.cine #modal.dialog .panel { background: var(--glass2); }
 
 /* ---------- HUD (PC): compass on top, objective top-left, vitals + minimap bottom-left, prompts low centre ---------- */
 #hud { transition: opacity .8s; }
-body.hud-calm #status, body.hud-calm #minimap, body.hud-calm #moodles, body.hud-calm #mission { opacity: 0; transition: opacity 1.2s; }
-#status, #minimap, #moodles, #mission { transition: opacity .3s; }
+body.hud-calm #status, body.hud-calm #minimap, body.hud-calm #moodles, body.hud-calm #mission, body.hud-calm #compass, body.hud-calm #clock, body.hud-calm #hubbtn { opacity: 0; transition: opacity 1.2s; }
+#status, #minimap, #moodles, #mission, #compass, #clock, #hubbtn { transition: opacity .3s; }
 
 #compass { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: min(620px, 52vw); height: 34px; pointer-events: none;
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent); mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent); }
@@ -251,6 +251,7 @@ body.hud-calm #status, body.hud-calm #minimap, body.hud-calm #moodles, body.hud-
 .moodle.l4 { border-color: var(--red); background: rgba(255,91,79,.2); } .moodle.l4 svg { stroke: var(--red); }
 .moodle i { background: transparent; color: var(--txt2); right: -6px; bottom: -4px; }
 .moodle span { font: 500 12px var(--ui); color: var(--txt); text-shadow: 0 1px 3px #000; right: auto; left: 0; bottom: 38px; }
+.moodle.l4 span { opacity: 0; } .moodle.say span, body:not(.touch) .moodle:hover span { opacity: 1; }   /* one name at a time */
 .pz-body * { stroke: var(--txt3); stroke-width: 2; }
 .pz-wound { border-bottom: 1px solid var(--hair); }
 .pz-pips i { border: 0; background: rgba(255,255,255,.1); transform: none; border-radius: 0; height: 4px; } .pz-pips i.on { background: var(--cyan); }

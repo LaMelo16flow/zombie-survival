@@ -7,7 +7,7 @@ import { LOCATIONS } from './locations.js';
   The Last of Us and Days Gone) that fades away when nothing needs you and comes back the moment it does.
 */
 const SPAN = Math.PI * 0.9;    // how much of the horizon the strip shows (162°)
-let el, strip, marks = {}, calmT = 0, lastHp = 0, lastAir = 0;
+let el, strip, marks = {}, calmT = 0, lastHp = 0, lastAir = 0, lastX = null, lastZ = null, stillT = 0;
 
 function heading() { return G.player.camYaw + Math.PI; }   // the way the camera looks (0 = -z = north on the map)
 function bearing(x, z) { const P = G.player.pos; return Math.atan2(x - P.x, z - P.z); }   // same convention as heading(): north (-z) = pi, east (+x) = pi/2
@@ -47,7 +47,9 @@ export const compassSystem = {
     const st = G.save.stats, busy = (G.zombieList?.() || []).some(z => z.alive && z.state === 'chase' && Math.hypot(z.pos.x - P.x, z.pos.z - P.z) < 30);
     const changed = Math.abs(st.hp - lastHp) > 0.5 || (st.air ?? 100) < lastAir - 0.5; lastHp = st.hp; lastAir = st.air ?? 100;
     const needs = busy || changed || st.hp < st.maxHp * 0.6 || (st.air ?? 100) < 60 || (G.airZone || 0) > 0 || st.hunger < 35 || st.thirst < 35 || G.indoors === false && G.weather?.ash > 0.6;
-    calmT = needs ? 0 : calmT + dt;
+    const still = Math.hypot(P.x - (lastX ?? P.x), P.z - (lastZ ?? P.z)) < 0.02; lastX = P.x; lastZ = P.z; stillT = still ? stillT + dt : 0;
+    calmT = needs || stillT > 2.5 || G.objectiveFresh > 0 ? 0 : calmT + dt;   // stop walking for a moment and it all comes back (like checking your gear)
+    if (G.objectiveFresh > 0) G.objectiveFresh -= dt;
     document.body.classList.toggle('hud-calm', calmT > 6 && !G.settings?.hudAlways);
   }
 };

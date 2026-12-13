@@ -287,10 +287,12 @@ installChapters(API);
 function start(id) { S().step = id; const st = STEPS[id]; st.start?.(); setGoal(); G.checkpoint?.(); }   // every new objective is a checkpoint
 function next(id) { start(id); }
 const CHAPTERS = { 1: 'Chapter 1 — The Stranger', 2: 'Chapter 2 — The Living', 3: 'Chapter 3 — The Price of Trust', 4: 'Chapter 4 — The Four Powers' };
+let lastGoalText = '';
 function setGoal() {
   const side = sideGoal(), st = STEPS[S().step];   // a side story you chose to chase first (the missing convoy) takes the beacon
   const g = side || (st && { text: typeof st.goal === 'function' ? st.goal() : st.goal, target: st.target });
   G.guide = g ? { title: side?.title || CHAPTERS[S().ch] || CHAPTERS[1], text: g.text, target: () => { const t = g.target?.(); return t ? { x: t.x, z: t.z } : null; } } : null;
+  if (g && g.text !== lastGoalText) { lastGoalText = g.text; G.objectiveFresh = 10; }   // a new objective: the HUD shows it for a while
 }
 
 function openJournal() {

@@ -35,20 +35,23 @@ export function scene(at, shots, done) {
   let el = document.getElementById('lb-cap'); if (!el) { el = document.createElement('div'); el.id = 'lb-cap'; document.body.appendChild(el); }
   let sk = document.getElementById('lb-skip'); if (!sk) { sk = document.createElement('button'); sk.id = 'lb-skip'; sk.className = 'small'; sk.textContent = 'Skip'; document.body.appendChild(sk); }
   sk.hidden = false; sk.onclick = () => { if (sc) { sc.skip = true; G.voice?.stopSeq(); } };
-  sc = { at, y0, shots, i: -1, t: 0, done, el, hold: G.player.pos.clone() };
+  sc = { at, y0, shots, i: -1, t: 0, done, el, hold: G.player.pos.clone(), fov0: G.camera.fov };
+  G.camera.fov = 44; G.camera.updateProjectionMatrix();   // a longer lens for the film shots
 }
 function sceneTick(dt) {
   const s = sc; s.t += dt;
   if (s.i < 0 || s.t >= s.shots[s.i].dur || s.skip) {
-    if (s.skip || s.i + 1 >= s.shots.length) { s.el.className = ''; document.getElementById('lb-skip').hidden = true; document.body.classList.remove('cine', 'lb-pro'); sc = null; s.done?.(); return; }
+    if (s.skip || s.i + 1 >= s.shots.length) { s.el.className = ''; document.getElementById('lb-skip').hidden = true; document.body.classList.remove('cine', 'lb-pro'); G.camera.fov = s.fov0; G.camera.updateProjectionMatrix(); sc = null; s.done?.(); return; }
     s.i++; s.t = 0; const sh = s.shots[s.i];
     s.el.innerHTML = sh.cap ? `${sh.small ? `<small>${sh.small}</small>` : ''}<span>${sh.cap}</span>` : ''; s.el.className = sh.cap ? 'on' : '';
     if (sh.cap && G.voice) { const want = sh; G.voice.say('lb_narrator', sh.cap); G.voice.lineLength('lb_narrator', sh.cap).then(d => { if (d) want.dur = Math.max(want.dur, d + 0.8); }); }   // the shot lasts as long as the narration
   }
   const sh = s.shots[s.i], k = Math.min(1, s.t / sh.dur), e = k * k * (3 - 2 * k), to = sh.to || sh.from;
   const v = i => sh.from[i] + (to[i] - sh.from[i]) * e;
-  G.camera.position.set(s.at.x + v(0), s.y0 + v(1), s.at.z + v(2));
-  G.camera.lookAt(s.at.x + sh.look[0], s.y0 + sh.look[1], s.at.z + sh.look[2]);
+  // a hand-held camera: slow, small drift (a few centimetres, a fraction of a degree), like someone filming on their shoulder
+  const T = (s.tt = (s.tt || 0) + dt), hx = Math.sin(T * 0.9) * 0.025 + Math.sin(T * 2.3 + 1) * 0.012, hy = Math.sin(T * 1.3 + 2) * 0.02 + Math.sin(T * 3.1) * 0.008;
+  G.camera.position.set(s.at.x + v(0) + hx, s.y0 + v(1) + hy, s.at.z + v(2));
+  G.camera.lookAt(s.at.x + sh.look[0] + hx * 0.4, s.y0 + sh.look[1] + Math.sin(T * 0.7) * 0.03, s.at.z + sh.look[2]);
   G.player.pos.copy(s.hold);   // nobody moves while the camera tells the story
 }
 

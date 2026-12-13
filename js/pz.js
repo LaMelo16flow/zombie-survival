@@ -183,7 +183,8 @@ function drawMoodles() {
   let el = document.getElementById('moodles');
   if (!el) { el = document.createElement('div'); el.id = 'moodles'; el.setAttribute('aria-label', 'Status'); document.getElementById('hud')?.appendChild(el) || document.body.appendChild(el); }
   const m = moodles(), key = JSON.stringify(m); if (el.dataset.k === key) return; el.dataset.k = key;
-  el.innerHTML = Object.entries(m).filter(([, v]) => v > 0).map(([k, v]) => `<div class="moodle l${v}" title="${MOODLES[k].tips[v - 1]}" role="img" aria-label="${MOODLES[k].tips[v - 1]}">
+  const worst = Object.entries(m).filter(([, v]) => v >= 4)[0]?.[0];   // only the worst one says its name (several names overlapped)
+  el.innerHTML = Object.entries(m).filter(([, v]) => v > 0).map(([k, v]) => `<div class="moodle l${v}${k === worst ? ' say' : ''}" title="${MOODLES[k].tips[v - 1]}" role="img" aria-label="${MOODLES[k].tips[v - 1]}">
     <svg viewBox="0 0 24 24"><path d="${MOODLES[k].icon}"/></svg><i>${'▴'.repeat(v)}</i><span>${MOODLES[k].tips[v - 1]}</span></div>`).join('');
 }
 
