@@ -1,11 +1,11 @@
 // Films THE LAST BREATH's cut-scenes one after another on a stepped clock (30 fps): JPEG frames per scene, plus cues.json
 // (which narration line and music cue starts on which frame) so tools/cinefilm-mix.sh can lay the sound under it.
 //   python3 -m http.server 8765 &   then   node tools/cinefilm.mjs <out folder> [every Nth frame, 1 = film] [scene,scene,...]
-// Scenes: prologue wake elias gate end2 run courtyard council wreck camp kilo over glass end4
+// Scenes: prologue wake elias gate end2 run courtyard council wreck camp kilo over glass end4 ('all'); then the frame rate (default 30)
 import { chromium } from 'playwright-core';
 import fs from 'fs';
 const base = process.env.URL || 'http://localhost:8765/', OUT = process.argv[2] || '/tmp/cinefilm', EVERY = +(process.argv[3] || 1);
-const ONLY = process.argv[4] ? new Set(process.argv[4].split(',')) : null;
+const ONLY = process.argv[4] && process.argv[4] !== 'all' ? new Set(process.argv[4].split(',')) : null, FPS = +(process.argv[5] || 30);
 fs.mkdirSync(OUT, { recursive: true });
 const VIRTUAL = `(()=>{let vt=performance.now(); const q=[]; const realNow=performance.now.bind(performance);
 window.__virtual=false; performance.now=()=>window.__virtual?vt:realNow();
@@ -43,6 +43,26 @@ await js(async () => {
   const cue = G.music.cue; G.music.cue = (name, o) => { __cues.push({ f: __frame, kind: 'music', name }); return cue(name, o); };
   setInterval(() => { const s = G.save.stats; s.hp = s.maxHp; s.air = 100; s.hunger = s.thirst = 95; }, 400);   // the tool teleports through toxic air
 });
+// Frames are read straight off the WebGL canvas (a page screenshot costs seconds in swiftshader) and laid under the
+// page's own overlay (letterbox bars and captions), which is screenshotted only when it changes.
+// swiftshader can't afford the film pass's 4x MSAA and screen-space AO at 30 fps: the capture turns both off (the grade,
+// dust haze, grain and vignette stay)
+await js(() => { const o = G.outline; o.rt.dispose(); o.rt.samples = 0; o.mat.uniforms.aoAmt.value = 0; });
+await js(() => {
+  window.__ov = null;
+  window.__ovKey = () => { const c = document.getElementById('lb-cap'); return document.body.classList.contains('cine') + '|' + (c ? c.className + c.innerHTML : ''); };   // (other body classes blink)
+  window.__compose = () => { const gl = G.renderer.domElement, c = window.__cc || (window.__cc = Object.assign(document.createElement('canvas'), { width: 1280, height: 720 })), x = c.getContext('2d');
+    x.drawImage(gl, 0, 0, 1280, 720); if (__ov) x.drawImage(__ov, 0, 0, 1280, 720); return c.toDataURL('image/jpeg', 0.92).slice(23); };
+  window.__redraw = () => { (G.settings?.outlines !== false ? G.__o : G.__r)(G.scene, G.camera); return __compose(); };
+});
+let ovKey = null;
+async function overlay() {   // the DOM on its own: no canvas, no page background, no Skip button
+  await js(() => { G.renderer.domElement.style.visibility = 'hidden'; document.documentElement.style.background = document.body.style.background = 'transparent'; const k = document.getElementById('lb-skip'); if (k) k.style.display = 'none'; });
+  await page.waitForTimeout(450);   // CSS fades run on the real clock
+  const png = await page.screenshot({ type: 'png', omitBackground: true });
+  await js(async b64 => { const im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode(); window.__ov = im; G.renderer.domElement.style.visibility = ''; }, png.toString('base64'));
+  ovKey = await js(() => __ovKey());
+}
 let n = 0;
 const scenes = [];
 async function film(name, maxSec = 40) {
@@ -53,17 +73,23 @@ async function film(name, maxSec = 40) {
   if (want) fs.mkdirSync(dir, { recursive: true });
   let k = 0;
   let drawing = false;
-  while (k < maxSec * 30) {
+  while (k < maxSec * FPS) {
     const grab = want && k > 0 && k % EVERY === 0;   // (frame 0 can still show the HUD)
     if (grab !== drawing) { await draw(grab); drawing = grab; }
-    const on = await js(() => { const a = __Z.zombies.filter(z => z.alive).length; __step(1); const b = __Z.zombies.filter(z => z.alive).length;   // a Burned falls: a blade hit in the mix
-      for (let i = b; i < a; i++) __cues.push({ f: __frame, kind: 'kill' }); return document.body.classList.contains('lb-pro'); });
-    if (!on) break;
-    if (grab) { await page.screenshot({ path: `${dir}/${String(k).padStart(5, '0')}.jpg`, type: 'jpeg', quality: 92 }); }
+    const tf = Date.now(), r = await js(([grab, ms]) => { const a = __Z.zombies.filter(z => z.alive).length; __step(1, ms); const b = __Z.zombies.filter(z => z.alive).length;   // a Burned falls: a blade hit in the mix
+      for (let i = b; i < a; i++) __cues.push({ f: __frame, kind: 'kill' }); const on = document.body.classList.contains('lb-pro'); G.outline.mat.uniforms.aoAmt.value = 0;
+      return { on, key: __ovKey(), img: on && grab ? __compose() : null }; }, [grab, 1000 / FPS]);
+    if (!r.on) break;
+    if (process.env.TIMING && k < 40) console.log('  t', k, Date.now() - tf, r.key !== ovKey ? 'overlay' : '');
+    if (grab) {
+      let img = r.img; if (r.key !== ovKey) { await overlay(); img = await js(() => __redraw()); }
+      fs.writeFileSync(`${dir}/${String(k).padStart(5, '0')}.jpg`, Buffer.from(img, 'base64'));
+    }
     k++;
   }
   await draw(false);
   scenes.push({ name, f0, frames: k, dir: want ? dir : null }); log(name, k, 'frames');
+  fs.writeFileSync(`${OUT}/cues.json`, JSON.stringify({ fps: FPS, scenes, cues: await js(() => __cues) }, null, 1));   // after every scene, so a stopped run keeps its sound
   await step(20);
 }
 const closeModal = () => js(() => { for (let i = 0; i < 4; i++) { const b = document.querySelector('#modal:not(.hidden) [data-c="0"]'); if (b) b.click(); } document.getElementById('modal')?.classList.add('hidden'); G.paused = false; });
@@ -97,6 +123,6 @@ for (const [id, loc] of [['kilo', 'tower'], ['over', 'steel'], ['glass', 'lab']]
 await go(H.x - 40, H.z + 2); await step(10); await js(() => G.lbScenes.end4('order')); await film('end4', 45); await closeModal();
 
 const cues = await js(() => __cues);
-fs.writeFileSync(`${OUT}/cues.json`, JSON.stringify({ scenes, cues }, null, 1));
+fs.writeFileSync(`${OUT}/cues.json`, JSON.stringify({ fps: FPS, scenes, cues }, null, 1));
 log('done.', errs.length ? `${errs.length} errors` : 'no errors'); if (errs.length) console.log(errs.slice(0, 12).join('\n'));
 await browser.close();
