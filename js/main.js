@@ -1,6 +1,7 @@
 import * as THREE from '../lib/three.module.min.js';
 import { G, VERSION, newSave } from './state.js';
 import { RGBELoader } from '../lib/RGBELoader.js';
+import { buildRealProps } from './realprops.js';
 import { initInput, endFrame, input, trigger, pollPad } from './input.js';
 import { buildTerrain, buildForest, waterUniforms, G_grass, updateCulling, nearGrass } from './world.js';
 import { settings, initSettings, trackFrame, openGameSettings, quality } from './settings.js';
@@ -106,6 +107,7 @@ function startGame(save) {
   createPlayer();
   G.systems = [combatSystem, weatherSystem, dayNight, survival, zombieSystem, meleeSystem, interactSystem, locationSystem, npcSystem, factionSystem, storySystem, storageSystem, effectsSystem, buildingSystem, vehicleSystem, craftingSystem, gatherSystem, fellingSystem, animalSystem, characterSystem, pzSystem, airSystem, missionSystem, placesSystem, eventsSystem, regionSystem, defenseSystem, propSystem, survivorSystem, storiesSystem, hordeSystem, tutorialSystem, breathSystem, compassSystem, wheelSystem, uiSystem];
   for (const s of G.systems) s.init?.();
+  if (!LOW_GFX && !G.propsBuilt) { G.propsBuilt = true; buildRealProps(G.scene); }   // PC: real street props, placed by the world builders (loads in the background)
   initHUD();
   input.enabled = true;
   G.running = true;

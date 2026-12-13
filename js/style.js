@@ -142,6 +142,56 @@ export function groundMaterial() {
   return m;
 }
 
+// PC tower fronts: the walls are plain boxes; this paints floors of windows onto them. Every window is different:
+// black and broken, boarded up, dirty glass that catches the sky, or (rarely) a lamp still burning. Ledges at
+// every floor, soot streaks running down from the windows, a ground floor of shopfronts and shutters.
+export function facadeMaterial(cityY = 0) {
+  const m = grimyPBR();
+  const base = m.onBeforeCompile;
+  m.onBeforeCompile = sh => {
+    base(sh);
+    sh.uniforms.uCityY = { value: cityY };
+    sh.fragmentShader = 'uniform float uCityY;\n' + sh.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float fWin = 0.0, fEdge = 0.0, fLedge = 0.0, fLit = 0.0, fGlass = 0.0; vec2 fT = vec2(0.0);
+        if (abs(vGN2.y) < 0.5) {
+          float u = abs(vGN2.x) > 0.5 ? vGW2.z : vGW2.x, v = vGW2.y - uCityY;
+          float fl = floor(v / 3.4), bay = floor(u / 3.0);
+          vec2 c = vec2(fract(u / 3.0), fract(v / 3.4));
+          float hsh = fract(sin(dot(vec2(fl, bay), vec2(12.9898, 78.233)) + floor(vGW2.x * 0.05) * 3.1 + floor(vGW2.z * 0.05) * 1.7) * 43758.5453);
+          vec2 lo = fl < 0.5 ? vec2(0.06, 0.04) : vec2(0.2, 0.28), hi = fl < 0.5 ? vec2(0.94, 0.8) : vec2(0.8, 0.8);   // shopfronts at street level
+          vec2 in1 = smoothstep(lo, lo + 0.015, c) * (1.0 - smoothstep(hi - 0.015, hi, c));
+          fWin = in1.x * in1.y;
+          vec2 e = smoothstep(lo - 0.05, lo, c) * (1.0 - smoothstep(hi, hi + 0.05, c));
+          fEdge = e.x * e.y - fWin;                                                   // the frame around each window
+          fT = vec2(c.x < lo.x + 0.05 ? -1.0 : c.x > hi.x - 0.05 ? 1.0 : 0.0, c.y < lo.y + 0.05 ? -1.0 : c.y > hi.y - 0.05 ? 1.0 : 0.0);
+          fLedge = smoothstep(0.0, 0.02, c.y) * (1.0 - smoothstep(0.06, 0.08, c.y));     // floor slab
+          float streak = (1.0 - smoothstep(0.0, 0.9, abs(c.x - 0.5) * 2.0 - 0.3)) * smoothstep(lo.y + 0.02, 0.0, c.y) * (0.35 + 0.65 * fract(hsh * 7.3));
+          diffuseColor.rgb *= 1.0 - 0.32 * streak;                                    // soot washed down from the window above
+          diffuseColor.rgb *= 1.0 + fLedge * 0.18 - fEdge * 0.12;
+          if (fWin > 0.0) {
+            vec3 wc;
+            if (fl < 0.5) wc = hsh < 0.5 ? vec3(0.28, 0.27, 0.25) * (0.7 + 0.3 * step(0.5, fract(c.y * 14.0))) : vec3(0.03);   // rolled-down shutter, or a gaping shopfront
+            else if (hsh < 0.42) wc = vec3(0.025, 0.024, 0.022);                                 // dark, glass gone
+            else if (hsh < 0.56) wc = vec3(0.32, 0.24, 0.17) * (0.8 + 0.2 * step(0.5, fract(c.y * 9.0)));   // boarded up
+            else if (hsh < 0.985) { wc = vec3(0.07, 0.08, 0.085); fGlass = 1.0; }                 // dirty glass
+            else { wc = vec3(0.9, 0.55, 0.25); fLit = 1.0; }                                     // someone still has a lamp
+            diffuseColor.rgb = mix(diffuseColor.rgb, wc, fWin);
+          }
+        }`)
+      .replace('roughnessFactor = clamp(0.55 + (nX.b * tw.x + nY.b * tw.y + nZ.b * tw.z) * 0.5, 0.6, 1.0);',
+        'roughnessFactor = mix(clamp(0.55 + (nX.b * tw.x + nY.b * tw.y + nZ.b * tw.z) * 0.5, 0.6, 1.0), 0.25, fGlass * fWin);')
+      .replace('normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz); }', `{   // the window frames and ledges catch the light: tilt the normal at their edges
+            vec3 tU = abs(vGN2.x) > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+            nw = normalize(nw + (tU * fT.x + vec3(0.0, 1.0, 0.0) * fT.y) * fEdge * 0.9 + vec3(0.0, 0.6, 0.0) * fLedge); }
+          normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz); }`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        totalEmissiveRadiance += vec3(1.0, 0.55, 0.22) * fLit * fWin * 1.4;`);
+  };
+  m.customProgramCacheKey = () => 'facade1';
+  return m;
+}
+
 // PC ground: ash, dirt, asphalt and cracked hardpan photo materials blended by the 'surf' weights, with their
 // bumps and roughness; the old colour patches and cloud shadows stay
 function groundPBR() {
