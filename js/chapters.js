@@ -3,8 +3,14 @@ import { G } from './state.js';
 import { FACTIONS, changeRep, relation, spawnRaiders } from './factions.js';
 import { spawnZombie, zombies } from './zombies.js';
 import { addInteractable } from './interact.js';
-import { heightAt } from './world.js';
+import { heightAt, solidAt, topAt } from './world.js';
 import { toast, showChoice } from './ui.js';
+import { direct, release } from './acting.js';
+import { addFire, addSmoke, addSpinner } from './props.js';
+import { spawnNPC, removeNPC } from './npc.js';
+import { vehicleModel } from './vehicles.js';
+import { freeSpot } from './nav.js';
+import { buildingAt } from './town.js';
 
 /*
   THE LAST BREATH — Chapter 3 "The Price of Trust", the missing convoy (bible: Mission B) and
@@ -27,33 +33,51 @@ const day = () => G.save.world.day + (G.save.world.hour || 0) / 24;
 /* ---------- cut-scenes ---------- */
 let sc = null;
 export const sceneActive = () => !!sc;
-// shots: [{ from:[x,y,z], to:[x,y,z], look:[x,y,z], dur, cap, small }]; coordinates relative to `at` ({x,z}), y above the ground there
-export function scene(at, shots, done) {
+// shots: [{ from:[x,y,z], to:[x,y,z], look:[x,y,z], dur, cap, small, at, enter(s), act(t, s, dt) }]; coordinates relative to
+// `at` ({x,z}, or the shot's own `at`), y above the ground there. enter() runs when the shot starts, act() every frame of it:
+// that's where people move (js/acting.js). opts.start(s) / opts.end(s) set up and clear the scene's extras; end() also runs
+// on Skip, so it must leave the world as the scene would have.
+export function scene(at, shots, done, opts = {}) {
   if (G.settings?.cinematic === false) { for (const s of shots) if (s.cap && s.log) A.log(s.cap); done?.(); return; }
   const y0 = heightAt(at.x, at.z);
   document.body.classList.add('cine', 'lb-pro');
   let el = document.getElementById('lb-cap'); if (!el) { el = document.createElement('div'); el.id = 'lb-cap'; document.body.appendChild(el); }
   let sk = document.getElementById('lb-skip'); if (!sk) { sk = document.createElement('button'); sk.id = 'lb-skip'; sk.className = 'small'; sk.textContent = 'Skip'; document.body.appendChild(sk); }
   sk.hidden = false; sk.onclick = () => { if (sc) { sc.skip = true; G.voice?.stopSeq(); } };
-  sc = { at, y0, shots, i: -1, t: 0, done, el, hold: G.player.pos.clone(), fov0: G.camera.fov };
+  sc = { at, y0, shots, i: -1, t: 0, done, el, hold: G.player.pos.clone(), fov0: G.camera.fov, opts, cast: new Set(), hp0: G.save.stats.hp, rot0: G.player.rot };
   G.camera.fov = 44; G.camera.updateProjectionMatrix();   // a longer lens for the film shots
+  try { opts.start?.(sc); } catch (e) { console.error('scene start', e); }
 }
+// a directed actor in this scene: released (back to its own AI) when the scene ends
+export const cue = (n, c) => { if (n && sc) { sc.cast.add(n); direct(n, c); } return n; };
 function sceneTick(dt) {
   const s = sc; s.t += dt;
   if (s.i < 0 || s.t >= s.shots[s.i].dur || s.skip) {
-    if (s.skip || s.i + 1 >= s.shots.length) { s.el.className = ''; document.getElementById('lb-skip').hidden = true; document.body.classList.remove('cine', 'lb-pro'); G.camera.fov = s.fov0; G.camera.updateProjectionMatrix(); sc = null; s.done?.(); return; }
+    if (s.skip || s.i + 1 >= s.shots.length) {
+      s.el.className = ''; document.getElementById('lb-skip').hidden = true; document.body.classList.remove('cine', 'lb-pro'); G.camera.fov = s.fov0; G.camera.updateProjectionMatrix(); sc = null;
+      try { s.opts.end?.(s); } catch (e) { console.error('scene end', e); }
+      for (const n of s.cast) release(n);
+      G.playerAct = null; G.player.pos.copy(s.hold); G.player.rot = s.rot0;
+      s.done?.(); return;
+    }
     s.i++; s.t = 0; const sh = s.shots[s.i];
     s.el.innerHTML = sh.cap ? `${sh.small ? `<small>${sh.small}</small>` : ''}<span>${sh.cap}</span>` : ''; s.el.className = sh.cap ? 'on' : '';
     if (sh.small) G.music?.cue(/END OF|TO BE CONTINUED/i.test(sh.small) ? 'grief' : /CHAPTER/i.test(sh.small) ? 'theme' : null);   // the score only comes in at the turning points
     if (sh.cap && G.voice) { const want = sh; G.voice.say('lb_narrator', sh.cap); G.voice.lineLength('lb_narrator', sh.cap).then(d => { if (d) want.dur = Math.max(want.dur, d + 0.8); }); }   // the shot lasts as long as the narration
+    s.sat = sh.at || s.at; s.sy0 = sh.at ? heightAt(sh.at.x, sh.at.z) : s.y0;
+    try { sh.enter?.(s); } catch (e) { console.error('shot enter', e); }
   }
   const sh = s.shots[s.i], k = Math.min(1, s.t / sh.dur), e = k * k * (3 - 2 * k), to = sh.to || sh.from;
+  try { sh.act?.(s.t, s, dt); } catch (e) { console.error('shot act', e); sh.act = null; }
   const v = i => sh.from[i] + (to[i] - sh.from[i]) * e;
   // a hand-held camera: slow, small drift (a few centimetres, a fraction of a degree), like someone filming on their shoulder
   const T = (s.tt = (s.tt || 0) + dt), hx = Math.sin(T * 0.9) * 0.025 + Math.sin(T * 2.3 + 1) * 0.012, hy = Math.sin(T * 1.3 + 2) * 0.02 + Math.sin(T * 3.1) * 0.008;
-  G.camera.position.set(s.at.x + v(0) + hx, s.y0 + v(1) + hy, s.at.z + v(2));
-  G.camera.lookAt(s.at.x + sh.look[0] + hx * 0.4, s.y0 + sh.look[1] + Math.sin(T * 0.7) * 0.03, s.at.z + sh.look[2]);
-  G.player.pos.copy(s.hold);   // nobody moves while the camera tells the story
+  G.camera.position.set(s.sat.x + v(0) + hx, s.sy0 + v(1) + hy, s.sat.z + v(2));
+  const kp = sh.panAt ? Math.max(0, (k - sh.panAt) / (1 - sh.panAt)) : k, ep = kp * kp * (3 - 2 * kp);   // panAt: hold the first look that long
+  const lk = sh.lookTo || sh.look, l = i => sh.look[i] + (lk[i] - sh.look[i]) * ep;   // lookTo: the camera pans while it moves
+  G.camera.lookAt(s.sat.x + l(0) + hx * 0.4, s.sy0 + l(1) + Math.sin(T * 0.7) * 0.03, s.sat.z + l(2));
+  G.player.pos.copy(s.hold);   // you only move when the scene moves you (s.hold)
+  G.save.stats.hp = Math.max(G.save.stats.hp, s.hp0);   // and nothing hurts you while the camera tells the story
 }
 
 /* ---------- small set dressing ---------- */
@@ -61,11 +85,74 @@ const mats = {};
 const M = c => mats[c] || (mats[c] = new THREE.MeshLambertMaterial({ color: c }));
 function box(w, h, d, x, y, z, c, ry = 0, rz = 0) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M(c)); m.position.set(x, heightAt(x, z) + y, z); m.rotation.set(0, ry, rz); m.castShadow = m.receiveShadow = true; G.scene.add(m); return m; }
 function tanks(x, z, n = 3) { for (let i = 0; i < n; i++) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 1.6, 10), M(i % 2 ? 0x3a6a4a : 0x2e5a40)); t.position.set(x + i * 0.7, heightAt(x, z) + 0.8, z); t.castShadow = true; G.scene.add(t); } }
+// where to put a camera round a point you don't know in advance (the player's, out in the town): tries angles around a0
+// at distance d and height h, and keeps the one with the clearest view of p from both ends of its move (a and a + span):
+// nothing solid on the line, no house (walls or roof) in the way, and the camera not inside or over a building
+export function clearAngle(p, d, h, a0 = 0, ty = 1.2, span = 0) {
+  const py = heightAt(p.x, p.z) + ty;
+  const score = a => { const x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d, gy = heightAt(x, z), y = gy + h; let ok = 0;
+    for (let k = 0; k <= 30; k++) { const t = k / 30, sx = x + (p.x - x) * t, sy = y + (py - y) * t, sz = z + (p.z - z) * t;
+      if (!solidAt(sx, sy + 0.3, sz) && !(sy < heightAt(sx, sz) + 7 && buildingAt(sx, sz, 0.6))) ok++; }
+    if (buildingAt(x, z, 1.2)) ok -= 25;
+    for (let j = 0; j < 4; j++) if (topAt(x + Math.sin(j * 1.57) * 1.2, z + Math.cos(j * 1.57) * 1.2, y + 30) > gy + 0.4) ok -= 4;   // over a car or a wall
+    return ok; };
+  let best = a0, bs = -1e9;
+  for (let i = 0; i < 20; i++) { const a = a0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.31, sc = Math.min(score(a), score(a + span)) - i * 0.1; if (sc > bs) { bs = sc; best = a; } }
+  return best;
+}
+// cut-scene extras: a crate to sit on, people who are only there for the shot, vehicles that drive in
+export function seat(n) { const x = n.pos.x - Math.sin(n.rot) * 0.14, z = n.pos.z - Math.cos(n.rot) * 0.14; return box(0.5, 0.4, 0.5, x, 0.2, z, 0x6e5a3e, n.rot); }
+function extra(x, z, o = {}) {
+  const n = spawnNPC({ name: '', role: 'extra', hp: 60, x, z, ...o }); n.mode = 'stay';
+  if (o.scale) n.mesh.scale.setScalar(o.scale);
+  return direct(n, o.cue || {});
+}
+const ease = k => 1 - Math.pow(1 - Math.min(1, Math.max(0, k)), 2.2);   // arrives and slows to a stop
+function rig(type, color, back) { const g = vehicleModel(type, color, back); G.scene.add(g); return g; }
+function roll(g, a, b, k, dt) {   // put a vehicle k (0..1, eased) of the way from a to b, wheels turning
+  const e = ease(k), x = a[0] + (b[0] - a[0]) * e, z = a[1] + (b[1] - a[1]) * e, d = Math.hypot(x - g.position.x, z - g.position.z);
+  g.position.set(x, heightAt(x, z), z); g.rotation.y = Math.atan2(b[0] - a[0], b[1] - a[1]);
+  for (const w of g.userData.wheels || []) w.rotation.x += d / 0.42;
+  return d / Math.max(dt, 1e-3);
+}
+function bike(color) {   // a dirt bike: two wheels, a frame, a tank and bars
+  const g = new THREE.Group(), m = M(color), dark = M(0x1c1c1e), w = [];
+  for (const z of [0.62, -0.62]) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.08, 6, 14), dark); t.rotation.y = Math.PI / 2; t.position.set(0, 0.38, z); g.add(t); w.push(t); }
+  const fr = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.28, 1.0), m); fr.position.set(0, 0.62, 0); g.add(fr);
+  const tank = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.45), m); tank.position.set(0, 0.82, 0.22); g.add(tank);
+  const st = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.08, 0.5), dark); st.position.set(0, 0.8, -0.25); g.add(st);
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.05, 0.05), dark); bar.position.set(0, 1.02, 0.5); g.add(bar);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  g.userData.wheels = w; G.scene.add(g); return g;
+}
+// the open hand in a circle: the Ash Walkers' mark, sprayed red
+function walkerMark() {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  x.strokeStyle = x.fillStyle = 'rgba(178,30,26,0.92)'; x.lineWidth = 9; x.lineCap = 'round';
+  x.beginPath(); x.arc(64, 64, 52, 0, Math.PI * 2); x.stroke();
+  x.beginPath(); x.ellipse(64, 78, 19, 22, 0, 0, Math.PI * 2); x.fill();
+  for (const [dx, h, a] of [[-15, 30, -0.25], [-5, 38, -0.08], [6, 38, 0.06], [16, 31, 0.22]]) { x.save(); x.translate(64 + dx, 66); x.rotate(a); x.fillRect(-4, -h, 8, h); x.restore(); }
+  x.save(); x.translate(44, 82); x.rotate(-0.9); x.fillRect(-4, -26, 8, 26); x.restore();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshLambertMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+}
 let wreckBuilt = false;
 function truckWreck(x, z) {   // Greyhaven's convoy truck, on its side
   if (wreckBuilt) return; wreckBuilt = true;
-  box(2.4, 2.2, 6.5, x, 1.1, z, 0x5a5a4e, 0.4, 1.25); box(2.3, 1.8, 2.2, x + Math.cos(0.4) * 0.2 + Math.sin(0.4) * 4.2, 0.9, z + Math.cos(0.4) * 4.2, 0x6a3a2a, 0.4, 1.3);
+  // the truck itself (the same model as the trucks you can drive), on its side in the ditch; an upturned wheel still turning
+  const g = vehicleModel('truck', 0x5d6b47, { h: 1.15, len: 3.0, color: 0x7a7868 });
+  const mark = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.25), walkerMark()); mark.rotation.set(-Math.PI / 2, -Math.PI / 2, 0, 'YXZ'); mark.position.set(0, 1.94, 0.8); g.add(mark);   // sprayed on the cab roof (upright once the truck lies on its side)
+  g.position.set(x, heightAt(x, z) + 1.05, z); g.rotation.set(0, 0.4, Math.PI / 2 - 0.05); G.scene.add(g);
+  addSpinner(g.userData.wheels[3], 'x', 0.7);
   for (let i = 0; i < 4; i++) box(0.9, 0.6, 0.9, x - 3 + i * 1.3, 0.3, z - 3 + (i % 2), 0x6e5a3e, i);   // emptied crates
+  addSmoke(x, heightAt(x, z) + 2.2, z + 2.2, 0.3);   // the engine still smoulders
+  // drag marks in the ash, going west to the Walkers' camp: two dark furrows that follow the ground
+  const dx = PEN.x - x, dz = PEN.z - z, L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L;
+  for (let i = 0; i < 34; i++) for (const side of [-0.45, 0.45]) {
+    const d = 2.5 + i * 1.2, w = Math.sin(i * 0.5) * 0.45 + Math.sin(i * 1.7) * 0.08, px = x + ux * d - uz * (side + w), pz = z + uz * d + ux * (side + w);
+    const h1 = heightAt(px - ux * 0.95, pz - uz * 0.95), h2 = heightAt(px + ux * 0.95, pz + uz * 0.95);
+    const m = box(0.2, 0.03, 1.95, px, 0.04, pz, 0x3b3129); m.rotation.set(-Math.atan2(h2 - h1, 1.9), Math.atan2(ux, uz), 0, 'YXZ'); m.position.y = (h1 + h2) / 2 + 0.04; m.castShadow = false;
+  }
 }
 
 /* ---------- where things happen ---------- */
@@ -103,12 +190,17 @@ function convoyTick() {
     c.stage = 2; c.focus = true; A.setGoal();
     scene(WRECK, [
       { from: [14, 9, -14], to: [6, 4, -8], look: [0, 1, 0], dur: 5, cap: 'The truck\'s on its side in the ditch. The crates are empty.', small: 'THE FARM ROAD' },
-      { from: [-3, 1.6, 4], to: [-6, 1.4, 1], look: [-20, 0.5, -12], dur: 5, cap: 'Drag marks in the ash, going west. An open hand in a circle, sprayed on the cab. Ash Walkers.' }
+      { from: [-6.0, 1.5, 5.0], to: [-7.3, 1.9, 5.5], look: [-1.5, 1.15, 1.5], lookTo: [-20, 0.3, -24], panAt: 0.4, dur: 5, cap: 'Drag marks in the ash, going west. An open hand in a circle, sprayed on the cab. Ash Walkers.' }
     ], () => { A.log('Found the convoy truck wrecked on the farm road. The Ash Walkers took the cargo.'); toast('Follow the drag marks west.', 3); });
   }
   if (c.stage === 2 && !c.camp && A.dist(p, PEN) < 45) {
     c.camp = true; setupCamp();
-    scene(PEN, [{ from: [26, 7, 22], to: [14, 4, 12], look: [0, 1.2, 0], dur: 6, cap: 'Tarps and scrap. Kids coughing by a fire. The crates are here, under guard. So is Rook.' }]);
+    const p = PEN, at = (dx, dz) => [p.x + dx, p.z + dz], g = camp.find(n => n.alive);
+    scene(PEN, [{ from: [17, 4.5, 15], to: [9.5, 2.0, 10.5], look: [2.5, 0.9, 3.2], dur: 6, cap: 'Tarps and scrap. Kids coughing by a fire. The crates are here, under guard. So is Rook.',
+      enter: () => { if (g) { g.pos.set(p.x - 3, heightAt(p.x - 3, p.z - 1.6), p.z - 1.6); cue(g, { to: at(1.5, -1.6), speed: 1.3 }); }
+        for (const n of camp) if (n !== g) cue(n, { face: at(10, 9) });
+        const r = A.live.rook; if (r) { r.pos.set(p.x - 1, heightAt(p.x - 1, p.z), p.z); cue(r, { to: at(2.5, 2.5), speed: 1.2, face: at(10, 9), cross: true }); } },
+      act: t => { if (g?.cine?.arrived) cue(g, { to: g.pos.x > p.x ? at(-3, -1.6) : at(1.5, -1.6) }); } }]);
   }
   // nobody came: the world decides
   if (day() > c.until && c.stage < 3) {
@@ -123,12 +215,17 @@ function convoyTick() {
 let camp = [];
 function setupCamp() {
   const p = PEN; tanks(p.x + 3, p.z - 2, 4); for (let i = 0; i < 5; i++) box(0.9, 0.7, 0.9, p.x - 2 + (i % 3) * 1.1, 0.35 + Math.floor(i / 3) * 0.7, p.z - 3, 0x6e5a3e, 0.1);
-  box(6, 0.1, 4, p.x - 6, 2.4, p.z + 2, 0x3a3a34, 0, 0.12);   // a tarp roof
+  box(6, 0.06, 4, p.x - 6, 2.4, p.z + 2, 0x7a7462, 0, 0.12); for (const [ox, oz] of [[-2.8, -1.8], [2.8, -1.8], [-2.8, 1.8], [2.8, 1.8]]) box(0.1, 2.4 + ox * 0.04, 0.1, p.x - 6 + ox, 1.2, p.z + 2 + oz, 0x4a3a2a);   // a tarp roof on poles
   if (FACTIONS.wolves.npc?.alive) A.person('rook', p.x, p.z + 1);
   A.person('sol', p.x + 4, p.z + 3);
   camp = relation('wolves') === 'gone' ? [] : spawnRaiders('wolves', p.x - 3, p.z - 6, 4);
   for (const n of camp) { n.home = { x: n.pos.x, z: n.pos.z }; n.mode = 'stay'; }
+  if (!campFire) { campFire = true; const fx = p.x + 5, fz = p.z + 6; addFire(fx, heightAt(fx, fz), fz, 0.8); addSmoke(fx, heightAt(fx, fz) + 0.8, fz, 0.45);
+    // kids by the fire, wrapped up, two of them coughing (they never stop: there's no clean air here)
+    for (const [a, c] of [[0.4, true], [1.9, false], [3.6, true]]) { const kx = fx + Math.sin(a) * 1.5, kz = fz + Math.cos(a) * 1.5;
+      extra(kx, kz, { faction: null, age: 'young', scale: 0.64, cue: { sit: true, cough: c, face: [fx, fz] } }).rot = Math.atan2(fx - kx, fz - kz); } }
 }
+let campFire = false;
 function convoyEnd(outcome, text) {
   const c = CV(); c.stage = 3; c.focus = false; c.outcome = outcome; A.flag('convoy_' + outcome); A.log(text); A.setGoal();
   if (FACTIONS.wolves.npc) A.live.rook && (A.live.rook.home = { x: OVER().x, z: OVER().z - 4 });
@@ -225,7 +322,20 @@ function regulator() {
 const met = () => S().powers || (S().powers = {});
 const metCount = () => ['hale', 'rook', 'silas'].filter(k => met()[k]).length;
 function arrive(id, at, cap, small) { const k = 'seen_' + id; if (S().flags[k]) return; A.flag(k);
-  scene(at, [{ from: [40, 18, 40], to: [18, 6, 18], look: [0, 2, 0], dur: 6, cap, small }]); }
+  const sh = { from: [40, 18, 40], to: [18, 6, 18], look: [0, 2, 0], dur: 6, cap, small }, xs = [];
+  const P = (dx, dz) => [at.x + dx, at.z + dz];
+  if (id === 'kilo') {   // the morning flag goes up while a squad marches across the yard
+    const flag = G.campFlags?.order, fy = flag?.position.y;
+    sh.enter = () => { for (let i = 0; i < 6; i++) xs.push(extra(at.x - 14 + (i % 2) * 1.3, at.z + 6 - Math.floor(i / 2) * 1.6, { faction: 'order', weapon: 'rifle', cue: { to: P(12 + (i % 2) * 1.3, 6 - Math.floor(i / 2) * 1.6), speed: 1.6 } })); };
+    sh.act = t => { if (flag) flag.position.y = fy - 6.5 * (1 - Math.min(1, t / 5)); };
+    sh.end = () => { if (flag) flag.position.y = fy; };
+  } else if (id === 'over') {   // Walkers up on the broken road: a lookout pacing, two sitting at the edge
+    sh.enter = () => { for (const [dx, dz, c] of [[-4, 2, { sit: true, face: P(30, 30) }], [-2.6, 2.6, { sit: true, talk: true, face: P(30, 30) }], [3, -2, { to: P(9, 4), speed: 1.3 }]]) xs.push(extra(at.x + dx, at.z + dz, { faction: 'wolves', cue: c })); };
+    sh.act = () => { const w = xs[2]; if (w?.cine?.arrived) cue(w, { to: w.pos.x > at.x + 6 ? P(3, -2) : P(9, 4) }); };
+  } else if (id === 'glass') {   // people in white walking between the greenhouses, slowly
+    sh.enter = () => { for (const [a, b] of [[[-8, 4], [6, 6]], [[5, -6], [-6, -3]], [[-2, 9], [-2, -4]]]) xs.push(extra(at.x + a[0], at.z + a[1], { faction: null, shirt: 0xe8e6e0, outfit: 'coat', cue: { to: P(b[0], b[1]), speed: 1.0 } })); };
+  }
+  scene(at, [sh], null, { end: () => { sh.end?.(); for (const n of xs) removeNPC(n); } }); }
 function meetHale() {
   const n = A.person('hale'); const nell = A.has('nellGreyhaven'), dane = A.has('daneGreyhaven');
   A.say('hale', 'Commander Viktor Hale', `Grey hair cut to the scalp, a pressed uniform in a world of rags. He doesn't offer a hand.<br><br>
@@ -294,15 +404,38 @@ function end4(path) {
   A.log({ order: 'Greyhaven stood with the Iron Order.', wolves: 'Greyhaven stood with the Ash Walkers.', ascension: 'Greyhaven opened its doors to the Ascension.', alone: 'Greyhaven chose to stand alone.' }[path]);
   const H = A.haven(), p = met(), shots = [];
   // the world moves, with or without you
-  shots.push({ from: [-60, 30, 40], to: [-40, 18, 20], look: [0, 3, 0], dur: 5.5, cap: { order: 'A week later, Order trucks bring filters. Soldiers stand at the gate. Not everyone\'s happy.', wolves: 'Walker bikes start stopping by. More trade. More arguments.', ascension: 'A white van from the Glasshouse parks outside. Polite questions. Careful notes.', alone: 'Greyhaven shuts its gate and counts its breaths. Nobody helps. Nobody gives orders.' }[path], small: 'THE WORLD MOVES' });
-  if (p.hale === 'enemy' || path === 'wolves') shots.push({ from: [30, 40, -60], to: [10, 30, -40], look: [0, 0, 0], dur: 5, cap: 'At Station Kilo, Hale\'s soldiers are moving on the Great Air Plant.' });
-  else shots.push({ from: [30, 40, -60], to: [10, 30, -40], look: [0, 0, 0], dur: 5, cap: 'Hale takes the Great Air Plant without firing a shot. Now everyone breathes on his say.' });
-  if (A.has('annaAtGlasshouse')) shots.push({ from: [-20, 8, 30], to: [-10, 5, 16], look: [0, 1.5, 0], dur: 5, cap: S().toldElias ? 'Elias doesn\'t sleep. He sits at the gate, looking toward the Glasshouse.' : 'Elias doesn\'t know yet where Anna is. You do.' });
-  scene(H, shots, () => { G.banner?.('To be continued', 'END OF CHAPTER 4', 5); A.log('Chapter 4 ends. The four powers are moving.'); A.next('end4'); });
+  const xs = [], gs = [], at = (dx, dz) => [H.x + dx, H.z + dz], gz = H.r * 0.9, gate = at(0, gz);   // Greyhaven's gate is on its south side (+z)
+  const arrivals = {   // shot 1: who comes to the gate now
+    order: () => { const t = rig('truck', 0x4a5040, { h: 1.2, len: 2.9, color: 0x5a5e48 }); gs.push({ g: t, a: at(16, gz + 75), b: at(-3, gz + 11), dur: 4.8 });
+      for (const dx of [-5.5, 5.5]) xs.push(extra(H.x + dx, H.z + gz + 3, { faction: 'order', weapon: 'rifle', cue: { face: at(dx, gz + 40) } }));
+      const t2 = A.live.ted; if (t2) { t2.pos.set(H.x + 3.2, heightAt(H.x + 3.2, H.z + gz - 2), H.z + gz - 2); cue(t2, { face: [H.x + 5.5, H.z + gz + 3], talk: true, mood: 'angry' }); } },
+    wolves: () => { for (let i = 0; i < 3; i++) { const b = bike([0x2a2622, 0x5a2a20, 0x3a3a34][i]); b.position.set(H.x + 20, -50, H.z + gz + 80); gs.push({ g: b, a: at(14 + i * 5, gz + 70 + i * 6), b: at(-5 + i * 3, gz + 9 + i * 2.2), dur: 4 + i * 0.4,
+        rider: extra(H.x + 14, H.z + gz + 70, { faction: 'wolves', cue: { sit: true, y: -50 } }) }); } },
+    ascension: () => { const v = rig('truck', 0xe8e6e0, { h: 1.5, len: 3.2, color: 0xf2f0ea }); gs.push({ g: v, a: at(16, gz + 75), b: at(-4, gz + 12), dur: 4.6,
+        then: () => xs.push(extra(H.x - 2, H.z + gz + 9, { faction: null, shirt: 0xe8e6e0, outfit: 'coat', cue: { to: at(-0.5, gz + 2.5), speed: 1.1 } })) });
+      const m = A.live.mara; if (m) { m.pos.set(H.x + 1, heightAt(H.x + 1, H.z + gz - 3), H.z + gz - 3); cue(m, { face: at(-3, gz + 10), cross: true }); } },
+    alone: () => { G.shutGate?.('haven', 9); const m = A.live.mara; if (m) { m.pos.set(H.x, heightAt(H.x, H.z + gz - 5), H.z + gz - 5); cue(m, { face: gate, cross: true }); } }
+  };
+  const drive = (t, s, dt) => { for (const v of gs) { if (v.done) continue; const k = t / v.dur; roll(v.g, v.a, v.b, k, dt);
+    if (v.rider) { v.rider.pos.set(v.g.position.x, v.g.position.y, v.g.position.z); v.rider.rot = v.g.rotation.y; v.rider.cine.y = v.g.position.y + 0.38; }
+    if (k >= 1) { v.done = true; v.then?.(); } } };
+  shots.push({ act: drive, from: [-34, 14, gz + 30], to: [-24, 9, gz + 22], look: [0, 2, gz + 4], dur: 5.5, cap: { order: 'A week later, Order trucks bring filters. Soldiers stand at the gate. Not everyone\'s happy.', wolves: 'Walker bikes start stopping by. More trade. More arguments.', ascension: 'A white van from the Glasshouse parks outside. Polite questions. Careful notes.', alone: 'Greyhaven shuts its gate and counts its breaths. Nobody helps. Nobody gives orders.' }[path], small: 'THE WORLD MOVES' });
+  const K = KILO(), sq = [], squad = () => { for (let i = 0; i < 8; i++) sq.push(extra(K.x - 2 + (i % 2) * 1.4, K.z + 4 - Math.floor(i / 2) * 1.7, { faction: 'order', weapon: 'rifle', cue: { face: Math.PI / 4 } })); xs.push(...sq); };
+  const kilo = { at: K, enter: () => sq.forEach((n, i) => cue(n, { to: [K.x + 24 + (i % 2) * 1.4, K.z + 22 - Math.floor(i / 2) * 1.7], speed: 2.2 })), from: [34, 22, -4], to: [26, 14, 10], look: [8, 1.5, 12], dur: 5 };   // a column marching out
+  if (p.hale === 'enemy' || path === 'wolves') shots.push({ ...kilo, cap: 'At Station Kilo, Hale\'s soldiers are moving on the Great Air Plant.' });
+  else shots.push({ ...kilo, cap: 'Hale takes the Great Air Plant without firing a shot. Now everyone breathes on his say.' });
+  if (A.has('annaAtGlasshouse')) { const Gl = GLASS(), look = Math.atan2(Gl.x - H.x, Gl.z - H.z), e = A.live.elias;   // Elias on a crate just inside the gate, facing the Glasshouse
+    const cx = 1.5 + Math.sin(look + 1.05) * 3.6, cz = gz - 4 + Math.cos(look + 1.05) * 3.6;   // three-quarters on: he looks past the camera, out of the gate
+    shots.push({ from: [cx, 1.5, cz], to: [cx - 0.3, 1.4, cz - 0.7], look: [1.5, 1.05, gz - 4], dur: 5,
+      cap: S().toldElias ? 'Elias doesn\'t sleep. He sits at the gate, looking toward the Glasshouse.' : 'Elias doesn\'t know yet where Anna is. You do.',
+      enter: s => { G.shutGate?.('haven', 0); if (!e) return; e.pos.set(H.x + 1.5, heightAt(H.x + 1.5, H.z + gz - 4), H.z + gz - 4); e.rot = look; cue(e, { to: null, face: look, sit: true }); s.seat = seat(e); } }); }
+  scene(H, shots, () => { G.banner?.('To be continued', 'END OF CHAPTER 4', 5); A.log('Chapter 4 ends. The four powers are moving.'); A.next('end4'); },
+    { start: () => { arrivals[path]?.(); squad(); }, end: s => { s.seat?.removeFromParent(); for (const n of xs) removeNPC(n); for (const v of gs) { v.g.removeFromParent(); if (v.rider) removeNPC(v.rider); } } });
 }
 
 /* ---------- install into the engine ---------- */
 export function installChapters(api) {
+  G.lbScenes = { end4, startConvoy, chaptersInit };   // for tools/cinefilm.mjs (films the cut-scenes)
   A = api;
   Object.assign(A.CAST, CAST);
   const T = A.TALK, old = { elias: T.elias, mara: T.mara, jun: T.jun };
@@ -343,14 +476,24 @@ export function installChapters(api) {
     // CHAPTER 3 — THE PRICE OF TRUST
     run: { goal: 'Go to St. Agnes Hospital with Elias.', target: () => HOS(),
       start() { S().ch = 3; G.banner?.('The Price of Trust', 'CHAPTER 3', 4); A.log('Left Greyhaven with Elias for St. Agnes Hospital.');
-        const H = A.haven(); scene(H, [{ from: [-40, 4, -8], to: [-55, 6, -14], look: [-28, 1.6, 0], dur: 5, cap: 'Before dawn. Elias checks his filter twice and walks out.', small: 'GREYHAVEN' },
-          { from: [-90, 22, -40], to: [-110, 26, -70], look: [-160, 6, -200], dur: 4.5, cap: 'St. Agnes is three hours through the ruins. Anna took this road.' }]); },
+        const H = A.haven(), gz = H.r * 0.9, e = A.live.elias, at = (dx, dz) => [H.x + dx, H.z + dz], pulse = (t, a) => Math.max(0, Math.sin(Math.min(1, Math.max(0, (t - a) / 1.1)) * Math.PI));
+        // the gate is on the south side (+z): he checks his mask just inside it and walks out; then the two of you on the road
+        scene(H, [{ from: [4.5, 2.0, gz + 13], to: [3.5, 1.8, gz + 10], look: [0.5, 1.5, gz - 4], dur: 5, cap: 'Before dawn. Elias checks his filter twice and walks out.', small: 'GREYHAVEN',
+            enter: () => { if (!e) return; e.pos.set(H.x + 0.5, heightAt(H.x + 0.5, H.z + gz - 3.5), H.z + gz - 3.5); e.rot = 0; cue(e, { to: null, face: 0 }); },
+            act: t => { if (!e?.cine) return; e.cine.mask = pulse(t, 0.2) + pulse(t, 1.4) * 0.9; if (t > 2.6 && !e.cine.walking) cue(e, { walking: true, to: at(1, gz + 14), speed: 2.0 }); } },
+          { from: [1.5, 2.3, gz + 1], to: [1.2, 2.6, gz + 3], look: [0.5, 1.4, gz + 22], dur: 4.5, cap: 'St. Agnes is three hours through the ruins. Anna took this road.',
+            enter: s => { if (e) { e.pos.set(H.x + 1.2, heightAt(H.x + 1.2, H.z + gz + 8), H.z + gz + 8); cue(e, { mask: 0, to: at(2.5, gz + 34), speed: 1.7 }); }
+              G.player.rot = 0; G.playerAct = { speed: 0.21 }; s.walk0 = gz + 6; },
+            act: (t, s) => { const z = H.z + s.walk0 + t * 1.7, x = H.x - 1.2; s.hold.set(x, heightAt(x, z), z); } }],
+          null, { end: () => { if (e) { const f = freeSpot(A.P().x + 2.5, A.P().z + 1.5, 6, 0.6); e.pos.set(f.x, heightAt(f.x, f.z), f.z); } } }); },
       tick() { follow(); if (A.dist(A.P(), HOS()) < 60) return 'courtyard'; } },
     courtyard: { goal: 'The Burned have nested in the courtyard. Clear them out.', target: () => HOS(),
-      start() { hospitalSetup(); const H = HOS();
+      start() { hospitalSetup(); const H = HOS(); let nest = null;
+        // the Burned are already there when the camera finds them: shambling round the courtyard, one up by the doors
+        const spawn = () => { nest = []; for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; nest.push(spawnZombie(H.x + Math.sin(a) * 14, H.z + 12 + Math.cos(a) * 10, i % 3 ? 'walker' : 'runner')); }
+          spawnZombie(H.x + 22, H.z + 18, 'watcher'); };
         scene(H, [{ from: [-30, 20, 50], to: [-12, 8, 32], look: [0, 4, 0], dur: 6, cap: 'St. Agnes. The red cross is still on the wall. Something moves behind the windows.', small: 'ST. AGNES HOSPITAL' }],
-          () => { for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; spawnZombie(H.x + Math.sin(a) * 14, H.z + 12 + Math.cos(a) * 10, i % 3 ? 'walker' : 'runner', { state: 'chase' }); }
-            spawnZombie(H.x + 22, H.z + 18, 'watcher'); S().ct = 0; }); },
+          () => { if (!nest) spawn(); for (const z of nest) if (z?.alive) z.state = 'chase'; S().ct = 0; }, { start: spawn }); },
       tick(dt) { follow(); S().ct = (S().ct || 0) + dt; const H = HOS(); const left = zombies.filter(z => z.alive && A.dist(z.pos, H) < 50).length; if (S().ct > 1 && (left <= 1 || S().ct > 150)) return 'search'; } },
     search: { goal: () => `Search the grounds for signs of Anna (${found()}/3 clues), then find who is hiding by the oxygen plant.`, target: () => { const H = HOS(), id = Object.keys(CLUES).find(k => !(S().clues || {})[k]); return id ? { x: H.x + CLUES[id].dx, z: H.z + CLUES[id].dz } : SHED(); },
       start() { hospitalSetup(); toast('Look around the courtyard. Someone is hiding by the oxygen plant.', 3.5); } },
@@ -366,11 +509,25 @@ export function installChapters(api) {
       start() { S().ch = 4; const H = A.haven(); if (A.live.elias) A.live.elias.home = { x: H.x - 24, z: H.z - 1 };
         A.log('Chapter 3 ends. Back at Greyhaven.'); A.person('silas', GLASS().x + 2, GLASS().z + 10);
         const brought = [A.has('nellGreyhaven') && 'Nell', A.has('daneGreyhaven') && 'Dane'].filter(Boolean);
+        const at = (dx, dz) => [H.x + dx, H.z + dz], put = (n, dx, dz) => { if (n) n.pos.set(H.x + dx, heightAt(H.x + dx, H.z + dz), H.z + dz); return n; }, L = A.live;
+        const walkers = [[L.elias, -1.8, 1.4], [brought.includes('Nell') && L.nell, 1.6, 2.6], [brought.includes('Dane') && L.dane, -0.4, 4.2]].filter(w => w[0]);
+        const gz = H.r * 0.9, watchers = [[L.mara, -4.5, gz - 11], [L.ted, 5, gz - 12], [L.imani, -1.5, gz - 16], [L.jun, 7, gz - 8]].filter(w => w[0]);
         scene(H, [   // the end of Chapter 3 and the start of Chapter 4
-          { from: [-70, 6, 10], to: [-48, 4, 4], look: [-28, 1.5, 0], dur: 5.5, small: 'END OF CHAPTER 3',
+          { from: [3.5, 3.2, gz - 19], to: [2.5, 2.6, gz - 15], look: [0.3, 1.5, gz + 2], dur: 5.5, small: 'END OF CHAPTER 3',
+            enter: s => { s.hold.set(H.x + 0.3, heightAt(H.x + 0.3, H.z + gz + 10), H.z + gz + 10); G.player.rot = Math.PI; G.playerAct = { speed: 0.31 };
+              for (const [n, dx, dz] of walkers) { put(n, 0.3 + dx, gz + 11.5 + dz); cue(n, { to: at(0.3 + dx, gz - 3 + dz), speed: 2.5 }); }
+              for (const [n, dx, dz] of watchers) { put(n, dx, dz); cue(n, { face: [n.pos.x + 3, n.pos.z - 3] }); } },
+            act: (t, s, dt) => { const k = Math.min(1, t / 5.5), z = H.z + gz + 10 - 14 * k; s.hold.set(H.x + 0.3, heightAt(H.x + 0.3, z), z); if (k >= 1) G.playerAct = { speed: 0 };
+              watchers.forEach(([n, dx, dz], i) => { if (t > 0.6 + i * 0.45 && !n.cine.turned) cue(n, { turned: true, to: [n.pos.x + (s.hold.x - n.pos.x) * 0.2, n.pos.z + (s.hold.z - n.pos.z) * 0.2], speed: 1.1, face: [s.hold.x, s.hold.z], cross: i % 2 === 0 }); if (n.cine.arrived) n.cine.face = [s.hold.x, s.hold.z]; }); },
             cap: A.has('tookRegulator') ? `You walk back in with St. Agnes's regulator${brought.length ? `, ${brought.join(' and ')} behind you` : ''}. People stop to watch.` : `You come back empty-handed${brought.length ? `, with ${brought.join(' and ')}` : ''}. St. Agnes keeps its lights on.` },
           { from: [-10, 26, 40], to: [10, 20, 25], look: [0, 2, 0], dur: 5.5, small: 'CHAPTER 4: THE FOUR POWERS',
-            cap: A.has('truthHospital') ? 'By morning everyone knows. The Glasshouse has her. Elias hasn\'t slept.' : 'By morning the St. Agnes story has changed three times. Mara calls a council.' }
+            cap: A.has('truthHospital') ? 'By morning everyone knows. The Glasshouse has her. Elias hasn\'t slept.' : 'By morning the St. Agnes story has changed three times. Mara calls a council.',
+            enter: () => { G.playerAct = null;   // small knots of people, all talking about it; Elias pacing by the gate
+              cue(put(L.ted, 2, 3), { face: at(3.4, 1.8), talk: true }); cue(put(L.imani, 3.4, 1.8), { face: at(2, 3), cross: true });
+              cue(put(L.mara, -3, -2), { face: at(-1.4, -2.8), talk: true }); cue(put(L.nell || L.jun, -1.4, -2.8), { face: at(-3, -2), talk: !!L.nell });
+              if (L.dane && L.jun) { cue(put(L.jun, 5, -5), { face: at(6.2, -6.3), talk: true }); cue(put(L.dane, 6.2, -6.3), { face: at(5, -5), cross: true }); }
+              cue(put(L.elias, -12, 4), { to: at(-12, -4), speed: 1.4 }); },
+            act: () => { const e = L.elias; if (e?.cine?.arrived) cue(e, { to: e.pos.z > H.z ? at(-12, -4) : at(-12, 4) }); } }
         ], () => G.banner?.('The Four Powers', 'CHAPTER 4', 4)); } },
     powers: { goal: () => metCount() < 3 ? `Hear out the other powers (${metCount()}/3): Commander Hale at Station Kilo, Rook at the Overpass, Dr. Silas Venn at the Glasshouse.` : 'You\'ve heard them all. Report to Mara at Greyhaven.',
       target: () => { if (metCount() === 3) return A.live.mara?.pos; const p = A.P(), opts = [['hale', KILO()], ['rook', OVER()], ['silas', GLASS()]].filter(([k]) => !met()[k]); opts.sort((a, b) => A.dist(p, a[1]) - A.dist(p, b[1])); const id = opts[0][0]; return (id === 'silas' ? A.live.silas?.pos : FACTIONS[id === 'hale' ? 'order' : 'wolves'].npc?.pos) || opts[0][1]; },

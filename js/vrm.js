@@ -283,7 +283,7 @@ export async function useMocap(h) {
 function mocap(V, dt, o, speed) {
   const M = V.mix, z = !!o.zombie;
   // how much of the body follows the recording
-  const busy = o.move || o.roll > 0 || o.swim || o.air || o.climb || o.sit || o.work || o.stagger > 0;
+  const busy = o.move || o.roll > 0 || o.swim || o.air || o.climb || o.sit || o.work || o.stagger > 0 || o.cinePose;   // cinePose: cut-scene acting (js/acting.js)
   const upT = busy || z || o.attack > 0 || o.aim || o.block ? 0 : 1, legT = busy ? 0 : 1;
   M.up += (upT - M.up) * Math.min(1, dt * 10); M.leg += (legT - M.leg) * Math.min(1, dt * 10);
   // which clip: blend by speed (0 still .. 1 sprinting)

@@ -139,7 +139,8 @@ export function updatePlayer(dt) {
   if (P.attackT > 0) P.attackT = Math.max(0, P.attackT - dt * 3);
   P.hurtT = Math.max(0, (P.hurtT || 0) - dt);
   const MS = G.meleeState?.();
-  animateHuman(P.mesh, dt, P.speed, { move: MS ? { pose: MS.m.pose, t: Math.min(1, MS.t / MS.dur), hit: MS.m.hit, two: MS.m.two } : P.grabbed ? { pose: 'grabbed', t: (G.time * 3) % 1 } : null, attack: MS ? 0 : P.attackT, aim: P.aiming, roll: P.rollT > 0 ? 1 - P.rollT / 0.42 : 0, block: P.blocking,
+  if (G.playerAct) animateHuman(P.mesh, dt, G.playerAct.speed || 0, G.playerAct);   // a cut-scene is directing you (js/acting.js)
+  else animateHuman(P.mesh, dt, P.speed, { move: MS ? { pose: MS.m.pose, t: Math.min(1, MS.t / MS.dur), hit: MS.m.hit, two: MS.m.two } : P.grabbed ? { pose: 'grabbed', t: (G.time * 3) % 1 } : null, attack: MS ? 0 : P.attackT, aim: P.aiming, roll: P.rollT > 0 ? 1 - P.rollT / 0.42 : 0, block: P.blocking,
     swim: swimming, hurt: P.hurtT, combo: P.combo ? P.combo.n : 1,
     air: P.air ? Math.max(-1.5, Math.min(1, P.vy / 7)) || 0.01 : 0, climb: P.mantle ? Math.min(1, P.mantle.t) : 0, land: P.landT });
 

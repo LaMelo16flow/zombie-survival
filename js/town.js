@@ -1153,6 +1153,12 @@ export function openingGhost(o) { return o ? { x: o.cx, y: o.cy, z: o.cz, yaw: o
 /* ---------- Build it all; work out which building you're in ---------- */
 const HG = new Map(), hk = (x, z) => Math.floor(x / 30) + ',' + Math.floor(z / 30);
 let cur = null;
+// is (x, z) inside a town building (pad: how far round its walls, for the eaves)? for cut-scene cameras (chapters.js)
+export function buildingAt(x, z, pad = 0) {
+  const list = HG.get(hk(x, z));
+  if (list) for (const c of list) if (x > c.x0 - pad && x < c.x1 + pad && z > c.z0 - pad && z < c.z1 + pad) return c;
+  return null;
+}
 function townInside(P) {
   DAY.value = G.sun ? Math.max(0.04, Math.min(1, G.sun.intensity / 2.3)) : 1;
   const list = HG.get(hk(P.x, P.z)); let h = null;

@@ -49,6 +49,16 @@ function bodyGeo(type, color) {
   g.push(B(0.35, 0.18, 0.06, -W, 0.85, -L - 0.02, TAIL), B(0.35, 0.18, 0.06, W, 0.85, -L - 0.02, TAIL));
   return merge(g);
 }
+// a vehicle body for cut-scenes (chapters.js): the same truck or car, plus a tarp or a box on the back
+export function vehicleModel(type, color, back = null) {
+  const g = new THREE.Group(), T = TYPES[type];
+  g.add(new THREE.Mesh(bodyGeo(type, color), MAT));
+  if (back) { const b = new THREE.Mesh(paint(new THREE.BoxGeometry(2.05, back.h, back.len).translate(0, 1.2 + back.h / 2, -T.len / 2 + back.len / 2 + 0.1), back.color), MAT); g.add(b); }
+  g.userData.wheels = [];
+  for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) { const w = new THREE.Mesh(wheelGeo, MAT); w.position.set(sx * (T.wid / 2), 0.42, sz * (T.len / 2 - 0.85)); g.add(w); g.userData.wheels.push(w); }
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  return g;
+}
 const wheelGeo = merge([paint(new THREE.CylinderGeometry(0.42, 0.42, 0.32, 12).rotateZ(Math.PI / 2), DARK), paint(new THREE.CylinderGeometry(0.2, 0.2, 0.34, 8).rotateZ(Math.PI / 2), CHROME)]);
 
 export const vehicles = [];

@@ -168,6 +168,7 @@ function bell(x, z) {   // alarm bell: three quick rings
   for (let i = 0; i < 3; i++) setTimeout(() => G.sfx.ui?.(), i * 180);
 }
 
+G.shutGate = (f, secs) => { for (const c of camps) if (c.f === f) c.shut = secs; };
 export function updateCamps(dt) {
   const P = G.player.pos, night = G.save.world.hour >= 19 || G.save.world.hour < 6.5;
   for (const c of camps) {
@@ -181,7 +182,8 @@ export function updateCamps(dt) {
     c.alarm = threat > 0 ? 8 : Math.max(0, c.alarm - dt);
     // the gate opens for friends near it when it's safe; hostile factions keep it shut
     const friend = c.relation(c.f) !== 'hostile', playerAtGate = Math.hypot(P.x - g.x, P.z - g.z) < 9;
-    const wantOpen = gone || g.hp <= 0 || (friend && (playerAtGate && nd > 10 || (!night && c.alarm <= 0)));
+    c.shut = Math.max(0, (c.shut || 0) - dt);   // a cut-scene can swing it shut for a while (G.shutGate)
+    const wantOpen = !c.shut && (gone || g.hp <= 0 || (friend && (playerAtGate && nd > 10 || (!night && c.alarm <= 0))));
     c.open += ((wantOpen ? 1 : 0) - c.open) * Math.min(1, dt * 2.5);
     c.hingeL.rotation.y = -c.open * 1.6; c.hingeR.rotation.y = c.open * 1.6;
     const closed = c.open < 0.2 && g.hp > 0;

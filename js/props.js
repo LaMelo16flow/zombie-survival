@@ -45,10 +45,11 @@ export function addSpinner(obj, axis, speed, swing = 0) { obj.userData.keep = tr
 
 /* ---------- Smoke ---------- */
 const smokes = [];
-const puffGeo = new THREE.IcosahedronGeometry(0.5, 0);
+let puffTex = null;   // a soft round puff, drawn once
+const softPuff = () => { if (puffTex) return puffTex; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 31);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.45, 'rgba(255,255,255,0.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return (puffTex = new THREE.CanvasTexture(c)); };
 export function addSmoke(x, y, z, rate = 0.5) {
-  const mat = new THREE.MeshBasicMaterial({ color: 0xd8dde3, transparent: true, opacity: 0.5, depthWrite: false });
-  const puffs = Array.from({ length: 10 }, (_, i) => { const m = new THREE.Mesh(puffGeo, mat.clone()); m.userData.t = i / 10 * 4; G.scene.add(m); return m; });
+  const puffs = Array.from({ length: 12 }, (_, i) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: softPuff(), color: 0xd8dde3, transparent: true, opacity: 0.5, depthWrite: false })); m.userData.t = i / 12 * 4; m.userData.r = (Math.random() - 0.5) * 0.8; G.scene.add(m); return m; });
   smokes.push({ x, y, z, puffs, rate });
 }
 
@@ -67,12 +68,14 @@ export function addFire(x, y, z, sc = 1, ring = true) {
   fires.push({ g, tongues, x, z });
   return g;
 }
+export function removeFire(g) { const i = fires.findIndex(f => f.g === g); if (i >= 0) fires.splice(i, 1); g.removeFromParent(); }
 export const propSystem = {
   init() {
     // a flag over every faction camp, smoke from their fires, smoke from the lodge chimney
     const FLAG = { haven: 0x7fb069, wolves: 0xd1495b, order: 0xe9d8a6 };
     for (const L of LOCATIONS) {
-      if (L.faction) { addFlag(L.x + 4, L.z + 4, FLAG[L.faction], 9); addSmoke(L.x - 3, heightAt(L.x - 3, L.z + 2) + 1.2, L.z + 2); addFire(L.x - 3, heightAt(L.x - 3, L.z + 2), L.z + 2); }
+      if (L.faction) { (G.campFlags ||= {})[L.faction] = addFlag(L.x + 4, L.z + 4, FLAG[L.faction], 9);   // cut-scenes raise it (chapters.js)
+        addSmoke(L.x - 3, heightAt(L.x - 3, L.z + 2) + 1.2, L.z + 2); addFire(L.x - 3, heightAt(L.x - 3, L.z + 2), L.z + 2); }
       if (L.type === 'raider' || L.type === 'military') { const bx = L.x + 9, bz = L.z - 7; addFire(bx, heightAt(bx, bz) + 0.95, bz, 0.7, false); addSmoke(bx, heightAt(bx, bz) + 1.6, bz, 0.4); }
       if (L.type === 'lodge') addSmoke(L.x + 5, heightAt(L.x, L.z) + 7.5, L.z - 6, 0.7);
     }
@@ -93,7 +96,7 @@ export const propSystem = {
         p.visible = near; if (!near) continue;
         p.userData.t = (p.userData.t + dt * sm.rate) % 4; const k = p.userData.t / 4;
         p.position.set(sm.x + Math.sin(k * 5 + t * 0.3) * k * 1.5 + (W?.wind || 0.2) * k * 6, sm.y + k * 9, sm.z + Math.cos(k * 4) * k);
-        p.scale.setScalar(0.6 + k * 2.6); p.material.opacity = 0.45 * (1 - k) * Math.min(1, k * 8);
+        p.scale.setScalar(1.0 + k * 4.2); p.material.rotation += p.userData.r * dt; p.material.opacity = 0.5 * (1 - k) * Math.min(1, k * 8);
       }
     }
   }

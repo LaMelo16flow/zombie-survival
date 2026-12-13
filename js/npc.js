@@ -6,6 +6,7 @@ import { makeHuman, animateHuman, giveWeapon, setMood } from './characters.js';
 import { zombies, hitZombie } from './zombies.js';
 import { burst } from './effects.js';
 import { settleY, seats } from './interiors.js';
+import { act } from './acting.js';
 
 // Human characters that are not the player: faction guards, leaders, wandering survivors, your members.
 export const npcs = [];
@@ -82,8 +83,8 @@ export function spawnNPC(opts) {
   G.scene.add(mesh);
   if (opts.weapon) giveWeapon(mesh, opts.weapon);
   if (isReal()) {   // stay hidden until the realistic body has loaded, so nobody pops from the simple body into the real one
-    const R = realLook(opts, look.build === 'f' ? 'f' : 'm'); mesh.visible = false;
-    const show = () => { mesh.visible = true; };
+    const R = realLook(opts, look.build === 'f' ? 'f' : 'm'); mesh.visible = false; mesh.userData.loading = true;
+    const show = () => { mesh.visible = true; mesh.userData.loading = false; };
     wear(mesh, opts.real || R.person, null, opts.realStyle || (opts.real ? null : R.style)).then(show, e => { console.warn('real model', e); show(); }); setTimeout(show, 12000);
   }
   const n = Object.assign({ hp: opts.hp || 80, maxHp: opts.hp || 80, rot: Math.random() * 6, cd: 0, attackT: 0, speed: 0, home: { x: opts.x, z: opts.z }, alive: true, wanderT: 0, stagger: 0, lastHit: -99, healCd: 0 }, opts, { mesh, pos: mesh.position });
@@ -212,6 +213,7 @@ export const npcSystem = {
         if (n.deadT > 10) removeNPC(n);
         continue;
       }
+      if (n.cine) { act(n, dt); continue; }   // acting in a cut-scene (js/acting.js)
       const dP = Math.hypot(P.pos.x - n.pos.x, P.pos.z - n.pos.z);
       if (dP > 220 && n.role !== 'member' && !(n.role === 'escort' && n.mode === 'follow')) { n.mesh.visible = false; continue; }   // sleep far away
       n.mesh.visible = true;

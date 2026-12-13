@@ -604,7 +604,7 @@ export function animateHuman(h, dt, speed, o = {}) {
   bp.z = A.pose[i] + (bp.z - A.pose[i]) * k; A.pose[i++] = bp.z;
   if (rolling) A.pose[BLEND_PARTS.indexOf('body') * 3] = 0;   // after a roll, blend back from upright
   const wr = p.foreR.userData.wrist;
-  const relaxed = !o.move && !o.attack && !o.aim && !o.block && !o.zombie && h.userData.vrm && (o.weapon ?? h.userData.anim?.wpn) && !/pistol|rifle|shotgun|smg|bow|gun|fists/.test(o.weapon ?? h.userData.anim?.wpn);   // at rest the barrel hangs down by the leg, not sticking out
+  const relaxed = !o.move && !o.attack && !o.aim && !o.block && !o.zombie && !o.sharpen && h.userData.vrm && (o.weapon ?? h.userData.anim?.wpn) && !/pistol|rifle|shotgun|smg|bow|gun|fists/.test(o.weapon ?? h.userData.anim?.wpn);   // at rest the barrel hangs down by the leg, not sticking out
   if (wr) { const tf = o.move ? (A.wf || 0) : relaxed ? HANG : 0, ty = o.move ? (A.wy || 0) : 0; wr.rotation.x += (tf - wr.rotation.x) * k; wr.rotation.y += (ty - wr.rotation.y) * k; }
   if (h.userData.vrm) vrmHooks.sync(h, dt, o, speed);
 }
@@ -822,4 +822,32 @@ function poseHuman(h, dt, speed, o = {}) {
     p.body.position.y -= 0.18 * k; p.legL.rotation.x -= 0.55 * k; p.legR.rotation.x -= 0.55 * k; p.shinL.rotation.x += 1.0 * k; p.shinR.rotation.x += 1.0 * k;
     p.torso.rotation.x += 0.3 * k; p.head.rotation.x -= 0.2 * k; p.armL.rotation.z -= 0.35 * k; p.armR.rotation.z += 0.35 * k; p.armL.rotation.x -= 0.3 * k; p.armR.rotation.x -= 0.3 * k;
   }
+  // ---------- cut-scene acting (js/acting.js): in bed, sharpening a blade, checking the mask, coughing, arms crossed, looking off
+  if (o.bed != null) {   // o.lie: 1 flat on your back … 0 sitting up in bed, legs straight out; o.bed: hip height
+    const k = o.lie ?? 1, b = Math.sin(A.breath * 0.8);
+    p.body.rotation.set(-Math.PI / 2 * k, 0, 0); p.body.position.set(0, o.bed, 0);
+    p.legL.rotation.set(-Math.PI / 2 * (1 - k) + 0.05, 0, -0.06); p.legR.rotation.set(-Math.PI / 2 * (1 - k) + 0.02, 0, 0.08); p.shinL.rotation.x = 0.12; p.shinR.rotation.x = 0.05;
+    p.torso.rotation.set(0.25 * (1 - k) + b * 0.015, 0, 0); p.head.rotation.set(0.25 * (1 - k) - 0.15 * k, Math.sin(A.breath * 0.23) * 0.25 * (1 - k), 0.1 * k);
+    p.armL.rotation.set(0.15 - 0.2 * (1 - k), 0, -0.14 - 0.12 * (1 - k)); p.armR.rotation.set(0.1 - 0.2 * (1 - k), 0, 0.14 + 0.12 * (1 - k)); p.foreL.rotation.set(-0.25, 0, 0); p.foreR.rotation.set(-0.3, 0, 0);
+  }
+  if (o.sharpen && o.sit) {   // a blade across the lap, a whetstone going up and down it
+    const t = Math.sin(A.breath * 2.4);
+    p.torso.rotation.x += 0.18; p.head.rotation.x = 0.42; p.head.rotation.y = 0;
+    p.armR.rotation.set(-0.55, 0, 0.12); p.foreR.rotation.set(-1.05, -0.95, 0);
+    p.armL.rotation.set(-0.75 + t * 0.14, 0, -0.08); p.foreL.rotation.set(-1.15 - t * 0.25, 0.35, 0);
+  }
+  if (o.mask > 0) {   // both hands up at the mask: checking the filter's seal
+    const m = Math.min(1, o.mask), w = Math.sin(A.breath * 3) * 0.05;
+    p.armL.rotation.x = lerp(p.armL.rotation.x, -1.75 + w, m); p.armR.rotation.x = lerp(p.armR.rotation.x, -1.8 - w, m);
+    p.armL.rotation.z = lerp(p.armL.rotation.z, 0.3, m); p.armR.rotation.z = lerp(p.armR.rotation.z, -0.3, m);
+    p.foreL.rotation.x = lerp(p.foreL.rotation.x, -1.75, m); p.foreR.rotation.x = lerp(p.foreR.rotation.x, -1.7, m);
+    p.head.rotation.x = lerp(p.head.rotation.x, 0.12, m);
+  }
+  if (o.cough) {   // fits of coughing into a fist
+    const f = Math.pow(Math.max(0, Math.sin(A.breath * 1.3)), 6) * (0.6 + 0.4 * Math.sin(A.breath * 11));
+    p.torso.rotation.x += 0.3 * f + 0.08; p.head.rotation.x += 0.35 * f + 0.1;
+    p.armR.rotation.x = -1.35; p.armR.rotation.z = -0.2; p.foreR.rotation.x = -1.9;
+  }
+  if (o.cross) { p.armL.rotation.set(-0.45, 0.5, 0); p.armR.rotation.set(-0.45, -0.5, 0); p.foreL.rotation.set(-1.65, 0, 0); p.foreR.rotation.set(-1.55, 0, 0); }
+  if (o.headY) { p.head.rotation.y = o.headY; p.torso.rotation.y += o.headY * 0.25; }
 }

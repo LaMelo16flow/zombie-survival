@@ -7,8 +7,11 @@ import { spawnZombie, zombies, hitZombie } from './zombies.js';
 import { addInteractable } from './interact.js';
 import { heightAt } from './world.js';
 import { findPath, freeSpot } from './nav.js';
+import { animateHuman } from './characters.js';
+import { addFire, removeFire } from './props.js';
+import * as THREE from '../lib/three.module.min.js';
 import { toast, showChoice, showModal, closeModal, showHub, esc } from './ui.js';
-import { installChapters, sideGoal, chaptersInit, chaptersUpdate, scene } from './chapters.js';
+import { installChapters, sideGoal, chaptersInit, chaptersUpdate, scene, cue, seat, clearAngle } from './chapters.js';
 
 /*
   THE LAST BREATH — the story (docs/STORY.md). Prologue, Chapter 1 "The Stranger", Chapter 2 "The Living".
@@ -69,24 +72,90 @@ const BROADCAST = [
   ['', 'Two years later.']
 ];
 let cine = null;
+// the flight: down over Ashford's Main Street (z = 32), lower and lower, while the broadcast plays
+const FLIGHT = [   // [time, camera x, y, z, look x, y, z]
+  [0, -250, 52, 112, -95, 4, 32], [11, -195, 32, 78, -65, 3, 32], [21, -128, 17, 50, -25, 2, 30], [33.4, -52, 10.5, 43, 55, 2.5, 31]];
+const cr = (a, b, c, d, u) => 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u * u * u);
+function flight(t) {
+  let i = 0; while (i < FLIGHT.length - 2 && t > FLIGHT[i + 1][0]) i++;
+  const A = FLIGHT[Math.max(0, i - 1)], B = FLIGHT[i], C = FLIGHT[i + 1], D = FLIGHT[Math.min(FLIGHT.length - 1, i + 2)];
+  const u = Math.min(1, Math.max(0, (t - B[0]) / (C[0] - B[0])));
+  return [1, 2, 3, 4, 5, 6].map(k => cr(A[k], B[k], C[k], D[k], u));
+}
+// what lives in the dead town for the prologue: smoke over burning houses, the Burned in the street, crows. All of it
+// goes when the title comes up (the game's own zombies take over).
+function prologueSet() {
+  const set = { smoke: [], fires: [], dead: [], birds: [] };
+  // soft smoke: round sprites (a radial fade drawn once), each puff its own size, drift and turn
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x2 = c.getContext('2d'), gr = x2.createRadialGradient(32, 32, 2, 32, 32, 31);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.45, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x2.fillStyle = gr; x2.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c);
+  for (const [x, z] of [[-128, -34], [-62, -22], [6, -38], [44, 92], [96, 6], [-150, 120]]) {
+    const y = heightAt(x, z); set.fires.push(addFire(x, y, z, 2.2));
+    const col = { x, y, z, p: [] };
+    for (let i = 0; i < 26; i++) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: i % 3 ? 0x2e2824 : 0x45403a, transparent: true, depthWrite: false, fog: true }));
+      m.userData = { t: i / 26, j: Math.random() * 6.28, s: 0.7 + Math.random() * 0.6, r: (Math.random() - 0.5) * 0.6 }; G.scene.add(m); col.p.push(m); }
+    set.smoke.push(col);
+  }
+  // the Burned: the zombies' own bodies, walked by hand (the zombie system only runs them near you)
+  for (let i = 0; i < 34; i++) {
+    const side = i % 4 === 3, x = side ? [-156, -84, -12, 60][i % 4 === 3 ? (i >> 2) % 4 : 0] + (Math.random() - 0.5) * 4 : -175 + Math.random() * 250, z = side ? 32 + (Math.random() - 0.5) * 70 : 32 + (Math.random() - 0.5) * 9;
+    const zb = spawnZombie(x, z, i % 7 ? 'walker' : 'runner'); if (!zb) continue;
+    const k = zombies.indexOf(zb); if (k >= 0) zombies.splice(k, 1);
+    zb.rot = Math.random() * 6.28; zb.turnT = Math.random() * 3; zb.v = 0.35 + Math.random() * 0.5; zb.stop = Math.random() < 0.3;
+    set.dead.push(zb);
+  }
+  // crows circling over the street
+  const bm = new THREE.MeshBasicMaterial({ color: 0x141210, side: THREE.DoubleSide, fog: true });
+  for (let i = 0; i < 14; i++) {
+    const g = new THREE.Group(), body = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.42), bm); g.add(body);
+    const w = [-1, 1].map(sd => { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.22).translate(0.27 * sd, 0, 0), bm); p.rotation.x = -Math.PI / 2; const h = new THREE.Group(); h.add(p); g.add(h); return h; });
+    g.userData = { w, a: Math.random() * 6.28, r: 14 + Math.random() * 16, h: 26 + Math.random() * 12, sp: 0.35 + Math.random() * 0.25, ph: Math.random() * 6, cx: -95 + Math.random() * 50, cz: 30 + Math.random() * 20 };
+    G.scene.add(g); set.birds.push(g);
+  }
+  return set;
+}
+function prologueLife(set, dt, t) {
+  for (const c of set.smoke) for (const m of c.p) {
+    const u = m.userData, k = (u.t = (u.t + dt * 0.045) % 1);
+    m.position.set(c.x + k * k * 22 + Math.sin(u.j + k * 3) * k * 4, c.y + 1.5 + k * 46, c.z + Math.cos(u.j + k * 2) * k * 5);
+    m.scale.setScalar((4 + k * 24) * u.s); m.material.rotation += u.r * dt; m.material.opacity = 0.85 * Math.min(1, k * 5) * (1 - k) ** 1.3;
+  }
+  for (const zb of set.dead) {
+    if ((zb.turnT -= dt) <= 0) { zb.turnT = 2 + Math.random() * 4; zb.rot += (Math.random() - 0.5) * 1.6; zb.stop = Math.random() < 0.25; }
+    const v = zb.stop ? 0 : zb.v; zb.pos.x += Math.sin(zb.rot) * v * dt; zb.pos.z += Math.cos(zb.rot) * v * dt; zb.pos.y = heightAt(zb.pos.x, zb.pos.z);
+    zb.mesh.rotation.y = zb.rot; zb.mesh.visible = true; animateHuman(zb.mesh, dt, v / 3, { zombie: true });
+  }
+  for (const b of set.birds) { const u = b.userData; u.a += dt * u.sp;
+    b.position.set(u.cx + Math.sin(u.a) * u.r, u.h + Math.sin(u.a * 2) * 1.5, u.cz + Math.cos(u.a) * u.r); b.rotation.y = u.a + Math.PI / 2;
+    const f = Math.sin(t * 9 + u.ph) * 0.7; u.w[0].rotation.z = f; u.w[1].rotation.z = -f; }
+}
+function prologueClear(set) {
+  for (const c of set.smoke) for (const m of c.p) m.removeFromParent();
+  for (const f of set.fires) removeFire(f);
+  for (const zb of set.dead) zb.mesh.removeFromParent();
+  for (const b of set.birds) b.removeFromParent();
+}
 function prologue() {
   G.save.lb.prologue = true;
   G.save.world.weather = { state: 'clear', until: 24 * 2 + 12 }; Object.assign(G.weather || {}, { overcast: 0, fog: 0, ash: 0.15, rain: 0, state: 'clear' });   // a clear (orange) first day
   document.body.classList.add('cine', 'lb-pro');
   let el = document.getElementById('lb-cap'); if (!el) { el = document.createElement('div'); el.id = 'lb-cap'; document.body.appendChild(el); }
-  cine = { t: 0, i: -1, el };
+  cine = { t: 0, i: -1, el, set: prologueSet(), fov0: G.camera.fov };
+  G.camera.fov = 50; G.camera.updateProjectionMatrix();
   let sk = document.getElementById('lb-skip'); if (!sk) { sk = document.createElement('button'); sk.id = 'lb-skip'; sk.className = 'small'; sk.textContent = 'Skip'; document.body.appendChild(sk); }
   sk.hidden = false; sk.onclick = () => { if (cine) { cine.t = 4.2 * BROADCAST.length + 3.2; G.voice?.stopSeq(); } };
 }
 function prologueTick(dt) {
   cine.t += dt; const per = 4.2, i = Math.floor(cine.t / per);
-  // a slow flight over the ruins of Ashford
-  const a = 0.6 + cine.t * 0.025, cam = G.camera;
-  cam.position.set(Math.sin(a) * (170 - cine.t * 2), 60 - cine.t * 0.9, Math.cos(a) * (170 - cine.t * 2)); cam.lookAt(0, 20, 0);
+  // a slow flight down into the ruins of Ashford: the Burned in the street, houses burning, crows overhead
+  const [x, y, z, lx, ly, lz] = flight(Math.min(cine.t, FLIGHT[FLIGHT.length - 1][0])), cam = G.camera, sway = Math.sin(cine.t * 0.5) * 0.4;
+  cam.position.set(x, heightAt(x, z) + y, z + sway); cam.lookAt(lx, heightAt(lx, lz) + ly, lz);
+  prologueLife(cine.set, dt, cine.t);
   if (i !== cine.i && i < BROADCAST.length) { cine.i = i; const [k, t] = BROADCAST[i]; cine.el.innerHTML = `${k ? `<small>${k}</small>` : ''}<span>${t}</span>`; cine.el.className = 'on' + (k ? ' radio' : ''); G.sfx?.ui?.(); G.voice?.say(k ? 'lb_broadcast' : 'lb_narrator', t); }
   if (cine.t > per * BROADCAST.length) {
     cine.el.innerHTML = '<b>THE LAST BREATH</b>'; cine.el.className = 'on title';
-    if (cine.t > per * BROADCAST.length + 4) { cine.el.className = ''; document.getElementById('lb-skip').hidden = true; document.body.classList.remove('cine', 'lb-pro'); cine = null; start('wake'); }
+    if (cine.t > per * BROADCAST.length + 4) { cine.el.className = ''; document.getElementById('lb-skip').hidden = true; document.body.classList.remove('cine', 'lb-pro'); prologueClear(cine.set); G.camera.fov = cine.fov0; G.camera.updateProjectionMatrix(); cine = null; start('wake'); }
   }
 }
 
@@ -99,10 +168,16 @@ const STEPS = {
     start() {
       const s = G.shelterSpot; G.player.pos.set(s.bed.x, heightAt(s.bed.x, s.bed.z) + 0.2, s.bed.z); G.player.camYaw = 0;
       G.airOverride = has('plantFixed') ? 0 : 1; G.save.stats.air = Math.min(G.save.stats.air, 55);
-      scene(shelter(), [
-        { from: [-4.2, 2.7, 5.6], to: [-5.6, 2.2, 4.6], look: [-7.5, 0.6, 3.2], dur: 5, small: 'CHAPTER 1: THE STRANGER', cap: 'Shelter 9. The fans have stopped. Something blinks red down the corridor.' },
-        { from: [3, 2.6, 0.5], to: [0, 2.4, 1.5], look: [-7.5, 0.8, 3.2], dur: 4.5, cap: 'The other cots are empty. You don\'t remember getting here.' }
-      ], () => { G.banner?.('The Stranger', 'CHAPTER 1', 4); toast('An alarm beeps. The air tastes thin. Your <b>Air</b> bar is falling.', 4); });
+      // you're on the first cot, on your back; the red alarm light blinks; you sit up and look round the empty dormitory
+      const sh = shelter(), y0 = heightAt(sh.x, sh.z), red = G.shelterLight, blink = t => { if (red) red.intensity = 2.6 * (Math.sin(t * 5.2) > 0.1 ? 1 : 0.15); };
+      const bed = new G.player.pos.constructor(sh.x - 7.5, y0, sh.z + 4.75), up = { lie: 1, bed: 0.83, cinePose: true };
+      scene(sh, [
+        { from: [-4.2, 2.7, 5.6], to: [-5.6, 2.2, 4.8], look: [-7.5, 0.7, 4.3], dur: 5, small: 'CHAPTER 1: THE STRANGER', cap: 'Shelter 9. The fans have stopped. Something blinks red down the corridor.', act: blink },
+        { from: [-1.2, 1.9, 6.2], to: [-2.6, 1.6, 5.9], look: [-7.5, 0.95, 4.5], dur: 4.5, cap: 'The other cots are empty. You don\'t remember getting here.',
+          act: t => { blink(t + 5); up.lie = Math.max(0, 1 - Math.max(0, t - 0.6) / 1.4); } }
+      ], () => { G.banner?.('The Stranger', 'CHAPTER 1', 4); toast('An alarm beeps. The air tastes thin. Your <b>Air</b> bar is falling.', 4); },
+      { start: s => { s.hold.copy(bed); G.player.rot = 0; G.playerAct = up; const A = G.player.mesh.userData.anim; if (A) A.snap = true; s.wpn = G.player.mesh.userData.parts?.foreR?.userData.weapon; if (s.wpn) s.wpn.visible = false; },
+        end: s => { s.hold.set(sh.x - 7.5, y0 + 0.2, sh.z + 3.2); if (red) red.intensity = 2.2; const A = G.player.mesh.userData.anim; if (A) A.snap = true; if (s.wpn) s.wpn.visible = true; } });
     },
     on: { looted: e => e.id?.startsWith('shelter9') && 'gear', shelter: e => e.what === 'door' ? leaveEarly() : e.what === 'radio' ? (toast('First find something to breathe through. Search the lockers.', 3), null) : null } },
   gear: { goal: 'Find out what happened. Use the radio in the control room.', target: () => ({ x: shelter().x + 6.6, z: shelter().z - 5.6 }),
@@ -143,14 +218,27 @@ const STEPS = {
     tick(dt) { ambushT += dt; const st = G.save.stats; if (ambushT > 18 || st.hp < st.maxHp * 0.55) return 'elias'; } },
   elias: { goal: 'Talk to the stranger.', target: () => live.elias?.pos,
     start() {
-      const p = P(), sp = freeSpot(p.x + 3, p.z + 2, 8, 0.6), n = person('elias', sp.x, sp.z);   // not inside a wall or a cupboard
+      const p = P(), ca = clearAngle(p, 6, 1.0, G.player.rot, 1.2, -0.14), la = ca + 0.55;   // the camera's side, and where he lands (in its view)
+      const sp = freeSpot(p.x + Math.sin(la) * 3, p.z + Math.cos(la) * 3, 6, 0.6), n = person('elias', sp.x, sp.z);   // not inside a wall or a cupboard
       G.save.stats.hp = Math.max(G.save.stats.hp, 25);
-      let k = 0; for (const z of zombies) if (z.alive && dist(z.pos, p) < 30) setTimeout(() => z.alive && hitZombie(z, 9999, n.pos.x, n.pos.z, 6), 300 + (k++) * 280);   // he cuts through them
-      const a = G.player.rot;
+      const near = () => zombies.filter(z => z.alive && dist(z.pos, p) < 30).sort((u, v) => dist(u.pos, p) - dist(v.pos, p));
+      const c = { x: p.x, z: p.z }, wa = clearAngle(p, 10.5, 3.2, ca + 1.2, 0.8, 0.35), lx = sp.x - p.x, lz = sp.z - p.z;
+      let foe = null, close = 0;
+      const fight = (t, s, dt) => {   // he goes through them, the ones closest to you first: run in, one cut, the next
+        if (!n.alive || n.cine?.vy != null || n.cine?.landT > 0.15) return;
+        if (!foe || !foe.alive) { foe = near()[0]; close = 0; }
+        if (!foe) { cue(n, { to: null, swing: 0, face: [c.x, c.z] }); return; }
+        if (dist(n.pos, foe.pos) > 1.6) { cue(n, { to: [foe.pos.x, foe.pos.z], speed: 7.5, swing: 0 }); return; }
+        cue(n, { to: null, face: [foe.pos.x, foe.pos.z] });
+        if (!close) n.attackT = 1;
+        if ((close += dt) > 0.2) { hitZombie(foe, 9999, n.pos.x, n.pos.z, 6); G.sfx?.hit?.(); foe = null; }
+      };
       scene(p, [
-        { from: [Math.sin(a) * 3, 0.6, Math.cos(a) * 3], to: [Math.sin(a) * 4, 0.9, Math.cos(a) * 4], look: [3, 2.4, 2], dur: 3.5, cap: 'Someone drops from the wreck above you.' },
-        { from: [9, 4, -6], to: [6, 3, 8], look: [2, 1, 1], dur: 4.5, cap: 'He goes through them fast and quiet. He\'s done this before.' }
-      ], () => meetElias());
+        { from: [Math.sin(ca) * 6, 0.9, Math.cos(ca) * 6], to: [Math.sin(ca) * 5.2, 1.0, Math.cos(ca) * 5.2], look: [lx * 0.6, 1.6, lz * 0.6], dur: 3.5, cap: 'Someone drops from the wreck above you.',
+          enter: () => { n.rot = Math.atan2(c.x - n.pos.x, c.z - n.pos.z); cue(n, { y: heightAt(n.pos.x, n.pos.z) + 5.5, face: [c.x, c.z] }); },
+          act: (t, s, dt) => { if (t > 0.7 && n.cine?.y != null) cue(n, { y: null, vy: -1 }); if (t > 1.3) fight(t, s, dt); } },
+        { from: [Math.sin(wa) * 10.5, 3.2, Math.cos(wa) * 10.5], to: [Math.sin(wa + 0.35) * 10.5, 3, Math.cos(wa + 0.35) * 10.5], look: [0, 1, 0], dur: 4.5, cap: 'He goes through them fast and quiet. He\'s done this before.', act: fight }
+      ], () => meetElias(), { end: () => { for (const z of near()) hitZombie(z, 9999, n.pos.x, n.pos.z, 6); if (n.cine) n.cine.vy = null; n.pos.y = heightAt(n.pos.x, n.pos.z); } });
     } },
   escort: { goal: 'Follow Elias to Greyhaven.', target: () => live.elias?.pos,
     start() { const n = live.elias; if (n) { n.mode = 'stay'; routeElias(n); } },
@@ -168,9 +256,13 @@ const STEPS = {
       const H = haven(); S().ch = 2;
       person('mara', H.x - 26, H.z + 2); person('ted', H.x - 22, H.z + 6); person('imani', H.x - 22, H.z - 3); person('jun', H.x - 4, H.z - 14);
       if (live.elias) live.elias.home = { x: H.x - 24, z: H.z - 1 };
+      const at = (dx, dz) => [H.x + dx, H.z + dz];
       scene(H, [
-        { from: [-80, 30, -50], to: [-60, 18, -20], look: [0, 3, 0], dur: 5.5, small: 'CHAPTER 2: THE LIVING', cap: 'Greyhaven. Shipping containers stacked into a wall.' },
-        { from: [-40, 3, 6], to: [-34, 2.4, 4], look: [-26, 1.6, 2], dur: 4.5, cap: 'Someone\'s been watching you from the wall since the river road.' }
+        { from: [-80, 30, -50], to: [-60, 18, -20], look: [0, 3, 0], dur: 5.5, small: 'CHAPTER 2: THE LIVING', cap: 'Greyhaven. Shipping containers stacked into a wall.',
+          enter: () => { const m = live.mara; if (m) { m.pos.set(H.x - 4, heightAt(H.x - 4, H.z + 14), H.z + 14); cue(m, { to: at(-1, 21), speed: 1.4 }); } const e = live.elias; if (e) e.pos.set(H.x - 2.6, heightAt(H.x - 2.6, H.z + 26), H.z + 26); } },
+        { from: [4, 1.9, 44], to: [2.5, 1.7, 40], look: [0, 1.5, 27], dur: 4.5, cap: 'Someone\'s been watching you from the wall since the river road.',
+          enter: () => { const gz = H.r * 0.9, m = live.mara; if (m) { m.pos.set(H.x + 0.8, heightAt(H.x + 0.8, H.z + gz - 6), H.z + gz - 6); cue(m, { to: at(0.6, gz - 2.4), speed: 1.2, face: at(2, gz + 14), cross: true }); }
+            const e = live.elias; if (e) { e.pos.set(H.x - 2.6, heightAt(H.x - 2.6, H.z + gz - 4.5), H.z + gz - 4.5); e.rot = 0.2; cue(e, { face: at(1, gz + 14) }); } } }
       ], () => G.banner?.('The Living', 'CHAPTER 2', 4));
     } },
   settle: { goal: 'Earn your air: help two people in Greyhaven.', target: () => { const id = ['imani', 'ted', 'scrubber'].find(j => !S().jobs[j]); return id === 'scrubber' ? G.havenScrubber : live[id]?.pos; },
@@ -180,10 +272,16 @@ const STEPS = {
   warning: { goal: 'Jun is waving you over to the radio.', target: () => live.jun?.pos },
   end2: { goal: 'A run to St. Agnes Hospital is being planned. Rest, gear up, and talk to Elias when you\'re ready.', target: () => live.elias?.pos,
     start() { log('Chapter 2 ends. Elias is planning a run to St. Agnes Hospital.');
-      scene(haven(), [
-        { from: [-10, 9, 22], to: [-4, 6, 14], look: [0, 1.5, 0], dur: 5, small: 'END OF CHAPTER 2', cap: 'That night they argue about air. You can hear it through the wall.' },
-        { from: [-30, 2.2, 3], to: [-27, 1.9, 1.5], look: [-24, 1.2, -1], dur: 5, cap: has('promisedAnna') ? 'Elias sits alone, sharpening his machete. He hasn\'t forgotten your promise.' : 'Elias sits alone, sharpening his machete. He\'s leaving for St. Agnes soon. With or without you.' }
-      ], () => G.banner?.('To be continued', 'END OF CHAPTER 2', 5)); } }
+      const H = haven(), put = (n, dx, dz) => { if (n) n.pos.set(H.x + dx, heightAt(H.x + dx, H.z + dz), H.z + dz); return n; }, at = (dx, dz) => [H.x + dx, H.z + dz];
+      scene(H, [
+        { from: [-10, 9, 22], to: [-4, 6, 14], look: [0, 1.5, 0], dur: 5, small: 'END OF CHAPTER 2', cap: 'That night they argue about air. You can hear it through the wall.',
+          enter: () => {   // Mara and Ted at it, Imani between them with her arms folded, Jun pacing
+            cue(put(live.mara, -1.4, 0.6), { face: at(1.3, 0.8), talk: true, mood: 'angry' }); cue(put(live.ted, 1.3, 0.8), { face: at(-1.4, 0.6), talk: true, mood: 'angry' });
+            cue(put(live.imani, 0, -1.4), { face: at(0, 0.7), cross: true }); cue(put(live.jun, 2.6, -2.2), { to: at(3.2, 1.4), speed: 1.2 }); },
+          act: () => { const j = live.jun; if (j?.cine?.arrived) cue(j, { to: j.pos.z > H.z ? at(2.4, -2.4) : at(3.2, 1.4) }); } },
+        { from: [-30, 2.2, 3], to: [-27, 1.9, 1.5], look: [-24, 1.2, -1], dur: 5, cap: has('promisedAnna') ? 'Elias sits alone, sharpening his machete. He hasn\'t forgotten your promise.' : 'Elias sits alone, sharpening his machete. He\'s leaving for St. Agnes soon. With or without you.',
+          enter: s => { const e = put(live.elias, -24, -1); if (!e) return; e.rot = Math.atan2(-4, 3.5); cue(e, { to: null, face: e.rot, sit: true, sharpen: true }); s.seat = seat(e); } }
+      ], () => G.banner?.('To be continued', 'END OF CHAPTER 2', 5), { end: s => s.seat?.removeFromParent() }); } }
 };
 
 // the blast door before the radio: you can leave, you just miss the radio (and, without the locker, the mask)
