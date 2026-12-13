@@ -1,7 +1,7 @@
 // The Last Breath for Windows: a small Electron window around the browser game.
 // The game files are served from app://game/ so ES modules load like on the web.
 // Saves use the page's localStorage, which Electron keeps on disk in %APPDATA%\The Last Breath.
-const { app, BrowserWindow, protocol, net, Menu, shell } = require('electron');
+const { app, BrowserWindow, protocol, net, Menu, shell, session } = require('electron');
 const path = require('path');
 const { pathToFileURL } = require('url');
 
@@ -12,7 +12,10 @@ app.commandLine.appendSwitch('force_high_performance_gpu');   // on laptops with
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');   // music, voices and sound start without waiting for a click           // older built-in graphics still get WebGL acceleration
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
+  // drop cached files from any older copy of the game (saves and settings are kept)
+  await session.defaultSession.clearCache().catch(() => {});
+  await session.defaultSession.clearStorageData({ storages: ['serviceworkers', 'cachestorage', 'shadercache'] }).catch(() => {});
   protocol.handle('app', req => {
     const rel = decodeURIComponent(new URL(req.url).pathname).replace(/^\/+/, '') || 'index.html';
     const file = path.normalize(path.join(GAME, rel));

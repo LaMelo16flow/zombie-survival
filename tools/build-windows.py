@@ -24,6 +24,9 @@ for f in ('index.html', 'manifest.webmanifest'):
     shutil.copy(f, f'{src}/game')
 for d in ('css', 'js', 'lib', 'icons', 'audio', 'assets'):
     if os.path.isdir(d): shutil.copytree(d, f'{src}/game/{d}')
+# build stamp shown on the title screen, so two copies of the game can be told apart
+stamp = subprocess.run(['git', 'log', '-1', '--format=%h %cs'], capture_output=True, text=True).stdout.strip()
+open(f'{src}/game/build.txt', 'w').write(stamp)
 
 if not os.path.exists(f'{work}/node_modules/.bin/electron-packager') or not os.path.isdir(f'{work}/node_modules/resedit'):
     subprocess.run(['npm', 'install', '--prefix', work, '--no-save', '@electron/packager@18', 'resedit@2', 'pe-library'], check=True)

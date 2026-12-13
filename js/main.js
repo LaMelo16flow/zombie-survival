@@ -49,6 +49,7 @@ import { meleeSystem } from './melee.js';
 
 const canvas = document.getElementById('game');
 document.getElementById('ver').textContent = 'v' + VERSION;
+fetch('build.txt').then(r => r.ok ? r.text() : '').then(t => { if (t && t.length < 40) document.getElementById('ver').textContent = `v${VERSION} (${t.trim()})`; }).catch(() => {});
 
 function initRenderer() {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });   // laptops with two graphics chips use the faster one

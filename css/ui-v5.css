@@ -114,7 +114,7 @@ body.cine #modal.dialog .panel { background: var(--glass2); }
 .kit-tile em { font: 700 12px var(--num); background: transparent; color: var(--txt2); border: 0; transform: none; }
 .kit-tile.empty { opacity: .35; }
 .kit-recipe { opacity: .6; }
-.kit-recipe.ready { opacity: 1; border-color: var(--hair2); box-shadow: inset 2px 0 0 var(--cyan); }
+.kit-recipe.ready { opacity: 1; background: rgba(255,255,255,.08); border-color: var(--hair2); box-shadow: inset 2px 0 0 var(--cyan); }
 .kit-recipe-h b { font: 600 16px var(--ui); }
 .kit-need span { border-radius: 2px; background: transparent; color: var(--ok); font: 600 12px var(--num); letter-spacing: .04em; }
 .kit-need span.no, .kit-need span.st.no { color: var(--red); background: transparent; } .kit-need span.st { color: var(--cyan); background: transparent; }

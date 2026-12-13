@@ -7,6 +7,7 @@
 import * as THREE from '../lib/three.module.min.js';
 import { G } from './state.js';
 import { setGhost } from './player.js';
+import { wallBetween, blockedAt } from './world.js';
 
 let act = null, hiddenT = 0;
 const tgt = new THREE.Vector3();
@@ -45,6 +46,14 @@ export const cinematic = {
       // over the shoulder: a fixed distance from the speaker, to the side of the player's head
       const back = 3.0 - Math.min(t, 8) * 0.07;
       cam.position.set(N.x - dx * back + rx * 1.45, N.y + 1.85, N.z - dz * back + rz * 1.45);
+      // a wall, car or building in the way: try the other shoulder, then closer in, so the camera never ends up inside something
+      if (act.t < 0.05 || (act.chk = (act.chk || 0) + dt) > 0.5) { act.chk = 0;
+        const ok = (px, pz) => !blockedAt(px, pz, 0.25) && !wallBetween(N.x, N.z, px, pz, N.y + 1.6);
+        if (!ok(cam.position.x, cam.position.z)) {
+          const tries = [[-1, back], [1, back * 0.6], [-1, back * 0.6], [1, 1.4], [-1, 1.4]];
+          for (const [sd, bk] of tries) { const s2 = act.side * sd, x = N.x - dx * bk + dz * s2 * 1.2, z = N.z - dz * bk - dx * s2 * 1.2; if (ok(x, z)) { act.side = s2; act.close = bk; break; } }
+        } }
+      if (act.close) cam.position.set(N.x - dx * act.close + dz * act.side * 1.2, N.y + 1.85, N.z - dz * act.close - dx * act.side * 1.2);
       tgt.set(N.x + rx * 0.35, N.y + 1.45, N.z + rz * 0.35);
       cam.lookAt(tgt);
       // if you stand right in front of the lens, you turn see-through for the shot
