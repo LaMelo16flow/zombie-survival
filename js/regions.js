@@ -3,6 +3,7 @@ import { G } from './state.js';
 import { biome } from './world.js';
 import { SOFT_DOT } from './style.js';
 import { buildTown } from './town.js';
+import { buildCountry } from './country.js';
 import { banner } from './ui.js';
 import { ARMOR } from './items.js';
 
@@ -29,7 +30,7 @@ let current = null;
 
 export const regionSystem = {
   init() {
-    buildTown(G.scene); buildSnow(G.scene);
+    buildTown(G.scene, buildCountry); buildSnow(G.scene);
     G.regionFx = { fog: 0, snow: 0, city: 0 };
     G.biomeAt = biome;
   },

@@ -158,7 +158,7 @@ const STEPS = {
       const n = live.elias, p = P(), H = haven();
       if (n) {
         if (!n.route || n.route.i >= n.route.pts.length && dist(n.pos, H) > 50) routeElias(n);
-        if (dist(n.pos, p) > 40) { const x = p.x + 3, z = p.z + 2; n.pos.set(x, heightAt(x, z), z); routeElias(n); }   // you ran off ahead: he catches up and finds a new way
+        if (dist(n.pos, p) > 40) { const f = freeSpot(p.x + 3, p.z + 2, 8, 0.6); n.pos.set(f.x, heightAt(f.x, f.z), f.z); routeElias(n); }   // you ran off ahead: he catches up and finds a new way
       }
       if (dist(p, H) < 45) { if (n) n.route = null; return 'gate'; }
     } },

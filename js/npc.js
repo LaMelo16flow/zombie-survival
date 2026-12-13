@@ -1,7 +1,7 @@
 import { wear, isReal } from './vrm.js';
 import * as THREE from '../lib/three.module.min.js';
 import { G } from './state.js';
-import { heightAt, collide } from './world.js';
+import { heightAt, collide, wallBetween } from './world.js';
 import { makeHuman, animateHuman, giveWeapon, setMood } from './characters.js';
 import { zombies, hitZombie } from './zombies.js';
 import { burst } from './effects.js';
@@ -117,9 +117,12 @@ function nearestZombie(n, range) {
 // What is dangerous around this person? Zombies and attacking animals.
 function threats(n, range) {
   let near = null, nd = range, count = 0, cx = 0, cz = 0;
-  const add = (t, w = 1) => { const d = Math.hypot(t.pos.x - n.pos.x, t.pos.z - n.pos.z); if (d > range) return; count += w; cx += t.pos.x; cz += t.pos.z; if (d < nd) { nd = d; near = t; } };
+  const ign = n.ign || (n.ign = new Map()), now = G.time || 0;
+  const add = (t, w = 1) => { const d = Math.hypot(t.pos.x - n.pos.x, t.pos.z - n.pos.z); if (d > range || (ign.get(t) || 0) > now) return; count += w; cx += t.pos.x; cz += t.pos.z; if (d < nd) { nd = d; near = t; } };
   for (const z of zombies) if (z.alive) add(z, z.k.scale ? 2 : 1);
   for (const a of G.animalList?.() || []) if (a.alive && a.state === 'attack') add(a);
+  // one behind a wall or a fence can't be reached from here: leave it be for a few seconds (houses and yards in town)
+  if (near && nd > 2.2 && wallBetween(n.pos.x, n.pos.z, near.pos.x, near.pos.z, n.pos.y + 0.5)) { ign.set(near, now + 4); return null; }
   return near ? { t: near, d: nd, count, cx: cx / Math.max(1, count), cz: cz / Math.max(1, count) } : null;
 }
 // Somewhere safe to run to: the player for your people, home for everyone else, a faction camp for wanderers.
@@ -253,7 +256,10 @@ export const npcSystem = {
       } else if (n.route && n.route.i < n.route.pts.length) {
         // walking a route (story escorts): waits and looks back when you fall behind
         if (n.route.wait?.(n, dP)) { const a = Math.atan2(P.pos.x - n.pos.x, P.pos.z - n.pos.z); n.rot += Math.atan2(Math.sin(a - n.rot), Math.cos(a - n.rot)) * Math.min(1, dt * 4); }
-        else { const w = n.route.pts[n.route.i]; moveToward(n, w.x, w.z, n.route.speed || 4.2, dt); if (Math.hypot(w.x - n.pos.x, w.z - n.pos.z) < 1.2) n.route.i++; }
+        else { const w = n.route.pts[n.route.i]; moveToward(n, w.x, w.z, n.route.speed || 4.2, dt); if (Math.hypot(w.x - n.pos.x, w.z - n.pos.z) < 1.2) n.route.i++;
+          // caught on a fence post or a car: after a couple of seconds without getting anywhere, find the way again
+          const rs = n.rstuck || (n.rstuck = { x: n.pos.x, z: n.pos.z, t: 0 }); rs.t += dt;
+          if (rs.t > 2.5) { if (Math.hypot(n.pos.x - rs.x, n.pos.z - rs.z) < 0.8) { n.route = null; n.stuckReroutes = (n.stuckReroutes || 0) + 1; } rs.x = n.pos.x; rs.z = n.pos.z; rs.t = 0; } }
         n.home = { x: n.pos.x, z: n.pos.z };
       } else {
         // idle near home, face player when close

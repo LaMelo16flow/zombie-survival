@@ -20,7 +20,9 @@ import { rng } from './util.js';
 import { toast } from './ui.js';
 import { sfx } from './audio.js';
 
-const B = CITY_H;
+let B = CITY_H;   // ground height of what's being built (the town is flat; houses in the country sit on their own levelled spot)
+export const setBase = y => { B = y ?? CITY_H; };
+export const base = () => B;
 
 /* ---------- Photo materials: one texture array, one layer per kind of surface ---------- */
 export const L = { plas: 0, side: 1, brick: 2, roof: 3, woodf: 4, tile: 5, carpet: 6, metal: 7, plank: 8, conc: 9, asph: 10, glass: 11, wood: 12 };
@@ -105,7 +107,7 @@ export function townMat(cut = false) {
 /* ---------- Geometry builder: boxes, triangles and draped strips straight into typed arrays ---------- */
 const _cc = new Map();
 const lin = c => { if (typeof c !== 'number') return c; let v = _cc.get(c); if (!v) { const k = new THREE.Color(c); v = [k.r, k.g, k.b]; _cc.set(c, v); } return v; };
-const K = (l, k = 1) => MEAN[l].map(v => Math.min(1, v * k));   // a photo layer in its own colour (k: lighter or darker)
+export const K = (l, k = 1) => MEAN[l].map(v => Math.min(1, v * k));   // a photo layer in its own colour (k: lighter or darker)
 // faces: normal, then four corners (signs of the half sizes), counter-clockwise seen from outside. Order: +x -x +y -y +z -z
 const FACES = [[1, 0, 0, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1, 1, 1], [-1, 0, 0, -1, -1, -1, -1, -1, 1, -1, 1, 1, -1, 1, -1],
   [0, 1, 0, -1, 1, 1, 1, 1, 1, 1, 1, -1, -1, 1, -1], [0, -1, 0, -1, -1, -1, 1, -1, -1, 1, -1, 1, -1, -1, 1],
@@ -154,6 +156,25 @@ export class Geo {
     let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
     this.need(3, 3); col = lin(col);
     for (const q of p) this.I[this.ni++] = this.vert(q[0], q[1], q[2], nx, ny, nz, col, lay);
+  }
+  // an upright n-sided column centred at (x, y, z), with a lid
+  cyl(x, y, z, r, h, n, col, lay) {
+    col = lin(col); const cx = this.wx(x, z), cz = this.wz(x, z), y0 = this.fy + y - h / 2, y1 = y0 + h, I = () => this.I;
+    for (let i = 0; i < n; i++) {
+      const a0 = i / n * 6.2832, a1 = (i + 1) / n * 6.2832, am = (a0 + a1) / 2, x0 = cx + Math.cos(a0) * r, z0 = cz + Math.sin(a0) * r, x1 = cx + Math.cos(a1) * r, z1 = cz + Math.sin(a1) * r;
+      this.need(7, 9); const s = this.nv, nx = Math.cos(am), nz = Math.sin(am);
+      this.vert(x0, y0, z0, nx, 0, nz, col, lay); this.vert(x1, y0, z1, nx, 0, nz, col, lay); this.vert(x1, y1, z1, nx, 0, nz, col, lay); this.vert(x0, y1, z0, nx, 0, nz, col, lay);
+      const t = this.vert(cx, y1, cz, 0, 1, 0, col, lay), u = this.vert(x0, y1, z0, 0, 1, 0, col, lay), v = this.vert(x1, y1, z1, 0, 1, 0, col, lay);
+      let k = this.ni; const A = I(); A[k++] = s; A[k++] = s + 2; A[k++] = s + 1; A[k++] = s; A[k++] = s + 3; A[k++] = s + 2; A[k++] = t; A[k++] = v; A[k++] = u; this.ni = k;
+    }
+  }
+  // a cone standing on (x, y, z)
+  cone(x, y, z, r, h, n, col, lay) {
+    const cx = this.wx(x, z), cz = this.wz(x, z), Y = this.fy + y, tip = [cx, Y + h, cz];
+    const f = this.frame.bind(this), keep = [this.fx, this.fy, this.fz, this.yaw]; this.frame(0, 0, 0, 0);
+    for (let i = 0; i < n; i++) { const a0 = i / n * 6.2832, a1 = (i + 1) / n * 6.2832;
+      this.tri([cx + Math.cos(a0) * r, Y, cz + Math.sin(a0) * r], tip, [cx + Math.cos(a1) * r, Y, cz + Math.sin(a1) * r], col, lay); }
+    f(...keep);
   }
   // a strip lying on the ground along a world-space line (roads out of town follow the hills); side: curb height
   ribbon(pts, w, yo, col, lay, side = 0) {
@@ -271,18 +292,22 @@ export function planTown() {
 }
 // how big a house is and where it stands on its lot (the first numbers drawn from the lot's seed)
 function houseParams(lot, q = rng(lot.seed)) {
-  const lw = lot.x1 - lot.x0, ld = Math.abs(lot.zf - lot.zbk);
+  const lw = LW(lot), ld = LD(lot);
   const W = Math.min(lw - 4.5, 9 + q() * 4.5), D = Math.min(ld - 8, 8 + q() * 2.5), set = 4 + q() * 2;
   const drive = lw - W >= 7.5 ? (q() < 0.5 ? -1 : 1) : 0, hx = drive ? -drive * (lw / 2 - 1.4 - W / 2) * 0.9 : 0;
   return { W, D, set, hx, drive };
 }
 // lot-local (x across, z toward the street, 0 = the front line) to world
-function local(lot, x, z) { const cx = (lot.x0 + lot.x1) / 2; return lot.face > 0 ? { x: cx + x, z: lot.zf + z } : { x: cx - x, z: lot.zf - z }; }
+export function local(lot, x, z) {
+  if (lot.ox !== undefined) { const c = Math.cos(lot.yaw), sn = Math.sin(lot.yaw); return { x: lot.ox + x * c + z * sn, z: lot.oz - x * sn + z * c }; }   // a lot in the country, turned to face its road
+  const cx = (lot.x0 + lot.x1) / 2; return lot.face > 0 ? { x: cx + x, z: lot.zf + z } : { x: cx - x, z: lot.zf - z };
+}
+const LW = lot => lot.lw ?? lot.x1 - lot.x0, LD = lot => lot.ld ?? Math.abs(lot.zf - lot.zbk), LY = lot => lot.yaw ?? (lot.face > 0 ? 0 : Math.PI);
 export function townTrees() { return planTown().trees; }
 
 /* ---------- Search and loot ---------- */
 const searched = id => { const t = G.save.world.looted[id]; return t !== undefined && G.save.world.day - t < 4; };
-function search(id, x, z, label, loot, r = 1.5) {
+export function search(id, x, z, label, loot, r = 1.5) {
   addInteractable({ x, z, y: B, r, label: () => searched(id) ? 'Already searched' : label, action: () => {
     if (searched(id)) return;
     G.save.world.looted[id] = G.save.world.day;
@@ -317,7 +342,7 @@ const PGEO = {
 };
 const PROPK = { food: 'can_rusted', water: 'plastic_bottle_gallon', meds: 'medical_box', bandage: 'medical_tape', ammo: 'ammo_box', fuel: 'metal_jerrycan', scrap: 'rusted_wheel_rim_01', filter: 'old_gas_mask', cloth: 'cardboard_box_01' };   // PC: Poly Haven models (CC0)
 const PICK = [];   // { k, x, y, z, a, id }
-function pickup(k, x, y, z, a, id) { PICK.push({ k, x, y, z, a, id }); }
+export function pickup(k, x, y, z, a, id) { PICK.push({ k, x, y, z, a, id }); }
 const taken = id => { const t = G.save.world.taken?.[id]; return t !== undefined && G.save.world.day - t < 10; };
 function buildPickups(scene) {
   const M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), zero = new THREE.Vector3(0, 0, 0);
@@ -343,20 +368,20 @@ function buildPickups(scene) {
 }
 
 /* ---------- One building at a time: walls with doors and windows, rooms, furniture ---------- */
-const SIDING = [0xe2dccd, 0xb8c6cf, 0xb2bba0, 0xd9c98f, 0xa8a49a, 0xc9a99b, 0x9fb2b8, 0xcfc2a8, 0x8f9a86, 0xd8cfc0];
-const ROOFC = [0x4a4a4c, 0x5b4c42, 0x6b3f36, 0x505a62, 0x5a5f52, 0x3e3a38];
+export const SIDING = [0xe2dccd, 0xb8c6cf, 0xb2bba0, 0xd9c98f, 0xa8a49a, 0xc9a99b, 0x9fb2b8, 0xcfc2a8, 0x8f9a86, 0xd8cfc0];
+export const ROOFC = [0x4a4a4c, 0x5b4c42, 0x6b3f36, 0x505a62, 0x5a5f52, 0x3e3a38];
 const INWALL = [0xd6ccb4, 0xbac4ab, 0xaebdca, 0xd5bcb2, 0xd8cc9c, 0xb9b8b0, 0xc9b79a, 0xe0d8c8];
-const CARPETC = [0x9a8a72, 0x51607a, 0x7a4c44, 0x5d6b4c, 0x8a8478, 0x6a5a4a];
+export const CARPETC = [0x9a8a72, 0x51607a, 0x7a4c44, 0x5d6b4c, 0x8a8478, 0x6a5a4a];
 const TILEC = [0xd8d4c8, 0xa9b8b6, 0xd4c7a8, 0xc8c8c0];
-const FABRIC = [0x6a5a48, 0x4a5a6a, 0x7a4a3a, 0x5a6a4a, 0x8a7a62, 0x3e3e44];
+export const FABRIC = [0x6a5a48, 0x4a5a6a, 0x7a4a3a, 0x5a6a4a, 0x8a7a62, 0x3e3e44];
 const TRIM = 0xe6e2d8, WALLTOP = [0xc8c0b0, L.plas], WOODC = K(L.wood, 1.15), CONC = 0x9a958c;
-const H = 2.75, TW = 0.2, TI = 0.12;
+export const H = 2.75, TW = 0.2, TI = 0.12;
 export const houses = [];   // { x0, z0, x1, z1, slab } — the roof is cut away while you're inside
 export const windows = [];  // every window: glass that breaks, boards that go up (see 'Doors and windows' below)
 export const DOORS = [];    // every outside door: a leaf that opens and shuts
 
 // A building being built: its geometry, its place in the world, and helpers for colliders in local coordinates.
-class Bld {
+export class Bld {
   constructor(g, gr, x, z, yaw, id, q) { Object.assign(this, { g, gr, x, z, yaw, id, q, n: 0 }); g.frame(x, B, z, yaw); gr.frame(x, B, z, yaw); }
   wx(lx, lz) { return this.g.wx(lx, lz); } wz(lx, lz) { return this.g.wz(lx, lz); }
   sw() { return Math.abs(Math.sin(this.yaw)) > 0.5; }
@@ -381,7 +406,7 @@ class Bld {
 // One straight wall (local coordinates): along 'x' at z = c, or along 'z' at x = c, from a0 to a1, th thick, hh high.
 // fA / fB: the look of the +z (+x) and -z (-x) faces at a position along the wall: [colour, layer].
 // opens: [{ a, b, k: 'door' | 'win', sill, head, v: 'glass' | 'broken' | 'boarded' | 'curtain' }]. out: +1 if the A side is outdoors, -1 if B is, 0 inside.
-function wallRun(bd, along, c, a0, a1, th, hh, fA, fB, opens = [], cuts = [], out = 0, look = {}) {
+export function wallRun(bd, along, c, a0, a1, th, hh, fA, fB, opens = [], cuts = [], out = 0, look = {}) {
   const g = bd.g, P = [...new Set([a0, a1, ...cuts.filter(v => v > a0 + 0.01 && v < a1 - 0.01), ...opens.flatMap(o => [o.a, o.b])])].sort((x, y) => x - y), solid = [];
   const put = (u, v, y, lu, lv, ly, col, lay, o) => along === 'x' ? g.box(u, y, c + v, lu, ly, lv, col, lay, o) : g.box(c + v, y, u, lv, ly, lu, col, lay, o);
   const piece = (p, q, y0, y1) => {
@@ -410,7 +435,7 @@ function wallRun(bd, along, c, a0, a1, th, hh, fA, fB, opens = [], cuts = [], ou
         for (const [hu, lw, dir] of leaves) {
           const hx = along === 'x' ? bd.wx(hu, c) : bd.wx(c, hu), hz = along === 'x' ? bd.wz(hu, c) : bd.wz(c, hu);
           const cy = closedY + (dir < 0 ? Math.PI : 0);
-          DOORS.push({ hx, hz, w: lw, closedY: cy, openY: cy + inward * dir, along: (along === 'x') !== bd.sw() ? 'x' : 'z', col: look.door ?? 0x6a4a3a, id: 'd' + Math.round(hx * 10) + '_' + Math.round(hz * 10),
+          DOORS.push({ hx, hz, by: B, w: lw, closedY: cy, openY: cy + inward * dir, along: (along === 'x') !== bd.sw() ? 'x' : 'z', col: look.door ?? 0x6a4a3a, id: 'd' + Math.round(hx * 10) + '_' + Math.round(hz * 10),
             outY: along === 'x' ? bd.yaw + (s > 0 ? 0 : Math.PI) : bd.yaw + (s > 0 ? Math.PI / 2 : -Math.PI / 2) });
         }
       }
@@ -419,7 +444,7 @@ function wallRun(bd, along, c, a0, a1, th, hh, fA, fB, opens = [], cuts = [], ou
     const cl = bd.wcoll(along, c, o.a, o.b, th, hh);
     const ym = (o.sill + o.head) / 2, hgt = o.head - o.sill, ov = s * (th / 2 + 0.025);
     const wx = along === 'x' ? bd.wx(mid, c) : bd.wx(c, mid), wz = along === 'x' ? bd.wz(mid, c) : bd.wz(c, mid);
-    if (s) windows.push({ x: wx, z: wz, y: B + ym, w, h: hgt, sill: o.sill, th, coll: cl, along: (along === 'x') !== bd.sw() ? 'x' : 'z',
+    if (s) windows.push({ x: wx, z: wz, y: B + ym, by: B, w, h: hgt, sill: o.sill, th, coll: cl, along: (along === 'x') !== bd.sw() ? 'x' : 'z',
       outY: along === 'x' ? bd.yaw + (s > 0 ? 0 : Math.PI) : bd.yaw + (s > 0 ? Math.PI / 2 : -Math.PI / 2), v: o.v, id: 'w' + Math.round(wx * 10) + '_' + Math.round(wz * 10) });
     if (!s) continue;
     for (const e of [o.a - 0.05, o.b + 0.05]) put(e, ov, ym, 0.1, 0.05, hgt + 0.1, tc, L.plas);
@@ -432,7 +457,7 @@ function wallRun(bd, along, c, a0, a1, th, hh, fA, fB, opens = [], cuts = [], ou
 }
 
 /* ---------- Furniture: drawn in its own frame (front toward +z), returns its size and what it holds ---------- */
-const FURN = {
+export const FURN = {
   sofa: (g, c) => { g.box(0, 0.22, 0.03, 2, 0.44, 0.84, c, L.carpet); g.box(0, 0.64, -0.33, 2, 0.5, 0.24, c, L.carpet); for (const x of [-0.92, 0.92]) g.box(x, 0.33, 0.03, 0.2, 0.62, 0.86, c, L.carpet);
     for (const x of [-0.45, 0.45]) g.box(x, 0.49, 0.06, 0.82, 0.12, 0.66, c, L.carpet); return { w: 2.04, d: 0.9, h: 0.6, search: ['Search the sofa', 'sofa'] }; },
   armchair: (g, c) => { g.box(0, 0.22, 0.03, 0.9, 0.44, 0.8, c, L.carpet); g.box(0, 0.62, -0.3, 0.9, 0.5, 0.22, c, L.carpet); for (const x of [-0.38, 0.38]) g.box(x, 0.33, 0.03, 0.16, 0.6, 0.82, c, L.carpet);
@@ -488,7 +513,7 @@ const FURN = {
 
 const DIMS = {}, MEASURE = new Geo();
 // Put a room's furniture against its walls, keeping doorways clear and tall things away from windows.
-function furnish(bd, room, list) {
+export function furnish(bd, room, list) {
   const q = bd.q, inset = 0.16, X0 = room.x0 + inset, X1 = room.x1 - inset, Z0 = room.z0 + inset, Z1 = room.z1 - inset, placed = [];
   const clear = room.clear || [];   // rectangles in front of doorways
   const over = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
@@ -529,11 +554,11 @@ function furnish(bd, room, list) {
   return out;
 }
 
-const pickV = q => { const r = q(); return r < 0.4 ? 'glass' : r < 0.58 ? 'broken' : r < 0.86 ? 'boarded' : 'curtain'; };
-const win = (q, c, w, sill = 0.9, head = 2.1) => ({ a: c - w / 2, b: c + w / 2, k: 'win', sill, head, v: pickV(q) });
-const door = (c, w = 1.5, head = 2.15, step) => ({ a: c - w / 2, b: c + w / 2, k: 'door', head, step });   // wide enough for people to find their way through
+export const pickV = q => { const r = q(); return r < 0.4 ? 'glass' : r < 0.58 ? 'broken' : r < 0.86 ? 'boarded' : 'curtain'; };
+export const win = (q, c, w, sill = 0.9, head = 2.1) => ({ a: c - w / 2, b: c + w / 2, k: 'win', sill, head, v: pickV(q) });
+export const door = (c, w = 1.5, head = 2.15, step) => ({ a: c - w / 2, b: c + w / 2, k: 'door', head, step });   // wide enough for people to find their way through
 // a gable roof over x in [-W/2, W/2], z in [-D/2, D/2], ridge along x, walls hh high; rot: the ridge runs along z instead
-function gable(gr, W, D, hh, pitch, col, ext, ov = 0.45, og = 0.32, turn = false) {
+export function gable(gr, W, D, hh, pitch, col, ext, ov = 0.45, og = 0.32, turn = false) {
   const t = Math.tan(pitch), Hr = hh + D / 2 * t, run = D / 2 + ov, Ls = run / Math.cos(pitch), RL = L.roof + (turn ? 32 : 0);
   for (const s of [1, -1]) {
     gr.box(0, hh + (D / 2 - run / 2) * t + 0.07 / Math.cos(pitch), s * run / 2, W + 2 * og, 0.12, Ls, col, RL, { rx: s * pitch, f: { 3: [0x6a6258, L.plank] } });
@@ -548,8 +573,8 @@ function gable(gr, W, D, hh, pitch, col, ext, ov = 0.45, og = 0.32, turn = false
 }
 
 /* ---------- A house: living room and kitchen at the front, bedrooms and a bathroom at the back ---------- */
-function buildHouse(g, gr, lot) {
-  const q = rng(lot.seed), { W, D, set, hx, drive } = lot.p, lw = lot.x1 - lot.x0, ld = Math.abs(lot.zf - lot.zbk), yaw = lot.face > 0 ? 0 : Math.PI;
+export function buildHouse(g, gr, lot) {
+  const q = rng(lot.seed), { W, D, set, hx, drive } = lot.p, lw = LW(lot), ld = LD(lot), yaw = LY(lot);
   const c = local(lot, hx, -set - D / 2), bd = new Bld(g, gr, c.x, c.z, yaw, 'h' + lot.seed, q);
   const style = q() < 0.2 ? 'brick' : q() < 0.12 ? 'stucco' : 'siding', paint = SIDING[Math.floor(q() * SIDING.length)];
   const EXT = style === 'brick' ? [K(L.brick, 0.85 + q() * 0.35), L.brick] : [paint, style === 'stucco' ? L.plas : L.side];
@@ -661,7 +686,7 @@ function buildHouse(g, gr, lot) {
 }
 
 // a garden shed: corrugated metal, a door toward the house, shelves of tools inside
-function buildShed(g, gr, c, yaw, id, q) {
+export function buildShed(g, gr, c, yaw, id, q) {
   const bd = new Bld(g, gr, c.x, c.z, yaw, id, q), W = 2.8, D = 2.2, h = 2.25, col = [0x7a8478, 0x8a8a84, 0x8a6a54][Math.floor(q() * 3)], E = () => [col, L.metal], I = () => [0x8a8678, L.plank];
   g.box(0, 0.04, 0, W, 0.08, D, 0x8a857c, L.conc, { skip: NOBOT });
   wallRun(bd, 'x', D / 2, -W / 2 - 0.05, W / 2 + 0.05, 0.08, h, E, I, [door(0.3, 1.4, 1.95, false)], [], 1, { trim: 0x5a5a56 });
@@ -676,7 +701,7 @@ function buildShed(g, gr, c, yaw, id, q) {
 // cars: a real covered car on PC, a box car on low graphics
 const CARC = [0x7a2020, 0x204a7a, 0x777777, 0x2f5a2f, 0xb08a20, 0x222222, 0xe8e4e0, 0x5a4a3a];
 let LOWCARS = null;
-function car(x, z, a, q, burnt = false) {
+export function car(x, z, a, q, burnt = false) {
   const ca = Math.abs(Math.cos(a)), sa = Math.abs(Math.sin(a));
   addBox(x, z, 1.85 * ca + 4.4 * sa, 1.85 * sa + 4.4 * ca, B + 1.5);
   if (!LOW_GFX) return addSpot('covered_car', x, z, a, 1, { y: B - heightAt(x, z), roll: (q() - 0.5) * (burnt ? 0.12 : 0.05) });   // PC: abandoned in the road, still under its cover
@@ -690,7 +715,7 @@ function car(x, z, a, q, burnt = false) {
 const SHOPS = { grocery: 'FOOD MART', pharmacy: 'PHARMACY', hardware: 'HARDWARE', diner: 'DINER', bar: 'BAR', clothing: 'CLOTHING', laundry: 'LAUNDROMAT',
   books: 'BOOKS', bank: 'BANK', post: 'POST OFFICE', barber: 'BARBER', pawn: 'PAWN', bakery: 'BAKERY', video: 'VIDEO', gas: 'GAS & GO', motel: 'MOTEL' };
 const SHOPLOOT = { grocery: 'grocery', pharmacy: 'pharmacy', hardware: 'hardware', diner: 'diner', bar: 'bar', clothing: 'clothes', bakery: 'grocery', pawn: 'pawn', gas: 'gas', bank: 'shop' };
-const SIGNS = [];   // { x, y, z, w, h, yaw, text, bg } — one mesh with a lettering texture
+export const SIGNS = [];   // { x, y, z, w, h, yaw, text, bg } — one mesh with a lettering texture
 FURN.gondola = (g, c, q, len = 3) => {   // a free-standing shop shelf, stocked on both sides
   g.box(0, 0.08, 0, len, 0.16, 0.9, 0x5a5e60, L.metal, { skip: NOBOT }); g.box(0, 0.85, 0, len, 1.5, 0.05, 0x8a8e90, L.metal);
   for (const y of [0.55, 1.0, 1.45]) { g.box(0, y, 0, len, 0.03, 0.86, 0x9a9ea0, L.metal); for (const s of [-1, 1]) for (let x = -len / 2 + 0.1; x < len / 2 - 0.1;) { const w = 0.12 + q() * 0.22;
@@ -711,8 +736,8 @@ FURN.crates = (g, c, q) => { for (let k = 0; k < 3; k++) g.box((k - 1) * 0.62 + 
 FURN.barc = g => { g.box(0, 0.52, 0, 3.6, 1.04, 0.6, 0x5a3a24, L.wood, { skip: NOBOT }); g.box(0, 1.06, 0.05, 3.7, 0.05, 0.75, 0x3a2416, L.wood);
   return { w: 3.6, d: 0.7, h: 1.06, top: 1.08, search: ['Search behind the bar', 'bar'] }; };
 
-function buildShop(g, gr, lot, type, opt = {}) {
-  const q = rng(lot.seed), lw = lot.x1 - lot.x0, ld = Math.abs(lot.zf - lot.zbk), yaw = lot.face > 0 ? 0 : Math.PI;
+export function buildShop(g, gr, lot, type, opt = {}) {
+  const q = rng(lot.seed), lw = LW(lot), ld = LD(lot), yaw = LY(lot);
   const W = opt.W || lw - 0.8, D = opt.D || Math.min(15, ld - 4), set = opt.set ?? 1.2, Hs = 3.9, ox = opt.ox || 0;
   const c = local(lot, ox, -set - D / 2), bd = new Bld(g, gr, c.x, c.z, yaw, 's' + lot.seed, q);
   const brick = type !== 'diner' && q() < 0.6, EXT = brick ? [K(L.brick, 0.75 + q() * 0.4), L.brick] : [type === 'diner' ? 0xb8ccc4 : SIDING[Math.floor(q() * SIDING.length)], L.plas];
@@ -771,7 +796,7 @@ function buildShop(g, gr, lot, type, opt = {}) {
 
 /* ---------- Route 4: a gas station, a motel ---------- */
 function buildGas(g, gr, lot) {
-  const q = rng(lot.seed + 1), lw = lot.x1 - lot.x0, ld = Math.abs(lot.zf - lot.zbk), yaw = lot.face > 0 ? 0 : Math.PI;
+  const q = rng(lot.seed + 1), lw = LW(lot), ld = LD(lot), yaw = LY(lot);
   const lc = local(lot, 0, 0), yb = new Bld(g, gr, lc.x, lc.z, yaw, 'gs' + lot.seed, q);
   g.box(0, 0.05, -ld / 2, lw - 0.4, 0.1, ld - 0.4, K(L.asph, 1.15), L.asph, { skip: NOBOT });
   const cz = -5.5, cw = Math.min(lw - 6, 16);
@@ -785,7 +810,7 @@ function buildGas(g, gr, lot) {
   buildShop(g, gr, { ...lot, seed: lot.seed + 7 }, 'gas', { W: Math.min(12, lw - 8), D: 8, set: ld - 9.5, ox: (lw / 2 - 7) * (q() < 0.5 ? -1 : 1) * 0.5 });
 }
 function buildMotel(g, gr, lot) {
-  const q = rng(lot.seed), lw = lot.x1 - lot.x0, ld = Math.abs(lot.zf - lot.zbk), yaw = lot.face > 0 ? 0 : Math.PI;
+  const q = rng(lot.seed), lw = LW(lot), ld = LD(lot), yaw = LY(lot);
   const lc = local(lot, 0, 0); new Bld(g, gr, lc.x, lc.z, yaw, 'mp' + lot.seed, q);
   g.box(0, 0.05, -ld * 0.3, lw - 0.6, 0.1, ld * 0.6, K(L.asph, 1.1), L.asph, { skip: NOBOT });
   const n = Math.floor((lw - 2) / 4.2), RW = 4.2, D = 6.5, z0 = -ld + D / 2 + 0.8, ext = [SIDING[Math.floor(q() * SIDING.length)], L.side];
@@ -814,7 +839,7 @@ function buildMotel(g, gr, lot) {
 FURN.pew = g => { g.box(0, 0.44, 0, 3.0, 0.06, 0.42, K(L.wood, 1.2), L.wood); g.box(0, 0.8, -0.2, 3.0, 0.7, 0.06, K(L.wood, 1.2), L.wood);
   for (const x of [-1.45, 1.45]) g.box(x, 0.45, 0, 0.08, 0.9, 0.5, K(L.wood, 1.1), L.wood, { skip: NOBOT }); return { w: 3.0, d: 0.5, h: 0.9 }; };
 function buildChurch(g, gr, lot) {
-  const q = rng(lot.seed), lw = lot.x1 - lot.x0, ld = Math.abs(lot.zf - lot.zbk), yaw = lot.face > 0 ? 0 : Math.PI;
+  const q = rng(lot.seed), lw = LW(lot), ld = LD(lot), yaw = LY(lot);
   const W = 11, D = Math.min(18, ld - 8), Hc = 5.2, set = 5.5;
   const c = local(lot, 0, -set - D / 2), bd = new Bld(g, gr, c.x, c.z, yaw, 'ch' + lot.seed, q);
   const EXT = [0xd8d2c4, L.side], E = () => EXT, I = () => [0xd8ccb0, L.plas];
@@ -892,7 +917,7 @@ FURN.bigrack = (g, c, q) => { for (const x of [-1.45, 1.45]) for (const z of [-0
   for (const y of [0.15, 1.3, 2.45]) { g.box(0, y, 0, 3.0, 0.08, 1.1, 0xb87a2a, L.metal); for (let k = 0; k < 3; k++) if (q() < 0.7) g.box(-1 + k, y + 0.4, 0, 0.8, 0.7, 0.9, [0x8a6a44, 0x9a9488, 0x5a6a4a][Math.floor(q() * 3)], L.plank); }
   return { w: 3.0, d: 1.1, h: 3.6, tall: true, search: ['Search the racks', 'warehouse'] }; };
 function buildWarehouse(g, gr, lot) {
-  const q = rng(lot.seed), lw = lot.x1 - lot.x0, ld = Math.abs(lot.zf - lot.zbk), yaw = lot.face > 0 ? 0 : Math.PI;
+  const q = rng(lot.seed), lw = LW(lot), ld = LD(lot), yaw = LY(lot);
   const W = Math.min(lw - 3, 32), D = ld - 6, Hw = 6, set = 4.5;
   const c = local(lot, 0, -set - D / 2), bd = new Bld(g, gr, c.x, c.z, yaw, 'wh' + lot.seed, q);
   const col = [0x7a8a94, 0x8a8a84, 0x9a6a54, 0x6a7a6a][Math.floor(q() * 4)], E = () => [col, L.metal], I = () => [0x9a968c, L.metal];
@@ -1033,9 +1058,9 @@ function showBoards(o) {
 }
 function openingColliders(o) {   // what's solid in the opening right now
   for (const c of o.cols || []) removeCollider(c); o.cols = [];
-  const s = o.along === 'x', solidTop = o.kind === 'win' ? B + 2.75 : B + 2.2;
+  const s = o.along === 'x', solidTop = o.kind === 'win' ? o.by + 2.75 : o.by + 2.2;
   const box = top => o.cols.push(addBox(o.cx, o.cz, s ? o.w : 0.2, s ? 0.2 : o.w, top));
-  if (o.kind === 'win') { if (o.st.b > 0 || !o.st.g) box(solidTop); else box(B + o.sill); }   // a broken window still has its sill: climb over it
+  if (o.kind === 'win') { if (o.st.b > 0 || !o.st.g) box(solidTop); else box(o.by + o.sill); }   // a broken window still has its sill: climb over it
   else if (o.st.b > 0 || (!o.st.o && !o.st.x)) box(solidTop);
 }
 function breakGlass(o, quiet) {
@@ -1044,7 +1069,7 @@ function breakGlass(o, quiet) {
 }
 function setDoor(o, open) {
   if (o.st.x) return; o.st.o = open;
-  place(leafIM, o.lslot, o.hx, B, o.hz, open ? o.openY : o.closedY, o.w, 1, 1); openingColliders(o);
+  place(leafIM, o.lslot, o.hx, o.by, o.hz, open ? o.openY : o.closedY, o.w, 1, 1); openingColliders(o);
 }
 function buildOpenings(scene) {
   const ms = WD(), mat = townMat();
@@ -1071,12 +1096,12 @@ function buildOpenings(scene) {
   DOORS.forEach((d, i) => {
     const st = ms[d.id] || { o: true, h: DOOR_HP };
     const cx = d.hx + Math.cos(d.closedY) * d.w / 2, cz = d.hz - Math.sin(d.closedY) * d.w / 2;
-    const o = { kind: 'door', ...d, cx, cz, cy: B + 1.05, th: 0.2, st, lslot: i, bslot: OPENINGS.length };
+    const o = { kind: 'door', ...d, cx, cz, cy: d.by + 1.05, th: 0.2, st, lslot: i, bslot: OPENINGS.length };
     OPENINGS.push(o); o.cols = [];
     leafIM.setColorAt(i, tint.set(d.col));
-    if (st.x) hide(leafIM, i); else place(leafIM, i, d.hx, B, d.hz, st.o ? d.openY : d.closedY, d.w, 1, 1);
+    if (st.x) hide(leafIM, i); else place(leafIM, i, d.hx, d.by, d.hz, st.o ? d.openY : d.closedY, d.w, 1, 1);
     openingColliders(o); showBoards(o);
-    addInteractable({ x: cx, z: cz, y: B, r: 1.5, enabled: () => !st.x && !(st.b > 0), label: () => st.o ? 'Close the door' : 'Open the door',
+    addInteractable({ x: cx, z: cz, y: d.by, r: 1.5, enabled: () => !st.x && !(st.b > 0), label: () => st.o ? 'Close the door' : 'Open the door',
       action: () => { setDoor(o, !st.o); ms[d.id] = st; (st.o ? G.sfx?.doorOpen : G.sfx?.doorShut)?.(cx, cz); } });
   });
   for (let i = DOORS.length + wins.length; i < n; i++) hide(boardIM, i);
@@ -1139,7 +1164,7 @@ function townInside(P) {
   }
   return !!h;
 }
-export function buildTown(scene) {
+export function buildTown(scene, more) {
   const t0 = performance.now(), plan = planTown(), byBlock = new Map();
   const geo = b => byBlock.get(b) || byBlock.set(b, { g: new Geo(), gr: new Geo() }).get(b);
   const shops = ['grocery', 'pharmacy', 'hardware', 'diner', 'bar', 'clothing', 'laundry', 'books', 'bank', 'post', 'barber', 'pawn', 'bakery', 'video', 'hardware', 'grocery', 'bar', 'clothing', 'pharmacy', 'books'];
@@ -1165,6 +1190,7 @@ export function buildTown(scene) {
     const m = gg.mesh(mat); scene.add(m); const bs = m.geometry.boundingSphere; addCullable(m, bs.center.x, bs.center.z, bs.radius, 330);
   }
   const sg = new Geo(); buildStreets(sg, plan, rng(77)); verts += sg.nv; scene.add(sg.mesh(main));
+  more?.(scene);   // the countryside, built with the same pieces (country.js)
   if (LOWCARS) scene.add(LOWCARS.mesh(main));
   buildSigns(scene); buildPickups(scene); buildOpenings(scene);
   G.hitWorld = hitWorld;

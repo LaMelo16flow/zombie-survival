@@ -91,7 +91,9 @@ const LOOT = {
   storage:   { scrap: [1, 2, 0.45], wood: [1, 2, 0.4], cloth: [1, 2, 0.3], food: [1, 1, 0.2], water: [1, 1, 0.2] },
   warehouse: { scrap: [1, 3, 0.55], metal: [1, 2, 0.35], wood: [1, 3, 0.5], rope: [1, 1, 0.3], fuel: [1, 1, 0.25] },
   church:    { cloth: [1, 2, 0.45], water: [1, 2, 0.35], food: [1, 1, 0.25], meds: [1, 1, 0.15] },
-  motel:     { cloth: [1, 1, 0.3], ammo: [1, 2, 0.15], water: [1, 1, 0.2] }
+  motel:     { cloth: [1, 1, 0.3], ammo: [1, 2, 0.15], water: [1, 1, 0.2] },
+  campsite:  { food: [1, 2, 0.5], water: [1, 2, 0.5], cloth: [1, 1, 0.4], ammo: [1, 3, 0.25], meds: [1, 1, 0.15], rope: [1, 1, 0.3], filter: [1, 1, 0.08] },
+  truck:     { food: [1, 3, 0.45], water: [1, 3, 0.45], scrap: [1, 3, 0.5], fuel: [1, 1, 0.3], cloth: [1, 2, 0.3], meds: [1, 1, 0.12] }
 };
 
 const mats = {};

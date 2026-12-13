@@ -422,6 +422,22 @@ export const nearGrass = {
     this.mesh.count = n; this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor.needsUpdate = true;
   }
 };
+// a dead tree's crown: the trunk carries on up, five limbs fork off it, each with two twigs (tapered 5-sided tubes)
+function deadBranches() {
+  const r = rng(SEED + 31), parts = [], up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(), d = new THREE.Vector3();
+  const seg = (a, b, r0, r1) => { d.subVectors(b, a); const len = d.length(); q.setFromUnitVectors(up, d.normalize());
+    parts.push(new THREE.CylinderGeometry(r1, r0, len, 5, 1, true).translate(0, len / 2, 0).applyQuaternion(q).translate(a.x, a.y, a.z)); };
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  seg(V(0, 3.1, 0), V(0.12, 6.0, -0.06), 0.19, 0.05);
+  for (let i = 0; i < 5; i++) {
+    const az = i * 2.4 + r() * 0.5, el = 0.55 + r() * 0.4, len = 1.7 + r() * 1.1, y = 2.7 + i * 0.55 + r() * 0.2;
+    const a = V(Math.cos(az) * 0.08, y, Math.sin(az) * 0.08), dir = V(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)), b = a.clone().addScaledVector(dir, len);
+    seg(a, b, 0.1, 0.03);
+    for (const t of [0.5, 0.82]) { const s0 = a.clone().lerp(b, t), az2 = az + (r() - 0.5) * 1.4, el2 = el + 0.25 + r() * 0.35, l2 = (0.7 + r() * 0.6) * (1.2 - t * 0.4);
+      seg(s0, s0.clone().add(V(Math.cos(az2) * Math.cos(el2) * l2, Math.sin(el2) * l2, Math.sin(az2) * Math.cos(el2) * l2)), 0.04, 0.012); }
+  }
+  return merge(parts);
+}
 export function buildForest(scene, avoid = () => false, extra = []) {
   nearGrass.init(scene, avoid);
   const r = rng(SEED + 7);
@@ -440,10 +456,8 @@ export function buildForest(scene, avoid = () => false, extra = []) {
   const pineGeo = shade(merge([
     jaggedCone(2.4, 3.2, 3.2, 10, 1), jaggedCone(1.95, 2.8, 4.7, 9, 2), jaggedCone(1.45, 2.4, 6.0, 8, 3), jaggedCone(0.9, 1.9, 7.2, 7, 4)
   ]), 0.5, 1.12, 1.4, 8.2, 0.07, 7);
-  const roundGeo = shade(merge([
-    lumpy(2.2, 0, 4.7, 0, 1.3, 9, 6), lumpy(1.65, 1.55, 4.1, 0.5, 2.1, 7, 5), lumpy(1.6, -1.35, 4.3, -0.55, 3.7, 7, 5),
-    lumpy(1.5, 0.25, 6.0, 0.3, 4.4, 7, 5), lumpy(1.35, -0.3, 4.0, 1.45, 5.9, 7, 5)
-  ]), 0.52, 1.1, 2.6, 7.4, 0.08, 9);
+  // THE LAST BREATH: the broadleaf trees died with the air — bare branches instead of round green crowns
+  const roundGeo = shade(deadBranches(), 0.55, 1.05, 2.4, 7.2, 0.06, 9);
   const N = 2600;
   const trunks = new THREE.InstancedMesh(trunkGeo, toon(0x7a5236, { vertexColors: true }), N * 2);
   const pines = new THREE.InstancedMesh(pineGeo, windMaterial(toon(0xffffff, { unique: true, vertexColors: true }), 2.5, 0.028), N);
@@ -454,7 +468,7 @@ export function buildForest(scene, avoid = () => false, extra = []) {
     const h = heightAt(t.x, t.z), sc = 0.7 + r2() * 0.45, pine = r2() < 0.2;
     q.setFromAxisAngle(up, r2() * 6.28); m.compose(p.set(t.x, h - 0.2, t.z), q, s.set(sc, sc, sc));
     if (pine) { pines.setMatrixAt(np, m); pines.setColorAt(np++, c.setHSL(0.07, 0.12, 0.13 + r2() * 0.06)); }
-    else { rounds.setMatrixAt(nr, m); rounds.setColorAt(nr++, c.setHSL(0.08 + r2() * 0.05, 0.28, 0.3 + r2() * 0.1)); }
+    else { rounds.setMatrixAt(nr, m); rounds.setColorAt(nr++, c.setHSL(0.07 + r2() * 0.03, 0.14, 0.3 + r2() * 0.1)); }
     trunks.setMatrixAt(nt++, m);
     spots.tree.push({ x: t.x, z: t.z, i: spots.tree.length, sc, coll: addCircle(t.x, t.z, 0.5 * sc), trunk: nt - 1, crown: pine ? np - 1 : nr - 1, pine });
   }
@@ -470,7 +484,7 @@ export function buildForest(scene, avoid = () => false, extra = []) {
     m.compose(p.set(x, h - 0.2, z), q, s.set(sc, sc, sc));
     const pine = h > 22 || bm.snow > 0.4 || r() < 0.45;
     if (pine && np < N) { pines.setMatrixAt(np, m); pines.setColorAt(np++, r() < 0.5 ? c.setHSL(0.07, 0.12, 0.13 + r() * 0.06) : c.setHSL(0.09 + r() * 0.03, 0.3, 0.26 + r() * 0.08)); }   // burnt or dead brown needles
-    else if (!pine && nr < N) { rounds.setMatrixAt(nr, m); rounds.setColorAt(nr++, c.setHSL(0.08 + r() * 0.05, 0.28, 0.3 + r() * 0.1)); }
+    else if (!pine && nr < N) { rounds.setMatrixAt(nr, m); rounds.setColorAt(nr++, c.setHSL(0.07 + r() * 0.03, 0.14, 0.3 + r() * 0.1)); }
     else continue;
     trunks.setMatrixAt(nt++, m);
     spots.tree.push({ x, z, i: spots.tree.length, sc, coll: addCircle(x, z, 0.5 * sc), trunk: nt - 1, crown: pine ? np - 1 : nr - 1, pine });

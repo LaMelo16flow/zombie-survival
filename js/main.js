@@ -9,6 +9,7 @@ import { tutorialSystem } from './tutorial.js';
 import { initInstall } from './install.js';
 import { regionSystem } from './regions.js';
 import { townTrees } from './town.js';
+import { registerCountryFlats, countryAvoid, countryTrees } from './country.js';
 import { initView } from './view.js';
 import { combatSystem } from './combat.js';
 import { defenseSystem } from './defenses.js';
@@ -95,9 +96,9 @@ function initRenderer() {
 }
 
 function buildWorld() {
-  registerFlats();
+  registerFlats(); registerCountryFlats();
   buildTerrain(G.scene);
-  buildForest(G.scene, (x, z) => nearLocation(x, z, 6), townTrees());
+  buildForest(G.scene, (x, z) => nearLocation(x, z, 6) || countryAvoid(x, z), [...townTrees(), ...countryTrees()]);
   buildLocations(G.scene);
 }
 
