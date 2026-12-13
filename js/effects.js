@@ -16,7 +16,10 @@ function starGeo() {
   return new THREE.ShapeGeometry(sh);
 }
 
+// effects right in front of the camera fill the screen (a cut-scene camera can stand in the middle of a fight): skip them
+const nearLens = (x, y, z, r2) => { const c = G.camera?.position; return !!c && (c.x - x) ** 2 + (c.y - y) ** 2 + (c.z - z) ** 2 < r2; };
 export function burst(x, y, z, color, n = 8, speed = 4, size = 0.12) {
+  if (nearLens(x, y, z, 12)) return;
   for (let i = 0; i < n; i++) {
     if (pool.length >= MAX) pool.shift();
     const a = Math.random() * Math.PI * 2, up = Math.random();
@@ -25,6 +28,7 @@ export function burst(x, y, z, color, n = 8, speed = 4, size = 0.12) {
   }
 }
 export function impact(x, y, z, color = 0xffffff, size = 0.6) {
+  if (nearLens(x, y, z, 12)) return;
   const st = stars.find(t => t.t >= t.max); if (!st) return;
   st.mesh.position.set(x, y, z); st.mesh.material.color.set(color); st.t = 0; st.size = size; st.mesh.visible = true;
   st.mesh.rotation.z = Math.random() * 6;
@@ -33,6 +37,7 @@ export function impact(x, y, z, color = 0xffffff, size = 0.6) {
 const PMAX = 160, puffs = [];       // {x,y,z,vx,vy,vz,life,max,size,color}
 let puffMesh, decals = [], rings, ringPool = [];
 export function puff(x, y, z, color = 0xd9ccb0, n = 5, size = 0.35, spread = 1.2) {
+  if (nearLens(x, y, z, 16)) return;
   for (let i = 0; i < n; i++) {
     if (puffs.length >= PMAX) puffs.shift();
     const a = Math.random() * 6.283, sp = spread * (0.4 + Math.random() * 0.8);
@@ -62,6 +67,7 @@ function splatGeo() {   // an irregular splat
 // a ring that sweeps out across the ground (screamer's scream, bash impacts)
 const waves = [];
 export function shockwave(x, y, z, color = 0xffffff, R = 12, dur = 0.7) {
+  if (document.body.classList.contains('cine')) return;   // a cut-scene camera would sit inside the ring: the whole frame washes out
   let w = waves.find(o => o.t >= o.dur); if (!w) return;
   w.mesh.position.set(x, y + 0.15, z); w.mesh.material.color.set(color); w.R = R; w.dur = dur; w.t = 0; w.mesh.visible = true;
 }

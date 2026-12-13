@@ -154,7 +154,7 @@ export function hitZombie(zb, dmg, fromX, fromZ, knock = 4, o = {}) {
   if (dmg > poise) { zb.stagger = Math.max(zb.stagger || 0, Math.min(0.7, 0.2 + dmg / 120)); zb.atkCd = Math.max(zb.atkCd, 0.45); }
   if (dmg >= 45) G.hitstop = Math.max(G.hitstop || 0, 0.05);
   const hy = zb.pos.y + 1.2 * (zb.k.scale || 1);
-  burst(zb.pos.x, hy, zb.pos.z, 0x7a0f14, 6, 3.5); damageNumber(zb.pos.x, hy + 0.5, zb.pos.z, dmg, dmg >= 50); impact(zb.pos.x, hy, zb.pos.z, 0xffffff, 0.5 + dmg / 80);
+  burst(zb.pos.x, hy, zb.pos.z, 0x7a0f14, 6, 3.5); damageNumber(zb.pos.x, hy + 0.5, zb.pos.z, dmg, dmg >= 50); impact(zb.pos.x, hy, zb.pos.z, 0xffffff, Math.min(2.2, 0.5 + dmg / 80));   // (a 9999 hit made a star bigger than the screen)
   const dx = zb.pos.x - fromX, dz = zb.pos.z - fromZ, l = Math.hypot(dx, dz) || 1;
   zb.kx = dx / l * knock; zb.kz = dz / l * knock;
   zb.state = 'chase';

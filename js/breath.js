@@ -231,14 +231,14 @@ const STEPS = {
         if (dist(n.pos, foe.pos) > 1.6) { cue(n, { to: [foe.pos.x, foe.pos.z], speed: 7.5, swing: 0 }); return; }
         cue(n, { to: null, face: [foe.pos.x, foe.pos.z] });
         if (!close) n.attackT = 1;
-        if ((close += dt) > 0.2) { hitZombie(foe, 9999, n.pos.x, n.pos.z, 6); G.sfx?.hit?.(); foe = null; }
+        if ((close += dt) > 0.2) { hitZombie(foe, foe.hp + 1, n.pos.x, n.pos.z, 6); G.sfx?.hit?.(); foe = null; }
       };
       scene(p, [
         { from: [Math.sin(ca) * 6, 0.9, Math.cos(ca) * 6], to: [Math.sin(ca) * 5.2, 1.0, Math.cos(ca) * 5.2], look: [lx * 0.6, 1.6, lz * 0.6], dur: 3.5, cap: 'Someone drops from the wreck above you.',
           enter: () => { n.rot = Math.atan2(c.x - n.pos.x, c.z - n.pos.z); cue(n, { y: heightAt(n.pos.x, n.pos.z) + 5.5, face: [c.x, c.z] }); },
           act: (t, s, dt) => { if (t > 0.7 && n.cine?.y != null) cue(n, { y: null, vy: -1 }); if (t > 1.3) fight(t, s, dt); } },
         { from: [Math.sin(wa) * 10.5, 3.2, Math.cos(wa) * 10.5], to: [Math.sin(wa + 0.35) * 10.5, 3, Math.cos(wa + 0.35) * 10.5], look: [0, 1, 0], dur: 4.5, cap: 'He goes through them fast and quiet. He\'s done this before.', act: fight }
-      ], () => meetElias(), { end: () => { for (const z of near()) hitZombie(z, 9999, n.pos.x, n.pos.z, 6); if (n.cine) n.cine.vy = null; n.pos.y = heightAt(n.pos.x, n.pos.z); } });
+      ], () => meetElias(), { end: () => { for (const z of near()) hitZombie(z, z.hp + 1, n.pos.x, n.pos.z, 6); if (n.cine) n.cine.vy = null; n.pos.y = heightAt(n.pos.x, n.pos.z); } });
     } },
   escort: { goal: 'Follow Elias to Greyhaven.', target: () => live.elias?.pos,
     start() { const n = live.elias; if (n) { n.mode = 'stay'; routeElias(n); } },

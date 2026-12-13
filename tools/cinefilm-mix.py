@@ -70,7 +70,7 @@ for s in scenes:   # the ambience bed; the prologue's film runs on into the shel
     for i, (st, a) in enumerate(segs):
         end = segs[i + 1][0] if i + 1 < len(segs) else s['t'] + s['dur']
         add(os.path.join(root, 'audio/sfx', a + '.ogg'), st, 0.32, max(0.1, end - st), 0.4, 0.5, loop=True)
-graph = ';'.join(mix) + ';' + ''.join(f'[a{i + 1}]' for i in range(len(mix))) + f'amix=inputs={len(mix)}:normalize=0:dropout_transition=0,alimiter=limit=0.9,atrim=0:{total:.3f}[out]'
+graph = ';'.join(mix) + ';' + ''.join(f'[a{i + 1}]' for i in range(len(mix))) + f'amix=inputs={len(mix)}:normalize=0:dropout_transition=0,loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000,atrim=0:{total:.3f}[out]'
 run(['ffmpeg', '-y', '-v', 'error', '-i', video] + ins + ['-filter_complex', graph, '-map', '0:v', '-map', '[out]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', out + '.tmp.mp4'])
 os.rename(out + '.tmp.mp4', out)
 print(f'{out}: {total:.1f} s, {len(scenes)} scenes')
