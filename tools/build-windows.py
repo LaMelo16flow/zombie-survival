@@ -8,7 +8,6 @@ ELECTRON = '45.6.1'   # Electron release the app ships with
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(root)
 ver = re.search(r"VERSION = '([^']+)'", open('js/state.js').read()).group(1)
-subprocess.run(['python3', 'tools-make-sw.py'], check=True)
 
 work = 'dist/winbuild'
 src = f'{work}/app'
@@ -20,7 +19,7 @@ pkg = json.load(open(f'{src}/package.json'))
 pkg['version'] = ver + '.0' * (2 - ver.count('.'))          # Electron wants x.y.z
 json.dump(pkg, open(f'{src}/package.json', 'w'), indent=2)
 os.makedirs(f'{src}/game')
-for f in ('index.html', 'manifest.webmanifest'):
+for f in ('index.html',):
     shutil.copy(f, f'{src}/game')
 for d in ('css', 'js', 'lib', 'icons', 'audio', 'assets'):
     if os.path.isdir(d): shutil.copytree(d, f'{src}/game/{d}')

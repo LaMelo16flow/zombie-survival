@@ -1,15 +1,13 @@
-# Dead Ground — 3D Zombie Survival
+# THE LAST BREATH — 3D survival game for PC
 
-An open-world zombie survival game that runs in the browser (PC and iPhone), built with Three.js.
-Every decision changes where the story goes. Create your own faction, recruit survivors, explore.
+A story-driven survival game for Windows PCs, built with Three.js and Electron. The air is failing, the Burned
+are everywhere, and every choice changes where the story goes.
 
-**Play:** Dead Ground is moving to itch.io (page coming soon). To build the upload: `python3 tools/build-itch.py` → `dist/deadground-<version>-itch.zip`, uploaded as an HTML game played in the browser.
+**Play (Windows):** `python3 tools/build-windows.py` → `dist/LastBreath-<version>-windows.zip`. Unzip it into an empty folder and run `LastBreath.exe`; saves stay on the computer. A fresh build of the work-in-progress branch is published on every push as the `preview` release on GitHub.
 
-**Windows:** `python3 tools/build-windows.py` → `dist/DeadGround-<version>-windows.zip`. Unzip it and run `DeadGround.exe`; saves stay on the computer.
+**Graphics:** Settings → Graphics has Low, Medium, High and Ultra. Auto picks a level from the graphics card (Ultra on gaming cards).
 
-**Install on iPhone:** open the game in Safari → Share → **Add to Home Screen**. It runs full screen and works offline after the first load (where the host allows it). (On Android/desktop Chrome, use the **Install the app** button on the title screen.)
-
-**Developers:** after adding or renaming game files, run `python3 tools-make-sw.py` so the offline cache includes them (the cache name follows the version in `js/state.js`). Before every push, run the automated playtest: `node tools/playtest.mjs` (instructions at the top of the file).
+**Developers:** before every push, run the automated tests (instructions at the top of each file): `node tools/playtest.mjs`, `node tools/storytest.mjs`, `node tools/storytest34.mjs`, and the bot that plays like a player, `node tools/autoplay.mjs` (story) and `MISSIONS=1 node tools/autoplay.mjs` (side missions).
 
 ## Controls
 | | PC | iPhone |
