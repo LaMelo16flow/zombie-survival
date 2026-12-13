@@ -367,7 +367,7 @@ function bladeGeo(h, w, lean, rot) {
   for (let i = 0; i < p.count; i++) { const t = (p.getY(i) + h / 2) / h; p.setXYZ(i, p.getX(i) * (1 - t * 0.92), t * h, t * t * lean); }
   g.computeVertexNormals(); g.rotateY(rot); return shade(g, 0.5, 1.18, 0, h, 0, 1);
 }
-const TUFT = merge([bladeGeo(0.5, 0.11, 0.16, 0), bladeGeo(0.4, 0.1, 0.2, 1.6), bladeGeo(0.56, 0.1, 0.14, 3.2), bladeGeo(0.36, 0.1, 0.22, 4.7)]);
+const TUFT = merge([bladeGeo(0.5, 0.05, 0.16, 0), bladeGeo(0.4, 0.045, 0.2, 1.6), bladeGeo(0.56, 0.045, 0.14, 3.2), bladeGeo(0.36, 0.05, 0.22, 4.7), bladeGeo(0.44, 0.04, 0.26, 2.4), bladeGeo(0.3, 0.04, 0.3, 5.5)]);   // thin, many blades
 
 /* Dense grass around the player: a grid of 6 m cells that follows you. Each cell's tufts are worked out
    once and cached; only the new row is computed when you cross a cell edge. Tufts fade out toward the
@@ -399,7 +399,7 @@ export const nearGrass = {
       if (fbm(x / 14, z / 14, 61, 2) < 0.46) continue;                    // bare patches between clumps
       const sc = 0.55 + r() * 0.6; q.setFromAxisAngle(up, r() * 6.28);
       m.compose(p.set(x, h - 0.04, z), q, s.set(sc, sc * (0.8 + r() * 0.5), sc)); mats.push(...m.elements);
-      col.setHSL(0.1 + r() * 0.05, 0.3 + r() * 0.15, 0.34 + r() * 0.12); cols.push(col.r, col.g, col.b);
+      col.setHSL(0.09 + r() * 0.04, 0.22 + r() * 0.12, 0.2 + r() * 0.1); cols.push(col.r, col.g, col.b);   // dead, ash-dusted grass
     }
     c = { m: new Float32Array(mats), c: new Float32Array(cols) };
     if (this.cache.size > 600) this.cache.clear();
@@ -503,7 +503,7 @@ export function buildForest(scene, avoid = () => false) {
     const sc = 0.7 + r() * 0.9;
     q.setFromAxisAngle(up, r() * 6.28);
     m.compose(p.set(x, h, z), q, s.set(sc, sc, sc));
-    grass.setMatrixAt(g, m); grass.setColorAt(g++, c.setHSL(0.1 + r() * 0.04, 0.32 + r() * 0.12, 0.34 + r() * 0.12));   // dry, dead grass
+    grass.setMatrixAt(g, m); grass.setColorAt(g++, c.setHSL(0.09 + r() * 0.04, 0.22 + r() * 0.12, 0.2 + r() * 0.1));   // dry, dead grass
     if (f < 3000 && r() < 0) { m.compose(p.set(x + 0.3, h, z + 0.2), q, s.set(1, 1, 1)); flowers.setMatrixAt(f, m); flowers.setColorAt(f++, c.set(PETALS[Math.floor(r() * PETALS.length)])); }
   }
   grass.count = g; flowers.count = f;

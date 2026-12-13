@@ -16,13 +16,26 @@ const gradient = (() => {
   t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true;
   return t;
 })();
+// Low graphics keeps cheap Lambert shading; everything else gets physically based materials (light from the sky
+// map, normal and roughness maps). Decided once at start from the saved setting, or from the graphics chip on Auto.
+export const LOW_GFX = (() => {
+  let q = 'auto'; try { q = JSON.parse(localStorage.getItem('deadground.settings') || '{}').quality || 'auto'; } catch {}
+  if (q !== 'auto') return q === 'low';
+  try { const gl = document.createElement('canvas').getContext('webgl2'), ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)).toLowerCase();
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return /swiftshader|llvmpipe|software|basic render|(^|[^u])hd graphics|gma /.test(name); } catch { return false; }
+})();
 const cache = new Map();
 export function toon(color = 0xffffff, opts = {}) {
   const key = color + JSON.stringify(opts);
   if (!opts.unique && cache.has(key)) return cache.get(key);
   const { unique, ...rest } = opts;
   // THE LAST BREATH: smooth (Lambert) shading instead of cel bands, so the world matches the realistic people
-  const m = new THREE.MeshLambertMaterial({ color, ...rest });
+  const plain = !rest.map && !rest.transparent && !rest.emissive && !rest.vertexColors && !opts.clean;
+  const m = LOW_GFX ? new THREE.MeshLambertMaterial({ color, ...rest })
+    : plain ? grimyPBR(color, rest)                                     // weathered: grime, bumps, a muted colour
+    : new THREE.MeshStandardMaterial({ color, roughness: 0.88, metalness: 0, ...rest });
   if (!opts.unique) cache.set(key, m);
   return m;
 }
@@ -52,8 +65,17 @@ export function realTex(name, rep = true) {
   if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   return t;
 }
-const SURF = { tGrass: { value: realTex('grass') }, tDirt: { value: realTex('dirt') }, tAsph: { value: realTex('asphalt') }, tDust: { value: realTex('dust') }, tConc: { value: realTex('concrete') } };
+function pbrTex(name, srgb) {   // Poly Haven CC0 photo materials (assets/tex/pbr): colour, and normal xy + roughness packed in one file
+  const t = TL.load(`assets/tex/pbr/${name}.webp`);
+  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+const SURF = LOW_GFX
+  ? { tGrass: { value: realTex('grass') }, tDirt: { value: realTex('dirt') }, tAsph: { value: realTex('asphalt') }, tDust: { value: realTex('dust') }, tConc: { value: realTex('concrete') } }
+  : { tGrass: { value: pbrTex('ash', true) }, tDirt: { value: pbrTex('dirt', true) }, tAsph: { value: pbrTex('asphalt', true) }, tDust: { value: pbrTex('hardpan', true) }, tConc: { value: pbrTex('concrete', true) },
+      nGrass: { value: pbrTex('ash_nr') }, nDirt: { value: pbrTex('dirt_nr') }, nAsph: { value: pbrTex('asphalt_nr') }, nDust: { value: pbrTex('hardpan_nr') }, nConc: { value: pbrTex('concrete_nr') } };
 export function grimy(color) {   // with a colour: a plain coloured surface with the same grime
+  if (!LOW_GFX) return grimyPBR(color);
   const m = new THREE.MeshLambertMaterial(color === undefined ? { vertexColors: true } : { color });
   m.onBeforeCompile = sh => {
     sh.uniforms.tConc = SURF.tConc;
@@ -70,7 +92,34 @@ export function grimy(color) {   // with a colour: a plain coloured surface with
   return m;
 }
 
+// PC: the same weathered concrete, projected from three sides, now with its bumps (normal map) and how rough it is
+function grimyPBR(color, extra = {}) {
+  const m = new THREE.MeshStandardMaterial(color === undefined ? { vertexColors: true, roughness: 1, metalness: 0, ...extra } : { color, roughness: 1, metalness: 0, ...extra });
+  m.onBeforeCompile = sh => {
+    sh.uniforms.tConc = SURF.tConc; sh.uniforms.nConc = SURF.nConc;
+    sh.vertexShader = 'varying vec3 vGW2; varying vec3 vGN2;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+      vGW2 = (modelMatrix * vec4(transformed, 1.0)).xyz; vGN2 = normalize(mat3(modelMatrix) * objectNormal);`);
+    sh.fragmentShader = 'uniform sampler2D tConc, nConc; varying vec3 vGW2; varying vec3 vGN2;\n' + sh.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec3 tw = abs(vGN2); tw = pow(tw, vec3(4.0)); tw /= (tw.x + tw.y + tw.z);
+        vec3 tp = vGW2 / 3.2;
+        vec4 nX = texture2D(nConc, tp.zy), nY = texture2D(nConc, tp.xz), nZ = texture2D(nConc, tp.xy);
+        { float g = dot(texture2D(tConc, tp.zy).rgb, vec3(.333)) * tw.x + dot(texture2D(tConc, tp.xz).rgb, vec3(.333)) * tw.y + dot(texture2D(tConc, tp.xy).rgb, vec3(.333)) * tw.z;
+          diffuseColor.rgb *= mix(1.0, g / 0.55, 0.7);
+          diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))), diffuseColor.rgb, 0.72); }`)   // paint faded by years of ash and sun
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = clamp(0.55 + (nX.b * tw.x + nY.b * tw.y + nZ.b * tw.z) * 0.5, 0.6, 1.0);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        { vec2 a = (nX.rg * 2.0 - 1.0) * 0.9, b = (nY.rg * 2.0 - 1.0) * 0.9, c = (nZ.rg * 2.0 - 1.0) * 0.9;   // whiteout-style blend of the three projections
+          vec3 nw = normalize(vGN2 + vec3(0.0, a.y, a.x) * tw.x + vec3(b.x, 0.0, b.y) * tw.y + vec3(c.x, c.y, 0.0) * tw.z);
+          normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz); }`);
+  };
+  m.customProgramCacheKey = () => 'grimy-pbr1';
+  return m;
+}
+
 export function groundMaterial() {
+  if (!LOW_GFX) return groundPBR();
   const m = toon(0xffffff, { vertexColors: true, unique: true });
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, groundFx.uniforms, SURF);
@@ -93,6 +142,34 @@ export function groundMaterial() {
   return m;
 }
 
+// PC ground: ash, dirt, asphalt and cracked hardpan photo materials blended by the 'surf' weights, with their
+// bumps and roughness; the old colour patches and cloud shadows stay
+function groundPBR() {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, groundFx.uniforms, SURF);
+    sh.vertexShader = 'attribute vec4 surf; varying vec4 vSurf; varying vec3 vGW; varying vec3 vGN;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n  vGW = (modelMatrix * vec4(transformed, 1.0)).xyz; vSurf = surf; vGN = normalize(mat3(modelMatrix) * objectNormal);');
+    sh.fragmentShader = 'uniform sampler2D tGrass, tDirt, tAsph, tDust, nGrass, nDirt, nAsph, nDust; varying vec4 vSurf; varying vec3 vGW; varying vec3 vGN;\n' + NOISE + sh.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        mat2 R = mat2(0.8, -0.6, 0.6, 0.8); float mx = gn(vGW.xz * 0.05);
+        vec4 wS = vSurf / max(0.001, vSurf.x + vSurf.y + vSurf.z + vSurf.w); float cover = clamp(vSurf.x + vSurf.y + vSurf.z + vSurf.w, 0.0, 1.0);
+        #define S(t, k) mix(texture2D(t, vGW.xz / k), texture2D(t, R * vGW.xz / (k * 2.7)), mx)
+        vec4 nrm = S(nGrass, 4.0) * wS.x + S(nDirt, 3.0) * wS.y + S(nAsph, 4.0) * wS.z + S(nDust, 5.0) * wS.w;
+        { vec3 tex = S(tGrass, 4.0).rgb * wS.x + S(tDirt, 3.0).rgb * wS.y + S(tAsph, 4.0).rgb * wS.z + S(tDust, 5.0).rgb * wS.w;
+          float vl = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+          if (uPatch > 0.5) { float a = gn(vGW.xz * 0.035) * 0.6 + gn(vGW.xz * 0.11) * 0.4; tex *= mix(0.86, 1.08, a); }   // large light and dark patches break the tiling
+          diffuseColor.rgb = mix(diffuseColor.rgb, tex * (0.6 + vl * 0.9), 0.9 * cover); }`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = mix(0.95, clamp(nrm.b * 1.05, 0.55, 1.0), cover);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        { vec2 t = (nrm.rg * 2.0 - 1.0) * 1.1 * cover; vec3 gw = normalize(vGN);
+          normal = normalize((viewMatrix * vec4(normalize(gw + vec3(t.x, 0.0, -t.y)), 0.0)).xyz); }`)
+      .replace('#include <opaque_fragment>', CLOUD_OUT);
+  };
+  m.customProgramCacheKey = () => 'ground-pbr1';
+  return m;
+}
+
 /* ---------- Outline post-process ---------- */
 export class Outline {
   constructor(renderer) {
@@ -105,12 +182,12 @@ export class Outline {
       uniforms: {
         tColor: { value: this.rt.texture }, tDepth: { value: this.rt.depthTexture },
         near: { value: 0.1 }, far: { value: 600 }, px: { value: new THREE.Vector2(1 / size.x, 1 / size.y) },
-        ink: { value: new THREE.Color(0x2a2440) }, night: { value: 0 }, tint: { value: new THREE.Color(1, 1, 1) }, vig: { value: 0.22 }, inkAmt: { value: 0 }, time: { value: 0 }
+        ink: { value: new THREE.Color(0x2a2440) }, night: { value: 0 }, tint: { value: new THREE.Color(1, 1, 1) }, vig: { value: 0.3 }, inkAmt: { value: 0 }, time: { value: 0 }, aoAmt: { value: 0 }
       },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
         uniform sampler2D tColor; uniform sampler2D tDepth; uniform float near; uniform float far;
-        uniform vec2 px; uniform vec3 ink; uniform float night; uniform vec3 tint; uniform float vig; uniform float inkAmt; uniform float time; varying vec2 vUv;
+        uniform vec2 px; uniform vec3 ink; uniform float night; uniform vec3 tint; uniform float vig; uniform float inkAmt; uniform float time; uniform float aoAmt; varying vec2 vUv;
         float lin(vec2 uv){ float d = texture2D(tDepth, uv).x; return (near * far) / (far - d * (far - near)); }
         void main(){
           vec4 c = texture2D(tColor, vUv);
@@ -125,9 +202,17 @@ export class Outline {
           // THE LAST BREATH film grade (Days Gone-like): filmic tone curve, a little less saturation,
           // dust haze that lifts the far distance, and a fine grain. The ink outline is off (inkAmt = 0).
           vec3 col = c.rgb * 1.12;
+          if (aoAmt > 0.0 && D < 90.0) {   // screen-space ambient occlusion from the depth buffer: darker corners, contact shadows
+            float r = clamp(1.4 / D, 0.0025, 0.04), ao = 0.0;
+            for (int i = 0; i < 10; i++) { float a = float(i) * 2.39996 + fract(sin(dot(vUv, vec2(12.9898, 78.233))) * 43758.5) * 6.283;
+              float rr = r * (0.3 + 0.7 * fract(float(i) * 0.618));
+              float ds = lin(vUv + vec2(cos(a), sin(a)) * rr * vec2(px.y / px.x, 1.0));
+              float dd = D - ds; ao += smoothstep(0.02, 0.35, dd) * (1.0 - smoothstep(0.8, 2.4, dd)); }
+            col *= 1.0 - aoAmt * 0.55 * (ao / 10.0) * (1.0 - smoothstep(40.0, 90.0, D)); }
           col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
           float l = dot(col, vec3(0.299, 0.587, 0.114));
-          col = mix(vec3(l), col, 0.88);
+          col = mix(vec3(l), col, 0.8);                                       // muted, like the film: colour is rare
+          col *= mix(vec3(0.9, 0.97, 1.05), vec3(1.05, 1.0, 0.93), smoothstep(0.08, 0.6, l));   // cool shadows, warm light
           col *= tint;                                                   // time-of-day grade
           col = mix(col, vec3(0.86, 0.62, 0.42) * (1.0 - night * 0.7), smoothstep(30.0, 220.0, D) * 0.18);   // airborne dust in the distance
           col = mix(col, ink * (0.75 + night * 0.5), inkAmt * edge * mix(0.85, 0.55, smoothstep(6.0, 30.0, D)));
@@ -180,7 +265,7 @@ export function createSky(scene) {
 
   // Puffy anime clouds
   const clouds = new THREE.Group();
-  const cMat = new THREE.MeshToonMaterial({ color: 0xb8a48c, gradientMap: gradient, fog: false, emissive: 0x8a5a3a, emissiveIntensity: 0.6 });   // dusty clouds under the orange sky
+  const cMat = new THREE.MeshToonMaterial({ color: 0xa09484, gradientMap: gradient, fog: false, emissive: 0x6a5e52, emissiveIntensity: 0.5, transparent: true, opacity: LOW_GFX ? 1 : 0 });   // PC: no cartoon clouds, the haze is the sky
   const ball = new THREE.IcosahedronGeometry(1, 2);
   for (let i = 0; i < 26; i++) {
     const c = new THREE.Group();
@@ -202,7 +287,7 @@ export function createSky(scene) {
     clouds.traverse(o => { if (o.isMesh) { const g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld); parts.push(g); } });
     clouds.clear(); clouds.add(new THREE.Mesh(merge(parts), cMat));
   }
-  scene.add(clouds);
+  scene.add(clouds); clouds.visible = LOW_GFX;
 
   // Stars
   const sp = [];

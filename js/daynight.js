@@ -1,6 +1,6 @@
 import * as THREE from '../lib/three.module.min.js';
 import { G } from './state.js';
-import { groundFx } from './style.js';
+import { groundFx, LOW_GFX } from './style.js';
 import { quality } from './settings.js';
 import { clamp, lerp } from './util.js';
 
@@ -10,7 +10,7 @@ export const HOURS_PER_SEC = 24 / (12 * 60);
 const C = h => new THREE.Color(h);
 const SKY = {   // [top, horizon] — THE LAST BREATH: the sky died orange; nights are a dark rust, not blue
   night: [C(0x0e0605), C(0x2c120b)], dawn: [C(0x5a2414), C(0xd8622a)],
-  day: [C(0x9a5a3a), C(0xcf9e74)], dusk: [C(0x4a160c), C(0xc8401c)]
+  day: [C(0x86695a), C(0xc4a68c)],   // a dusty, faded day sky (less orange) dusk: [C(0x4a160c), C(0xc8401c)]
 };
 const top = new THREE.Color(), hor = new THREE.Color(), tmp = new THREE.Color();
 const SUN_DAY = C(0xffc58a), SUN_DUSK = C(0xff7a3a), MOON = C(0xc08a6a);   // a weak copper sun
@@ -32,7 +32,7 @@ export const dayNight = {
     // ground look: cloud shadows drift with the wind (High only), colour patches (Medium and High)
     const q = quality(), W1 = G.weather || { overcast: 0, wind: 0.2 }, U = groundFx.uniforms;
     U.uTime.value += dt * (0.6 + (W1.wind || 0) * 2.5);
-    U.uCloud.value = q === 'high' ? 0.45 + (W1.overcast || 0) * 0.55 : 0;
+    U.uCloud.value = q === 'high' || q === 'ultra' ? 0.45 + (W1.overcast || 0) * 0.55 : 0;
     U.uPatch.value = q === 'low' ? 0 : 1;
     const w = G.save.world;
     w.hour += dt * HOURS_PER_SEC;
@@ -62,9 +62,10 @@ export const dayNight = {
     if (isDay) G.sunDir.set(Math.cos(t) * 0.8, Math.max(0.12, Math.sin(t)), 0.35).normalize();
     else { const tm = (((h + 18) % 24 - 6) / 12) * Math.PI; G.sunDir.set(Math.cos(tm) * 0.7, Math.max(0.25, Math.sin(tm)), -0.3).normalize(); }
     G.sun.color.copy(isDay ? tmp.copy(SUN_DAY).lerp(SUN_DUSK, Math.max(dawn, dusk)) : tmp.copy(MOON).lerp(C(0xff6a5a), bm * 0.7));
-    G.sun.intensity = (isDay ? 0.45 + light * 1.45 : 0.7) * (1 - Wt.overcast * 0.55);   // weaker sunlight
+    G.sun.intensity = (isDay ? 0.45 + light * 1.45 : 0.7) * (1 - Wt.overcast * 0.55) * (LOW_GFX ? 1 : 1.45);   // weaker sunlight (PC: the key light carries more of the scene)
     G.hemi.color.copy(top).lerp(C(0xfff0e0), 0.45); G.hemi.groundColor.copy(isDay ? C(0x4a3a22) : C(0x1c0e0a));
-    G.hemi.intensity = (0.75 + light * 0.25) * (1 - Wt.overcast * 0.3) + Wt.flash * 2.5;
+    G.hemi.intensity = (0.75 + light * 0.25) * (1 - Wt.overcast * 0.3) * (LOW_GFX ? 1 : 0.3) + Wt.flash * 2.5;
+    if (!LOW_GFX) G.scene.environmentIntensity = (isDay ? 0.18 + light * 0.42 : 0.12) * (1 - Wt.overcast * 0.2);   // sky light: dim at night
     if (G.sky) {
       const u = G.sky.mat.uniforms;
       u.top.value.copy(top); u.horizon.value.copy(hor); u.sunDir.value.copy(G.sunDir);

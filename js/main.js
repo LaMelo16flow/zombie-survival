@@ -1,5 +1,6 @@
 import * as THREE from '../lib/three.module.min.js';
 import { G, VERSION, newSave } from './state.js';
+import { RGBELoader } from '../lib/RGBELoader.js';
 import { initInput, endFrame, input, trigger, pollPad } from './input.js';
 import { buildTerrain, buildForest, waterUniforms, G_grass, updateCulling, nearGrass } from './world.js';
 import { settings, initSettings, trackFrame, openGameSettings, quality } from './settings.js';
@@ -10,7 +11,7 @@ import { initView } from './view.js';
 import { combatSystem } from './combat.js';
 import { defenseSystem } from './defenses.js';
 import { propSystem } from './props.js';
-import { Outline, createSky } from './style.js';
+import { Outline, createSky, LOW_GFX } from './style.js';
 import { createPlayer, updatePlayer } from './player.js';
 import { initHUD, updateHUD, uiSystem, banner } from './ui.js';
 import { interactSystem } from './interact.js';
@@ -68,9 +69,15 @@ function initRenderer() {
 
   G.camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.3, 1100);
 
-  G.hemi = new THREE.HemisphereLight(0xdff2ff, 0x4a5a2a, 0.9);
+  // PC: light from a real overcast sky (Poly Haven CC0 HDRI) fills the shadows softly; one strong warm key light (the sun)
+  G.hemi = new THREE.HemisphereLight(0xdff2ff, 0x4a5a2a, LOW_GFX ? 0.9 : 0.25);
   scene.add(G.hemi);
-  const sun = new THREE.DirectionalLight(0xfff1d6, 1.6);
+  if (!LOW_GFX) {
+    const pm = new THREE.PMREMGenerator(renderer);
+    new RGBELoader().load('assets/hdri/overcast_1k.hdr', t => { t.mapping = THREE.EquirectangularReflectionMapping; scene.environment = pm.fromEquirectangular(t).texture; t.dispose(); pm.dispose(); });
+    scene.environmentIntensity = 0.55;
+  }
+  const sun = new THREE.DirectionalLight(0xfff1d6, LOW_GFX ? 1.6 : 2.3);
   sun.castShadow = true;
   sun.shadow.mapSize.set(('ontouchstart' in window) ? 1024 : 2048, ('ontouchstart' in window) ? 1024 : 2048);
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;

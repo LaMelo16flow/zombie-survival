@@ -14,7 +14,7 @@ export const settings = Object.assign({ quality: 'auto', outlines: true, sens: 1
   view: 1, fpsCap: 0, padSens: 1, padInvert: false, padDead: 0.18, padAutoSprint: true }, load());
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch {} };
 
-const LEVELS = ['low', 'medium', 'high'];
+const LEVELS = ['low', 'medium', 'high', 'ultra'];
 let level = settings.quality === 'auto' ? (isTouch ? 'medium' : 'high') : settings.quality;
 export const quality = () => level;
 // Auto on a PC: guess a starting level from the graphics chip, so a laptop with built-in graphics
@@ -28,6 +28,7 @@ function guessLevel(r) {
   // e.g. "ANGLE (Intel, Intel(R) HD Graphics 4000 Direct3D11 ...)": old Intel HD and software rendering → Low; newer built-in chips → Medium
   if (/swiftshader|llvmpipe|software|basic render|(^|[^u])hd graphics|gma /.test(name) || mem <= 2) return 'low';
   if (/intel|uhd|iris|radeon\(tm\) graphics|radeon graphics|vega [0-9]+ graphics|apple m1|adreno|mali/.test(name) || mem <= 4 || cores <= 4) return 'medium';
+  if (/rtx|geforce gtx 1[0-9]{3}|gtx 16|radeon rx [5-9][0-9]{3}|rx [67][0-9]{3}|arc a[0-9]/.test(name)) return 'ultra';   // gaming graphics cards
   return 'high';
 }
 
@@ -35,18 +36,19 @@ export function applyGraphics() {
   const r = G.renderer; if (!r) return;
   if (settings.quality === 'auto' && !guessed && !isTouch) { guessed = true; level = guessLevel(r); }
   const dpr = devicePixelRatio || 1;
-  r.setPixelRatio({ low: Math.min(dpr, 0.8), medium: Math.min(dpr, isTouch ? 1.1 : 1.25), high: Math.min(dpr, isTouch ? 1.5 : 1.75) }[level]);
+  r.setPixelRatio({ low: Math.min(dpr, 0.8), medium: Math.min(dpr, isTouch ? 1.1 : 1.25), high: Math.min(dpr, isTouch ? 1.5 : 1.75), ultra: Math.min(dpr, 2) }[level]);
+  if (G.outline) G.outline.mat.uniforms.aoAmt.value = level === 'ultra' ? 1 : level === 'high' ? 0.8 : 0;   // shading in corners and under things (screen-space)
   r.setSize(innerWidth, innerHeight);
   G.outline?.setSize();
   if (G.sun) {
     G.sun.castShadow = level !== 'low';
-    const size = level === 'high' ? 2048 : 1024;
+    const size = level === 'ultra' ? 4096 : level === 'high' ? 2048 : 1024;
     if (G.sun.shadow.mapSize.x !== size) { G.sun.shadow.mapSize.set(size, size); G.sun.shadow.map?.dispose(); G.sun.shadow.map = null; }
     const S = isTouch && level !== 'high' ? 30 : 45, sc = G.sun.shadow.camera;   // phones: shadows only near you (fewer objects in the shadow pass)
     if (sc.right !== S) { Object.assign(sc, { left: -S, right: S, top: S, bottom: -S }); sc.updateProjectionMatrix(); }
   }
   for (const m of G.grassMeshes || []) { m.userData.off = level === 'low'; m.visible = level !== 'low'; }
-  if (G.scene?.fog) G.drawScale = (level === 'low' ? 0.65 : level === 'medium' ? 0.85 : 1) * (settings.view || 1);   // Settings → Graphics → view distance
+  if (G.scene?.fog) G.drawScale = (level === 'low' ? 0.65 : level === 'medium' ? 0.85 : level === 'ultra' ? 1.2 : 1) * (settings.view || 1);   // Settings → Graphics → view distance
 }
 
 // Auto quality: if the frame rate stays low, step down (never back up in the same session, to avoid flicker)
@@ -87,7 +89,7 @@ export function openGameSettings(back) {
   const TABS = [['graphics', 'Graphics'], ['sound', 'Sound'], ['input', 'Keyboard & mouse'], ['pad', 'Controller'], ['gameplay', 'Gameplay']];
   const V = audioPrefs.vol, gp = pad.on ? pad.name.replace(/\(.*\)/, '').trim() || 'Controller' : null;
   const body = {
-    graphics: row('Quality', opt('quality', 'auto', 'Auto') + opt('quality', 'low', 'Low') + opt('quality', 'medium', 'Medium') + opt('quality', 'high', 'High'),
+    graphics: row('Quality', opt('quality', 'auto', 'Auto') + opt('quality', 'low', 'Low') + opt('quality', 'medium', 'Medium') + opt('quality', 'high', 'High') + opt('quality', 'ultra', 'Ultra'),
         `Now running: <b>${level}</b>${G.gpuName ? ` on ${G.gpuName.replace(/^angle \(|\)$/g, '').split(',').slice(0, 2).join(',')}` : ''}. Low turns off shadows, grass and the film look and draws less far: best for laptops with built-in graphics.`)
       + row('View distance', opt('view', 0.75, 'Near (faster)') + opt('view', 1, 'Normal') + opt('view', 1.25, 'Far'))
       + row('Frame limit', opt('fpsCap', 30, '30 FPS') + opt('fpsCap', 60, '60 FPS') + opt('fpsCap', 0, 'No limit'), 'A limit keeps a laptop cooler and quieter.')
