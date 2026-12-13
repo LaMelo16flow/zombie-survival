@@ -45,16 +45,41 @@ export const LOW_GFX = (() => {
     gl.getExtension('WEBGL_lose_context')?.loseContext();
     return /swiftshader|llvmpipe|software|basic render|(^|[^u])hd graphics|gma /.test(name); } catch { return false; }
 })();
+/* ---------- ISOMETRIC: seeing through walls (Zomboid-style) ----------
+   Walls, roofs and trees between the camera and you are cut down: near you down to knee height, farther away only
+   what rises above the line from the camera to your feet. Indoors, everything above ceiling height round you goes.
+   uSee = (your x, y, z, hole half-width; 0 = off), uSeeD = (camera direction x, z on the ground, tan(pitch), ceiling cut). */
+export const SEE = { uSee: { value: new THREE.Vector4(0, 0, 0, 0) }, uSeeD: { value: new THREE.Vector4(0, 0, 0, 0) } };
+const SEE_GL = `if (uSee.w > 0.0) { vec2 sd2 = vSeeW.xz - uSee.xz; float sAl = dot(sd2, uSeeD.xy), sSide = abs(sd2.x * uSeeD.y - sd2.y * uSeeD.x);
+    if (sAl > -0.6 && sSide < uSee.w + max(sAl, 0.0) * 0.18 && vSeeW.y > uSee.y + max(0.55, sAl * uSeeD.z * 0.85 + 0.3)) discard;
+    if (uSeeD.w > 0.0 && vSeeW.y > uSee.y + uSeeD.w && dot(sd2, sd2) < 400.0) discard; }`;
+export function seeThrough(sh) {   // call from a material's onBeforeCompile: the hole above applies to it
+  sh.uniforms.uSee = SEE.uSee; sh.uniforms.uSeeD = SEE.uSeeD;
+  sh.vertexShader = 'varying vec3 vSeeW;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+    { vec4 sw4 = vec4(transformed, 1.0);
+      #ifdef USE_INSTANCING
+        sw4 = instanceMatrix * sw4;
+      #endif
+      vSeeW = (modelMatrix * sw4).xyz; }`);
+  sh.fragmentShader = 'uniform vec4 uSee, uSeeD; varying vec3 vSeeW;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n' + SEE_GL);
+}
+export function withSee(m) {   // give an existing material the hole (keeps its own onBeforeCompile)
+  const prev = m.onBeforeCompile, key = m.customProgramCacheKey;
+  m.onBeforeCompile = (sh, r) => { prev?.call(m, sh, r); seeThrough(sh); };
+  m.customProgramCacheKey = () => (key ? key.call(m) : '') + '|see';
+  return m;
+}
 const cache = new Map();
 export function toon(color = 0xffffff, opts = {}) {
   const key = color + JSON.stringify(opts);
   if (!opts.unique && cache.has(key)) return cache.get(key);
-  const { unique, ...rest } = opts;
+  const { unique, see, ...rest } = opts;
   // THE LAST BREATH: smooth (Lambert) shading instead of cel bands, so the world matches the realistic people
   const plain = !rest.map && !rest.transparent && !rest.emissive && !rest.vertexColors && !opts.clean;
   const m = LOW_GFX ? new THREE.MeshLambertMaterial({ color, ...rest })
     : plain ? grimyPBR(color, rest)                                     // weathered: grime, bumps, a muted colour
     : new THREE.MeshStandardMaterial({ color, roughness: 0.88, metalness: 0, ...rest });
+  if (see) withSee(m);   // a building or a tree: cut away in the isometric view
   if (!opts.unique) cache.set(key, m);
   return m;
 }
@@ -91,10 +116,10 @@ function pbrTex(name, srgb) {   // Poly Haven CC0 photo materials (assets/tex/pb
 }
 const SURF = LOW_GFX
   ? { tGrass: { value: realTex('grass') }, tDirt: { value: realTex('dirt') }, tAsph: { value: realTex('asphalt') }, tDust: { value: realTex('dust') }, tConc: { value: realTex('concrete') } }
-  : { tGrass: { value: pbrTex('ash', true) }, tDirt: { value: pbrTex('dirt', true) }, tAsph: { value: pbrTex('asphalt', true) }, tDust: { value: pbrTex('hardpan', true) }, tConc: { value: pbrTex('concrete', true) },
-      nGrass: { value: pbrTex('ash_nr') }, nDirt: { value: pbrTex('dirt_nr') }, nAsph: { value: pbrTex('asphalt_nr') }, nDust: { value: pbrTex('hardpan_nr') }, nConc: { value: pbrTex('concrete_nr') } };
-export function grimy(color) {   // with a colour: a plain coloured surface with the same grime
-  if (!LOW_GFX) return grimyPBR(color);
+  : { tGrass: { value: pbrTex('grass', true) }, tDirt: { value: pbrTex('dirt', true) }, tAsph: { value: pbrTex('asphalt', true) }, tDust: { value: pbrTex('hardpan', true) }, tConc: { value: pbrTex('concrete', true) },
+      nGrass: { value: pbrTex('grass_nr') }, nDirt: { value: pbrTex('dirt_nr') }, nAsph: { value: pbrTex('asphalt_nr') }, nDust: { value: pbrTex('hardpan_nr') }, nConc: { value: pbrTex('concrete_nr') } };
+export function grimy(color) {   // with a colour: a plain coloured surface with the same grime (walls: cut away in the isometric view)
+  if (!LOW_GFX) return withSee(grimyPBR(color));
   const m = new THREE.MeshLambertMaterial(color === undefined ? { vertexColors: true } : { color });
   m.onBeforeCompile = sh => {
     sh.uniforms.tConc = SURF.tConc;
@@ -108,7 +133,7 @@ export function grimy(color) {   // with a colour: a plain coloured surface with
         }`);
   };
   m.customProgramCacheKey = () => 'grimy1';
-  return m;
+  return withSee(m);
 }
 
 // PC: the same weathered concrete, projected from three sides, now with its bumps (normal map) and how rough it is
@@ -280,10 +305,10 @@ export class Outline {
             col *= 1.0 - aoAmt * 0.55 * (ao / 10.0) * (1.0 - smoothstep(40.0, 90.0, D)); }
           col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
           float l = dot(col, vec3(0.299, 0.587, 0.114));
-          col = mix(vec3(l), col, 0.8);                                       // muted, like the film: colour is rare
+          col = mix(vec3(l), col, 0.7);                                       // muted, Zomboid-like: colour is quiet
           col *= mix(vec3(0.9, 0.97, 1.05), vec3(1.05, 1.0, 0.93), smoothstep(0.08, 0.6, l));   // cool shadows, warm light
           col *= tint;                                                   // time-of-day grade
-          col = mix(col, vec3(0.86, 0.62, 0.42) * (1.0 - night * 0.7), smoothstep(30.0, 220.0, D) * 0.18);   // airborne dust in the distance
+          col = mix(col, vec3(0.72, 0.75, 0.77) * (1.0 - night * 0.7), smoothstep(30.0, 220.0, D) * 0.16);   // summer haze in the distance
           col = mix(col, ink * (0.75 + night * 0.5), inkAmt * edge * mix(0.85, 0.55, smoothstep(6.0, 30.0, D)));
           col += (fract(sin(dot(vUv * 913.0 + time, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.024 * (0.3 + 0.7 * smoothstep(0.02, 0.4, l));   // film grain, finer in the dark
           vec2 vq = vUv - 0.5; col *= 1.0 - vig * pow(clamp(length(vq) * 1.45, 0.0, 1.0), 2.4);   // soft vignette

@@ -342,3 +342,7 @@ body.wheel-open canvas#game { filter: saturate(.55) brightness(.85); transition:
 .st-keys button.key.on { color: var(--cyan2); outline: 1px solid var(--cyan); }
 .st-keys.pad kbd { min-width: 96px; padding: 4px 8px; font: 600 12px/1 var(--ui); color: var(--txt); background: rgba(255,255,255,.07); border: 1px solid var(--hair); border-radius: 3px; text-align: center; }
 #modal button:focus-visible, #title button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+
+/* isometric view (iso.js): the mouse is free and is the aim; no centre dot */
+body.iso #crosshair { display: none !important; }
+body.iso canvas { cursor: crosshair; }

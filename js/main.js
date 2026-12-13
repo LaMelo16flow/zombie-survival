@@ -48,6 +48,7 @@ import { storageSystem, loadLocal, takeBootSave, clearLocal, saveLocal } from '.
 import { registerFlats, buildLocations, locationSystem, nearLocation } from './locations.js';
 import { dayNight } from './daynight.js';
 import { survival } from './survival.js';
+import { isoFrame } from './iso.js';
 import { zombieSystem } from './zombies.js';
 import { meleeSystem } from './melee.js';
 
@@ -122,6 +123,7 @@ function loop(now) {
   const cap = settings.fpsCap; if (cap && now - last < 1000 / cap - 2) return;   // frame limit (Settings → Graphics): less heat and fan noise on laptops
   let dt = Math.min(0.05, (now - last) / 1000); last = now;
   pollPad();                                              // controller (also works menus)
+  isoFrame();                                             // isometric view: cursor, the see-through hole
   if (G.hitstop > 0) { G.hitstop -= dt; dt *= 0.06; }   // a split-second freeze on heavy hits
   if (G.slowmo > 0) { G.slowmo -= dt; dt *= 0.3; }
   if (G.wheelOpen) dt *= WHEEL_SLOW;                      // the survival wheel slows time to a crawl       // finisher slow motion (counted in real time)

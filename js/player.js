@@ -1,5 +1,6 @@
 import * as THREE from '../lib/three.module.min.js';
 import { G } from './state.js';
+import { isIso, ISO, aimYaw, usesMouse, isoCamera } from './iso.js';
 import { input, down, pressed, updateMoveFromKeys, addTouchButton } from './input.js';
 import { heightAt, collide, inWater, solidAt, topAt, blockedAt, biome } from './world.js';
 import { WATER } from './world.js';
@@ -72,8 +73,13 @@ export function updatePlayer(dt) {
 
   // Camera orbit
   const sens = G.settings?.sens || 1, inv = G.settings?.invertY ? -1 : 1;
-  P.camYaw -= input.lookX * 0.0035 * sens;
-  P.camPitch = clamp(P.camPitch + input.lookY * 0.0028 * sens * inv, -0.25, 1.1);
+  if (isIso()) {   // isometric: a fixed camera; you face the mouse when you swing, shoot or hold the right button
+    P.camYaw = ISO.yaw; P.camPitch = ISO.pitch;
+    if (usesMouse() && !G.driving && (pressed('attack') || pressed('heavy') || pressed('shoot') || down('shoot'))) { P.rot = aimYaw(); P.aimT = Math.max(P.aimT || 0, 0.3); }
+  } else {
+    P.camYaw -= input.lookX * 0.0035 * sens;
+    P.camPitch = clamp(P.camPitch + input.lookY * 0.0028 * sens * inv, -0.25, 1.1);
+  }
   if (G.driving) { G.driveUpdate(dt); followCamera(dt, P.pos.x, P.pos.y + 1.6, P.pos.z, 10); syncSave(); return; }
 
   // Movement relative to camera, with acceleration (snappy on the ground, softer in the air)
@@ -90,7 +96,7 @@ export function updatePlayer(dt) {
     const l = Math.hypot(vx, vz); vx /= l; vz /= l; tvx = vx * maxSpeed * mag; tvz = vz * maxSpeed * mag;
     const target = Math.atan2(vx, vz);
     let d = target - P.rot; d = Math.atan2(Math.sin(d), Math.cos(d));
-    if (!locked) P.rot += d * Math.min(1, dt * (P.air ? 5 : 12));
+    if (!locked && !(isIso() && usesMouse() && (down('shoot') || P.aimT > 0))) P.rot += d * Math.min(1, dt * (P.air ? 5 : 12));   // (aiming with the mouse: keep facing it)
   }
   const acc = P.air ? 4 : mag > 0.05 ? 14 : 18;
   P.vx = (P.vx || 0) + (tvx - (P.vx || 0)) * Math.min(1, acc * dt);
@@ -183,6 +189,7 @@ function surfaceUnder(P) {
 let indoorK = 0;
 export function followCamera(dt, x, y, z, dist, shoulder = 0) {
   const P = G.player;
+  if (isIso()) { isoCamera(dt, x, P.pos.y + 1.0, z); fadeOccluders(x, P.pos.y + 1.0, z); return; }
   // over-the-shoulder: shift the view to the right of the character (camera right = (cos yaw, 0, -sin yaw))
   // v0.49 indoors: closer and from higher up, looking down into the room (the roof is hidden), so walls don't block the view
   const inR = G.indoors && !G.driving; indoorK += ((inR ? 1 : 0) - indoorK) * Math.min(1, dt * 4);

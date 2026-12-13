@@ -11,7 +11,7 @@ import * as THREE from '../lib/three.module.min.js';
 import { G } from './state.js';
 import { addBox, addCircle, addSlab, CITY_H, addCullable, heightAt, removeCollider } from './world.js';
 import { LOCATIONS } from './locations.js';
-import { LOW_GFX } from './style.js';
+import { LOW_GFX, withSee } from './style.js';
 import { addInteractable } from './interact.js';
 import { breakables } from './defenses.js';
 import { burst } from './effects.js';
@@ -65,7 +65,7 @@ export function townMat(cut = false) {
           #endif
           vTW = (modelMatrix * tw4).xyz; }`);
       sh.fragmentShader = 'uniform vec4 uCut; varying vec3 vTW;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n' + (cut ? CUT_GL : '')); };
-    m.customProgramCacheKey = () => 'townL' + key; return (mats[key] = m);
+    m.customProgramCacheKey = () => 'townL' + key; return (mats[key] = withSee(m));
   }
   const { alb, nr } = arrays(), f = v => v.toFixed(3);
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
@@ -101,7 +101,7 @@ export function townMat(cut = false) {
         { vec2 q = tN.rg * 2.0 - 1.0; vec3 nw = normalize(vTN + tT * q.x + tB * q.y); normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz); }`);
   };
   m.customProgramCacheKey = () => 'town1' + key;
-  return (mats[key] = m);
+  return (mats[key] = withSee(m));
 }
 
 /* ---------- Geometry builder: boxes, triangles and draped strips straight into typed arrays ---------- */

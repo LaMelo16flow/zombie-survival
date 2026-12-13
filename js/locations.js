@@ -97,7 +97,7 @@ const LOOT = {
 };
 
 const mats = {};
-const M = c => mats[c] || (mats[c] = toon(c));
+const M = c => mats[c] || (mats[c] = toon(c, { see: true }));   // cut away in the isometric view
 const GHOST = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 function ghost(o, on) { if (o.userData.ghost === on) return; o.userData.ghost = on; o.traverse(m => { if (!m.isMesh) return; if (on) { m.userData.mat0 = m.material; m.material = GHOST; } else if (m.userData.mat0) m.material = m.userData.mat0; }); }
 G.campSpots = () => LOCATIONS.filter(l => l.faction).map(l => ({ x: l.x, z: l.z, r: l.r }));   // where the camp ambience plays

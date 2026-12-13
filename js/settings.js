@@ -10,7 +10,7 @@ import { audioPrefs, savePrefs } from './audio.js';
 */
 const KEY = 'deadground.settings';
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
-export const settings = Object.assign({ quality: 'auto', outlines: true, sens: 1, invertY: false, fps: false, tips: true, voices: true, cinematic: true, hudScale: 1, lefty: false, shake: true, people: 'real',
+export const settings = Object.assign({ quality: 'auto', outlines: true, sens: 1, invertY: false, fps: false, tips: true, voices: true, cinematic: true, camera: 'iso', hudScale: 1, lefty: false, shake: true, people: 'real',
   view: 1, fpsCap: 0, padSens: 1, padInvert: false, padDead: 0.18, padAutoSprint: true }, load());
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch {} };
 
@@ -108,6 +108,7 @@ export function openGameSettings(back) {
       + `<div class="st-row"><h3>Buttons</h3><div class="st-keys pad">${[['Left stick', 'Move (click: sprint)'], ['Right stick', 'Look / point at a wheel slice'], ['RT', 'Attack'], ['LT', 'Block'], ['RB', 'Shoot'], ['LB', 'Hold: survival wheel · tap: menu'], ['A / ✕', 'Jump · press in menus'], ['B / ◯', 'Roll · back in menus'], ['X / ▢', 'Use / pick up'], ['Y / △', 'Heavy attack'], ['D-pad', 'Weapon slots · move in menus'], ['Start', 'Pause menu'], ['Back / View', 'Map']].map(([b, d]) => `<div><kbd>${b}</kbd><span>${d}</span></div>`).join('')}</div></div>`,
     gameplay: (G.save ? (G.save.difficulty === 'nightmare' ? `<div class="st-row"><h3>Difficulty</h3><p class="st-note"><b>Nightmare</b> is locked for this survivor. ${DIFFICULTY.nightmare.desc}</p></div>`
       : `<div class="st-row"><h3>Difficulty</h3><div class="tabs">${Object.entries(DIFFICULTY).map(([id, d]) => `<button class="small ${G.save.difficulty === id ? 'on' : ''}" data-diff="${id}">${d.name}</button>`).join('')}</div><p class="st-note">${(DIFFICULTY[G.save.difficulty] || DIFFICULTY.normal).desc}</p></div>`) : '')
+      + row('Camera', opt('camera', 'iso', 'Isometric (from above)') + opt('camera', 'third', 'Behind you'), 'From above: WASD moves on the screen, the mouse aims, walls near you are cut away. Behind you: the mouse turns the camera.')
       + row('HUD size', opt('hudScale', 0.85, 'Small') + opt('hudScale', 1, 'Normal') + opt('hudScale', 1.2, 'Large'))
       + row('Screen shake', opt('shake', true, 'On') + opt('shake', false, 'Off'))
       + row('Cinematic conversations', opt('cinematic', true, 'On') + opt('cinematic', false, 'Off'))
@@ -125,6 +126,7 @@ export function openGameSettings(back) {
     const k = b.dataset.set, v = JSON.parse(b.dataset.v); settings[k] = v; save();
     if (k === 'quality') { level = v === 'auto' ? (isTouch ? 'medium' : 'high') : v; guessed = false; }
     if (k === 'quality' || k === 'view') applyGraphics();
+    if (k === 'camera') dispatchEvent(new Event('resize'));   // the lens changes (view.js)
     fpsCounter(); applyUI(); again();
   });
   document.querySelectorAll('[data-diff]').forEach(b => b.onclick = () => {

@@ -33,7 +33,7 @@ export function settleY(pos, dt, min = -99) {
 }
 
 const mats = {};
-const M = c => mats[c] || (mats[c] = toon(c));
+const M = c => mats[c] || (mats[c] = toon(c, { see: true }));   // cut away in the isometric view
 const VC = grimy();   // weathered: grime from a concrete photo texture
 const B = (w, h, d, x, y, z, c) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c);
 export const multi = [];   // buildings with upper floors, for hiding

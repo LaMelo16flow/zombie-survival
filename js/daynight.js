@@ -8,13 +8,13 @@ import { clamp, lerp } from './util.js';
 export const HOURS_PER_SEC = 24 / (12 * 60);
 
 const C = h => new THREE.Color(h);
-const SKY = {   // [top, horizon] — THE LAST BREATH: the sky died orange; nights are a dark rust, not blue
-  night: [C(0x0e0605), C(0x2c120b)], dawn: [C(0x5a2414), C(0xd8622a)],
-  day: [C(0x86695a), C(0xc4a68c)],   // a dusty, faded day sky (less orange)
-  dusk: [C(0x4a160c), C(0xc8401c)]
+const SKY = {   // [top, horizon] — a muted summer sky (Zomboid-like): pale blue-grey days, blue nights
+  night: [C(0x080b14), C(0x1a2030)], dawn: [C(0x5a6688), C(0xd8b090)],
+  day: [C(0x7f97ab), C(0xc4cccf)],
+  dusk: [C(0x34385a), C(0xc88a62)]
 };
 const top = new THREE.Color(), hor = new THREE.Color(), tmp = new THREE.Color();
-const SUN_DAY = C(0xffc58a), SUN_DUSK = C(0xff7a3a), MOON = C(0xc08a6a);   // a weak copper sun
+const SUN_DAY = C(0xfff0dc), SUN_DUSK = C(0xffa266), MOON = C(0x8a9cc4);   // a plain summer sun, a cold moon
 let flash;
 G.sunDir = new THREE.Vector3(0.4, 0.8, 0.3);
 
@@ -78,7 +78,7 @@ export const dayNight = {
     }
     if (G.outline) { const U = G.outline.mat.uniforms; U.night.value = (1 - light) * 0.4;
       const gold = Math.max(dawn, dusk) * (1 - Wt.overcast), nite = 1 - light;
-      U.tint.value.setRGB(1.03 + 0.06 * gold - 0.08 * nite, 0.98 - 0.02 * gold - 0.05 * nite, 0.92 - 0.1 * gold - 0.02 * nite);   // everything under an orange sky
+      U.tint.value.setRGB(1.0 + 0.06 * gold - 0.1 * nite, 1.0 - 0.02 * gold - 0.04 * nite, 0.98 - 0.1 * gold + 0.04 * nite);   // neutral days, warm evenings, blue nights
       if (bm > 0) U.tint.value.lerp(tmp.setRGB(1.12, 0.9, 0.88), bm * 0.6);
       U.vig.value = 0.2 + nite * 0.18 + (Wt.rain || 0) * 0.08; }
     if (G.water) { G.water.time.value += dt; G.water.light.value = light; }

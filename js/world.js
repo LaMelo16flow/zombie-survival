@@ -1,6 +1,6 @@
 import * as THREE from '../lib/three.module.min.js';
 import { rng, fbm, clamp } from './util.js';
-import { toon, merge, windMaterial, groundMaterial } from './style.js';
+import { toon, merge, windMaterial, groundMaterial, withSee } from './style.js';
 
 let _t = 0; const G_time = () => _t; export const tickWorld = t => { _t = t; };
 export const G_grass = [];
@@ -208,7 +208,7 @@ export const withTop = (c, top) => { if (c) c.top = top; return c; };
 
 /* ---------- Building the 3D world (anime style) ---------- */
 const C_ASH = new THREE.Color(0x8c8580);
-const GRASS = [new THREE.Color(0x8a7a4e), new THREE.Color(0x9c8a56), new THREE.Color(0x6e6444)], DRY = new THREE.Color(0xb59a62), SOIL = new THREE.Color(0x5a4a3a);   // dead grass and ash
+const GRASS = [new THREE.Color(0x6f7c4c), new THREE.Color(0x7d8752), new THREE.Color(0x5c6a42)], DRY = new THREE.Color(0x9a9462), SOIL = new THREE.Color(0x5e4e3c);   // a muted summer county: grass, dry patches, soil
 export function buildTerrain(scene) {
   const SEG = 320;
   const geo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, SEG, SEG);
@@ -224,26 +224,25 @@ export function buildTerrain(scene) {
     // painted bands rather than smooth noise
     const bm = biome(x, z);
     const ash = fbm(x / 23, z / 23, 41, 2);
-    if (bm.city > 0.6) col.set(n > 0.5 ? 0x6e6a52 : 0x5e5c4a).lerp(C_ASH, ash > 0.6 ? 0.45 : 0.12);   // Ashford's yards: dead lawns under ash
-    else if (h > 46 || bm.ridge > 0.6 && h > 30) col.set(n > 0.5 ? 0x7a6a5e : 0x5e4f46);                // scorched rock
+    if (bm.city > 0.6) col.set(n > 0.5 ? 0x6c7a4a : 0x5f6e44);   // Ashford's lawns
+    else if (h > 46 || bm.ridge > 0.6 && h > 30) col.set(n > 0.5 ? 0x7a766a : 0x625e54);                // rock
     else if (h < WATER + 0.9) col.set(h < WATER - 0.3 ? 0x5a4e40 : 0x8a7c66);                          // river mud / grey sand
-    else if (bm.dust > 0.5) { col.set(n > 0.55 ? 0xa88a5e : 0x967650).lerp(C_ASH, ash > 0.65 ? 0.3 : 0);  // dust plain
-      if (fbm(x / 35, z / 35, 71, 2) > 0.6) col.lerp(SOIL, 0.5); }                         // darker cracked hardpan between the dunes
+    else if (bm.dust > 0.5) { col.set(n > 0.55 ? 0x8e8c5a : 0x7d8250);   // farm fields and meadows
+      if (fbm(x / 35, z / 35, 71, 2) > 0.6) col.lerp(SOIL, 0.4); }                         // ploughed strips
     else { col.copy(GRASS[n < 0.42 ? 2 : n < 0.6 ? 0 : 1]);
       const fine = fbm(x / 7, z / 7, 31, 2), dryP = fbm(x / 60, z / 60, 57, 2);
       col.multiplyScalar(0.9 + fine * 0.16);
       if (dryP > 0.58) col.lerp(DRY, Math.min(1, (dryP - 0.58) * 4) * 0.6);              // bleached patches
-      if (fine > 0.7 && n < 0.55) col.lerp(SOIL, 0.45);                                   // burnt soil
-      if (ash > 0.62) col.lerp(C_ASH, 0.45); }                                              // ash drifts
+      if (fine > 0.7 && n < 0.55) col.lerp(SOIL, 0.35); }                                 // bare soil
     let inFlat = false;
     for (const f of flats) { const d = Math.hypot(x - f.x, z - f.z); if (d < f.r) { const path = fbm(x / 9, z / 9, 7, 2); inFlat = true;
-      if (bm.city > 0.6) col.set(path > 0.5 ? 0x6e6a66 : 0x625e5a); else col.set(d < f.r * 0.8 && path > 0.55 ? 0x9a8460 : path > 0.4 ? 0x8a7a56 : 0x7a6c4e); } }
+      if (bm.city > 0.6) col.set(path > 0.5 ? 0x6e6a66 : 0x625e5a); else col.set(d < f.r * 0.8 && path > 0.55 ? 0x8c7c5c : path > 0.4 ? 0x737a50 : 0x66704a); } }
     colors.set([col.r, col.g, col.b], i * 3);
     // which photo texture shows here: asphalt in the ruins, dust on the flats, dirt on rock, mud and bare patches, dead grass elsewhere
     const sm = (a, b, v) => Math.max(0, Math.min(1, (v - a) / (b - a)));
-    const asph = inFlat ? sm(0.45, 0.7, bm.city) : 0, dust = sm(0.35, 0.6, bm.dust) * (1 - asph);   // town streets are their own meshes; parking lots stay asphalt
+    const asph = inFlat ? sm(0.45, 0.7, bm.city) : 0, dust = sm(0.35, 0.6, bm.dust) * (1 - asph) * 0.35;   // fields are mostly grass   // town streets are their own meshes; parking lots stay asphalt
     const pan = dust * sm(0.55, 0.65, fbm(x / 35, z / 35, 71, 2));                     // hardpan shows the cracked dirt texture
-    const bare = Math.max(h > 46 || h < WATER + 0.9 ? 1 : 0, sm(0.5, 0.7, fbm(x / 30, z / 30, 23, 2)), ash > 0.62 ? 0.6 : 0) * (1 - asph - dust);
+    const bare = Math.max(h > 46 || h < WATER + 0.9 ? 1 : 0, sm(0.58, 0.75, fbm(x / 30, z / 30, 23, 2)) * 0.7) * (1 - asph - dust);
     surf.set([Math.max(0, 1 - asph - dust - bare), bare + pan, asph, dust - pan], i * 4);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
@@ -400,7 +399,7 @@ export const nearGrass = {
       if (fbm(x / 14, z / 14, 61, 2) < 0.46) continue;                    // bare patches between clumps
       const sc = 0.55 + r() * 0.6; q.setFromAxisAngle(up, r() * 6.28);
       m.compose(p.set(x, h - 0.04, z), q, s.set(sc, sc * (0.8 + r() * 0.5), sc)); mats.push(...m.elements);
-      col.setHSL(0.09 + r() * 0.04, 0.22 + r() * 0.12, 0.2 + r() * 0.1); cols.push(col.r, col.g, col.b);   // dead, ash-dusted grass
+      col.setHSL(0.18 + r() * 0.06, 0.24 + r() * 0.12, 0.22 + r() * 0.1); cols.push(col.r, col.g, col.b);   // summer grass, muted
     }
     c = { m: new Float32Array(mats), c: new Float32Array(cols) };
     if (this.cache.size > 600) this.cache.clear();
@@ -422,6 +421,15 @@ export const nearGrass = {
     this.mesh.count = n; this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor.needsUpdate = true;
   }
 };
+// a broadleaf crown: a dozen jittered leaf clumps round a centre, flattened a little underneath
+function leafCrown() {
+  const r = rng(SEED + 33), parts = [];
+  const clumps = [[0, 5.2, 0, 1.9], [1.3, 4.6, 0.4, 1.4], [-1.2, 4.7, -0.3, 1.45], [0.3, 4.5, 1.3, 1.35], [-0.4, 4.6, -1.3, 1.4], [0.9, 5.9, -0.6, 1.25], [-0.8, 6.0, 0.7, 1.2], [0, 6.6, 0, 1.1], [1.5, 5.4, -1.0, 1.0], [-1.5, 5.3, 1.0, 1.05]];
+  for (const [x, y, z, rad] of clumps) { const g = new THREE.IcosahedronGeometry(rad, 1), P = g.attributes.position;
+    for (let i = 0; i < P.count; i++) { const k = 0.82 + r() * 0.3; P.setXYZ(i, P.getX(i) * k, P.getY(i) * k * 0.85, P.getZ(i) * k); }
+    g.computeVertexNormals(); parts.push(g.translate(x, y, z)); }
+  return merge(parts);
+}
 // a dead tree's crown: the trunk carries on up, five limbs fork off it, each with two twigs (tapered 5-sided tubes)
 function deadBranches() {
   const r = rng(SEED + 31), parts = [], up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(), d = new THREE.Vector3();
@@ -456,19 +464,19 @@ export function buildForest(scene, avoid = () => false, extra = []) {
   const pineGeo = shade(merge([
     jaggedCone(2.4, 3.2, 3.2, 10, 1), jaggedCone(1.95, 2.8, 4.7, 9, 2), jaggedCone(1.45, 2.4, 6.0, 8, 3), jaggedCone(0.9, 1.9, 7.2, 7, 4)
   ]), 0.5, 1.12, 1.4, 8.2, 0.07, 7);
-  // THE LAST BREATH: the broadleaf trees died with the air — bare branches instead of round green crowns
-  const roundGeo = shade(deadBranches(), 0.55, 1.05, 2.4, 7.2, 0.06, 9);
+  // a summer broadleaf: a lumpy crown of leaf clumps (darker underneath)
+  const roundGeo = shade(leafCrown(), 0.55, 1.1, 2.6, 7.6, 0.08, 9);
   const N = 2600;
-  const trunks = new THREE.InstancedMesh(trunkGeo, toon(0x7a5236, { vertexColors: true }), N * 2);
-  const pines = new THREE.InstancedMesh(pineGeo, windMaterial(toon(0xffffff, { unique: true, vertexColors: true }), 2.5, 0.028), N);
-  const rounds = new THREE.InstancedMesh(roundGeo, windMaterial(toon(0xffffff, { unique: true, vertexColors: true }), 2.5, 0.04), N);
+  const trunks = new THREE.InstancedMesh(trunkGeo, toon(0x7a5236, { vertexColors: true, see: true }), N * 2);
+  const pines = new THREE.InstancedMesh(pineGeo, withSee(windMaterial(toon(0xffffff, { unique: true, vertexColors: true }), 2.5, 0.028)), N);
+  const rounds = new THREE.InstancedMesh(roundGeo, withSee(windMaterial(toon(0xffffff, { unique: true, vertexColors: true }), 2.5, 0.04)), N);
   let nt = 0, np = 0, nr = 0;
   const r2 = rng(SEED + 99);
   for (const t of extra) {   // THE LAST BREATH: trees the town plants (front yards, back yards, the park)
     const h = heightAt(t.x, t.z), sc = 0.7 + r2() * 0.45, pine = r2() < 0.2;
     q.setFromAxisAngle(up, r2() * 6.28); m.compose(p.set(t.x, h - 0.2, t.z), q, s.set(sc, sc, sc));
-    if (pine) { pines.setMatrixAt(np, m); pines.setColorAt(np++, c.setHSL(0.07, 0.12, 0.13 + r2() * 0.06)); }
-    else { rounds.setMatrixAt(nr, m); rounds.setColorAt(nr++, c.setHSL(0.07 + r2() * 0.03, 0.14, 0.3 + r2() * 0.1)); }
+    if (pine) { pines.setMatrixAt(np, m); pines.setColorAt(np++, c.setHSL(0.3, 0.2, 0.2 + r2() * 0.05)); }
+    else { rounds.setMatrixAt(nr, m); rounds.setColorAt(nr++, c.setHSL(0.2 + r2() * 0.06, 0.26, 0.3 + r2() * 0.08)); }
     trunks.setMatrixAt(nt++, m);
     spots.tree.push({ x: t.x, z: t.z, i: spots.tree.length, sc, coll: addCircle(t.x, t.z, 0.5 * sc), trunk: nt - 1, crown: pine ? np - 1 : nr - 1, pine });
   }
@@ -483,8 +491,8 @@ export function buildForest(scene, avoid = () => false, extra = []) {
     q.setFromAxisAngle(up, r() * 6.28);
     m.compose(p.set(x, h - 0.2, z), q, s.set(sc, sc, sc));
     const pine = h > 22 || bm.snow > 0.4 || r() < 0.45;
-    if (pine && np < N) { pines.setMatrixAt(np, m); pines.setColorAt(np++, r() < 0.5 ? c.setHSL(0.07, 0.12, 0.13 + r() * 0.06) : c.setHSL(0.09 + r() * 0.03, 0.3, 0.26 + r() * 0.08)); }   // burnt or dead brown needles
-    else if (!pine && nr < N) { rounds.setMatrixAt(nr, m); rounds.setColorAt(nr++, c.setHSL(0.07 + r() * 0.03, 0.14, 0.3 + r() * 0.1)); }
+    if (pine && np < N) { pines.setMatrixAt(np, m); pines.setColorAt(np++, c.setHSL(0.28 + r() * 0.05, 0.2, 0.18 + r() * 0.06)); }   // dark green needless
+    else if (!pine && nr < N) { rounds.setMatrixAt(nr, m); rounds.setColorAt(nr++, c.setHSL(0.19 + r() * 0.07, 0.26, 0.28 + r() * 0.09)); }
     else continue;
     trunks.setMatrixAt(nt++, m);
     spots.tree.push({ x, z, i: spots.tree.length, sc, coll: addCircle(x, z, 0.5 * sc), trunk: nt - 1, crown: pine ? np - 1 : nr - 1, pine });
@@ -527,7 +535,7 @@ export function buildForest(scene, avoid = () => false, extra = []) {
     const sc = 0.7 + r() * 0.9;
     q.setFromAxisAngle(up, r() * 6.28);
     m.compose(p.set(x, h, z), q, s.set(sc, sc, sc));
-    grass.setMatrixAt(g, m); grass.setColorAt(g++, c.setHSL(0.09 + r() * 0.04, 0.22 + r() * 0.12, 0.2 + r() * 0.1));   // dry, dead grass
+    grass.setMatrixAt(g, m); grass.setColorAt(g++, c.setHSL(0.18 + r() * 0.06, 0.24 + r() * 0.12, 0.22 + r() * 0.1));   // summer grass, muted
     if (f < 3000 && r() < 0) { m.compose(p.set(x + 0.3, h, z + 0.2), q, s.set(1, 1, 1)); flowers.setMatrixAt(f, m); flowers.setColorAt(f++, c.set(PETALS[Math.floor(r() * PETALS.length)])); }
   }
   grass.count = g; flowers.count = f;
@@ -544,7 +552,7 @@ export function buildForest(scene, avoid = () => false, extra = []) {
     if (h < WATER + 1 || h > 38 || bb.city > 0.4 || bb.dust > 0.7 || avoid(x, z)) continue;
     const herb = r() < 0.4;
     m.compose(p.set(x, h, z), q.setFromAxisAngle(up, r() * 6), s.set(1, 1, 1));
-    bushes.setMatrixAt(nb, m); bushes.setColorAt(nb, c.setHSL(herb ? 0.16 : 0.1, herb ? 0.35 : 0.22, herb ? 0.34 : 0.24));   // hardy scrub; herbs still a little green
+    bushes.setMatrixAt(nb, m); bushes.setColorAt(nb, c.setHSL(herb ? 0.2 : 0.24, herb ? 0.3 : 0.24, herb ? 0.32 : 0.24));   // green scrub; herbs a little brighter
     for (let k = 0; k < 4; k++) { m.compose(p.set(x + (r() - 0.5) * 1.2, h + 0.7 + r() * 0.6, z + (r() - 0.5) * 1.2), q, s.set(1, 1, 1)); dots.setMatrixAt(nd, m); dots.setColorAt(nd++, c.set(herb ? 0xf4f0ff : 0xe8364a)); }
     spots.bush.push({ x, z, i: nb, herb }); nb++;
   }
@@ -554,7 +562,7 @@ export function buildForest(scene, avoid = () => false, extra = []) {
   // The dust flats: bleached dead trees, sandstone, half-buried car wrecks and lines of old fence posts
   const inDust = (x, z) => biome(x, z).dust > 0.65 && !avoid(x, z) && dry(x, z);
   const pick = () => { for (let t = 0; t < 60; t++) { const x = -HALF + 30 + r() * (HALF - 400), z = (r() - 0.5) * (WORLD_SIZE - 80); if (inDust(x, z)) return [x, z]; } return null; };
-  const deadT = new THREE.InstancedMesh(trunkGeo, toon(0xffffff, { vertexColors: true }), 160); let nd2 = 0;
+  const deadT = new THREE.InstancedMesh(trunkGeo, toon(0xffffff, { vertexColors: true, see: true }), 160); let nd2 = 0;
   for (let i = 0; i < 160; i++) { const at = pick(); if (!at) continue; const [x, z] = at, sc = 0.8 + r() * 0.7;
     m.compose(p.set(x, heightAt(x, z) - 0.4, z), q.setFromEuler(new THREE.Euler((r() - 0.5) * 0.3, r() * 6.28, (r() - 0.5) * 0.3)), s.set(sc, sc, sc));
     deadT.setMatrixAt(nd2, m); deadT.setColorAt(nd2++, c.setHSL(0.08, 0.08, 0.55 + r() * 0.15)); addCircle(x, z, 0.4 * sc); }

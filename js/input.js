@@ -54,10 +54,10 @@ export function initInput(canvas) {
   addEventListener('blur', () => { keys.clear(); held.clear(); });
 
   // Mouse look with pointer lock
-  canvas.addEventListener('click', () => { if (!isTouch && input.enabled && document.pointerLockElement !== canvas) canvas.requestPointerLock?.(); });
+  canvas.addEventListener('click', () => { if (!isTouch && input.enabled && !input.iso && document.pointerLockElement !== canvas) canvas.requestPointerLock?.(); });   // (the isometric view keeps the mouse free)
   addEventListener('mousemove', e => { if (document.pointerLockElement === canvas) { input.lookX += e.movementX; input.lookY += e.movementY; } });
   const btn = e => e.button === 2 ? 'shoot' : e.button === 1 ? 'heavy' : 'attack';
-  canvas.addEventListener('mousedown', e => { if (document.pointerLockElement === canvas) { press(btn(e)); if (e.button === 1) e.preventDefault(); } });
+  canvas.addEventListener('mousedown', e => { if (document.pointerLockElement === canvas || (input.iso && input.enabled)) { press(btn(e)); if (e.button === 1) e.preventDefault(); } });
   addEventListener('mouseup', e => release(btn(e)));
   canvas.addEventListener('contextmenu', e => e.preventDefault());
 

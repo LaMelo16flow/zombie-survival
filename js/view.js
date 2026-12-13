@@ -18,6 +18,7 @@ function profile() {
   else p = { device: 'pc', fov: 60, dist: 7, shoulder: 0.75, height: 1.65 };
   if (aspect > 2) p.fov *= 2 / aspect * 0.35 + 0.65;          // ultra-wide: keep the horizontal view sane
   if (aspect < 1.2 && !isTouch) p.fov += 6;                     // narrow desktop window
+  if (G.settings?.camera !== 'third') { p.fov = isTouch && short < 520 ? 30 : 26; p.shoulder = 0; }   // isometric: a long lens from far up (iso.js)
   return p;
 }
 

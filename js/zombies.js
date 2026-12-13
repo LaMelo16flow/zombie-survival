@@ -1,5 +1,6 @@
 import * as THREE from '../lib/three.module.min.js';
 import { G } from './state.js';
+import { isIso, aimYaw, usesMouse } from './iso.js';
 import { pressed, down, addTouchButton } from './input.js';
 import { heightAt, collide, HALF, blockedAt, WATER, solidAt, wallBetween } from './world.js';
 import { makeHuman, animateHuman, giveWeapon } from './characters.js';
@@ -180,9 +181,11 @@ function shoot() {
   if ((inv[ammoKey] || 0) <= 0) { toast(ammoKey === 'bolts' ? 'Out of bolts!' : 'Out of bullets!', 1.2); sfx.empty(); shootCd = 0.6; return; }
   inv[ammoKey]--; inv.gun === 'crossbow' ? sfx.swing() : sfx.gun(inv.gun); shootCd = gun.cd * (1 - 0.08 * upgLevel(inv, inv.gun));
   // face camera direction
-  P.rot = P.camYaw + Math.PI; P.aimT = 0.4;
-  const dir = new THREE.Vector3(); G.camera.getWorldDirection(dir);
-  const origin = G.camera.position;
+  const dir = new THREE.Vector3(); let origin = G.camera.position;
+  if (isIso()) {   // isometric: from your chest toward the mouse, level
+    P.rot = usesMouse() ? aimYaw() : P.rot; P.aimT = 0.4;
+    dir.set(Math.sin(P.rot), 0, Math.cos(P.rot)); origin = new THREE.Vector3(P.pos.x, P.pos.y + 1.3, P.pos.z);
+  } else { P.rot = P.camYaw + Math.PI; P.aimT = 0.4; G.camera.getWorldDirection(dir); }
   const dmg = gun.dmg * (G.save.world.mods.playerDmg || 1) * (G.skillMul?.('ranged') || 1) * upgDmg(inv, inv.gun);
   const targets = [...zombies, ...(G.hostileTargets?.() || []).map(n => ({ alive: true, pos: n.pos, k: {}, npc: n })), ...(G.extraTargets?.() || [])];
   // shotgun: a cone of pellets, each hits the nearest thing along its line
