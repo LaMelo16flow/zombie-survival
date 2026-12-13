@@ -44,6 +44,7 @@ function sceneTick(dt) {
     if (s.skip || s.i + 1 >= s.shots.length) { s.el.className = ''; document.getElementById('lb-skip').hidden = true; document.body.classList.remove('cine', 'lb-pro'); G.camera.fov = s.fov0; G.camera.updateProjectionMatrix(); sc = null; s.done?.(); return; }
     s.i++; s.t = 0; const sh = s.shots[s.i];
     s.el.innerHTML = sh.cap ? `${sh.small ? `<small>${sh.small}</small>` : ''}<span>${sh.cap}</span>` : ''; s.el.className = sh.cap ? 'on' : '';
+    if (sh.small) G.music?.cue(/END OF|TO BE CONTINUED/i.test(sh.small) ? 'grief' : /CHAPTER/i.test(sh.small) ? 'theme' : null);   // the score only comes in at the turning points
     if (sh.cap && G.voice) { const want = sh; G.voice.say('lb_narrator', sh.cap); G.voice.lineLength('lb_narrator', sh.cap).then(d => { if (d) want.dur = Math.max(want.dur, d + 0.8); }); }   // the shot lasts as long as the narration
   }
   const sh = s.shots[s.i], k = Math.min(1, s.t / sh.dur), e = k * k * (3 - 2 * k), to = sh.to || sh.from;

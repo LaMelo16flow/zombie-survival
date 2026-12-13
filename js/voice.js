@@ -30,8 +30,8 @@ export function speakText(voice, text, { who = null, volume = 1 } = {}) {
   stop();
   const a = new Audio(`audio/voice/${voice}/${h}.mp3`);
   const V = G.audioVol || { master: 80, voice: 100 };
-  a.volume = Math.max(0, Math.min(1, 0.95 * volume * V.voice / 100 * V.master / 80));   // the voice slider (and master, 80 = as before)
-  a.play().catch(() => {});
+  a.volume = Math.max(0, Math.min(1, 0.85 * volume));   // the voice and master sliders act on the voice bus (audio.js)
+  G.routeVoice?.(a); a.play().catch(() => {});
   cur = { a, who };
   return a;
 }

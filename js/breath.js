@@ -164,7 +164,7 @@ const STEPS = {
     } },
   // CHAPTER 2 — THE LIVING
   gate: { goal: 'Speak to the woman at the gate.', target: () => live.mara?.pos,
-    start() {
+    start() { G.music?.cue('hope');
       const H = haven(); S().ch = 2;
       person('mara', H.x - 26, H.z + 2); person('ted', H.x - 22, H.z + 6); person('imani', H.x - 22, H.z - 3); person('jun', H.x - 4, H.z - 14);
       if (live.elias) live.elias.home = { x: H.x - 24, z: H.z - 1 };

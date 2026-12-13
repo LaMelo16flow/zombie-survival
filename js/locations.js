@@ -70,6 +70,7 @@ const mats = {};
 const M = c => mats[c] || (mats[c] = toon(c));
 const GHOST = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 function ghost(o, on) { if (o.userData.ghost === on) return; o.userData.ghost = on; o.traverse(m => { if (!m.isMesh) return; if (on) { m.userData.mat0 = m.material; m.material = GHOST; } else if (m.userData.mat0) m.material = m.userData.mat0; }); }
+G.campSpots = () => LOCATIONS.filter(l => l.faction).map(l => ({ x: l.x, z: l.z, r: l.r }));   // where the camp ambience plays
 export const buildings = [];   // {x,z,hw,hd,roof} — roofs hide when you walk inside
 
 // Hollow building with a door gap in the front (+z) wall.
@@ -719,7 +720,7 @@ function buildShelter(scene, L, id) {
   // the blast door: shut until the story opens it
   const door = box(3.6, 2.8, 0.35, 0, 1.4, -D / 2, 0x4a4e52, false);
   const doorCol = addBox(L.x, L.z - D / 2, 3.6, 0.5);
-  G.shelterDoor = { x: L.x, z: L.z - D / 2 - 1, open() { if (doorCol.gone) return; removeCollider(doorCol); doorCol.gone = true; door.position.y += 2.7; if (G.save) G.save.world.shelterOpen = true; } };
+  G.shelterDoor = { x: L.x, z: L.z - D / 2 - 1, open() { if (doorCol.gone) return; removeCollider(doorCol); doorCol.gone = true; G.sfx?.door?.(); door.position.y += 2.7; if (G.save) G.save.world.shelterOpen = true; } };
   addInteractable({ x: L.x, z: L.z - D / 2 + 1, r: 2.2, enabled: () => !doorCol.gone, label: () => 'Open the blast door', action: () => { G.emit('shelter', { what: 'door' }); if (!G.save?.lb || !['wake', 'gear', 'radio', 'door'].includes(G.save.lb.step)) G.shelterDoor.open(); } });   // with no story running, it just opens
   // (an opened door is restored in breath.js once the save is loaded)
   // outside: the ramp up, warning stripes, sign and the red lamp over the door; vents on the mound

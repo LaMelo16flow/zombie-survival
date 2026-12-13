@@ -75,7 +75,7 @@ export const airSystem = {
     st.air = Math.max(0, Math.min(100, st.air - drain * dt));
     // tell the player when the air changes, and when their gear runs out
     if (lvl !== lastZone) { if (lastZone >= 0 && lvl > lastZone) toast(`<b>${LABEL[lvl]}</b> — ${lvl >= 2 ? (tank ? 'your tank is on.' : filt ? 'your filter won\'t last long.' : 'get a mask on or get out!') : filt ? 'your filter is working.' : 'you need a mask filter here.'}`, 2.6); lastZone = lvl; }
-    if (filt && a.filter <= 0) { if (inv.filter > 0) { inv.filter--; a.filter = FILTER_LIFE; toast('Filter used up — you fit a fresh one.', 2); } else toast('Your mask filter is used up.', 2.5); }
+    if (filt && a.filter <= 0) { if (inv.filter > 0) { inv.filter--; a.filter = FILTER_LIFE; toast('Filter used up — you fit a fresh one.', 2); G.sfx?.filter?.(); } else toast('Your mask filter is used up.', 2.5); }
     warnT -= dt;
     if (st.air < 25 && drain > 0 && warnT <= 0) { warnT = 6; toast(st.air <= 0 ? 'You can\'t breathe! Find clean air.' : 'Air running low…', 2.2); }
     // suffocating

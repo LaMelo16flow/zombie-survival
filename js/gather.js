@@ -43,7 +43,7 @@ function gather() {
     if (left(t) <= 0) return toast(t.kind === 'bush' ? 'Picked clean. It will grow back tomorrow.' : `This ${t.kind} is used up for now.`);
     used()[t.kind + t.s.i] = (used()[t.kind + t.s.i] || 0) + 1;
     const skill = G.skillMul?.('gather') || 1;
-    if (t.kind === 'tree') { got.push(add('wood', Math.round((1 + (w.chop || 0)) * skill))); burst(t.s.x, y + 0.8, t.s.z, 0xd8b483, 10, 3, 0.08); sfx.hit(); chopTree(t.s); }   // wood chips; the last chop fells it
+    if (t.kind === 'tree') { got.push(add('wood', Math.round((1 + (w.chop || 0)) * skill))); burst(t.s.x, y + 0.8, t.s.z, 0xd8b483, 10, 3, 0.08); (sfx.chop ? sfx.chop() : sfx.hit()); chopTree(t.s); }   // wood chips; the last chop fells it
     if (t.kind === 'rock') {
       got.push(add('stone', Math.round((1 + Math.floor(Math.random() * 2)) * skill)));
       if (Math.random() < 0.25) got.push(add('scrap', 1));

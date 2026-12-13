@@ -161,7 +161,7 @@ export function hitZombie(zb, dmg, fromX, fromZ, knock = 4, o = {}) {
   if (zb.hp <= 0) {
     zb.alive = false; zb.deadT = 0; setFlash(zb, false); zb.deadY = zb.pos.y; G.hitstop = Math.max(G.hitstop || 0, 0.045);
     if (zb.k.special === 'explode' && !zb.exploded) { zb.exploded = true; setTimeout(() => explode(zb.pos.x, zb.pos.y, zb.pos.z, 4.5, 30), 50); }
-    G.save.stats.kills++; sfx.splat(zb.pos.x, zb.pos.z);
+    G.save.stats.kills++; sfx.zdeath?.(zb.pos.x, zb.pos.z); sfx.splat(zb.pos.x, zb.pos.z);
     G.emit?.('zombieKilled', zb);
   }
 }
@@ -281,7 +281,7 @@ export const zombieSystem = {
         if (e < td) { td = e; tx = t.pos.x; tz = t.pos.z; target = t; }
       }
       // crawlers only notice you up close
-      if (zb.state !== 'chase' && td < (zb.k.crawl ? Math.min(sight, 8) : sight)) { zb.state = 'chase'; alertPack(zb); if (d < 40) sfx.groan(zb.pos.x, zb.pos.z, zb.k.scale ? 0.7 : 1); }
+      if (zb.state !== 'chase' && td < (zb.k.crawl ? Math.min(sight, 8) : sight)) { zb.state = 'chase'; alertPack(zb); if (d < 40) (sfx.zalert || sfx.groan)(zb.pos.x, zb.pos.z, zb.k.scale ? 0.7 : 1); }
       else if (d < 30 && Math.random() < dt * (zb.state === 'chase' ? 0.12 : 0.03)) sfx.groan(zb.pos.x, zb.pos.z, zb.k.scale ? 0.7 : zb.k.thin ? 1.3 : 1);
       if (zb.state === 'chase') { if (td < sight * 2.2) zb.lastSeen = { x: tx, z: tz }; else { zb.state = zb.lastSeen ? 'search' : 'wander'; zb.searchT = 10; } }
 
@@ -337,7 +337,7 @@ export const zombieSystem = {
         if (zb.windT > 0) {
           zb.windT -= dt; speed = 0; zb.atkAnim = Math.min(1, 0.4 + (1 - zb.windT / windT) * 0.6);
           if (zb.windT <= 0) {
-            zb.windT = 0; zb.atkCd = 1.15;
+            zb.windT = 0; zb.atkCd = 1.15; if (Math.random() < 0.6) sfx.zattack?.(zb.pos.x, zb.pos.z);
             const t2 = zb.windTarget, dd = t2 ? Math.hypot(t2.pos.x - zb.pos.x, t2.pos.z - zb.pos.z) : Math.hypot(P.pos.x - zb.pos.x, P.pos.z - zb.pos.z);
             const tq = t2 ? t2.pos : P.pos;
             if (dd <= reach + 0.7 && !wallBetween(zb.pos.x, zb.pos.z, tq.x, tq.z, zb.pos.y + 0.5)) {
@@ -410,7 +410,7 @@ function special(zb, dt, td, tx, tz, target, d) {
   const k = zb.k, P = G.player;
   if (k.special === 'watch' && !target) {
     const st = G.save.stats, busy = (P.combo || P.attacking || 0) && zombies.filter(o => o !== zb && o.alive && o.state === 'chase' && Math.hypot(o.pos.x - P.pos.x, o.pos.z - P.pos.z) < 6).length > 0;
-    if (!zb.pounce && (st.hp < st.maxHp * 0.5 || busy || zb.hp < k.hp)) { zb.pounce = true; zb.atkAnim = 1; sfx.groan(zb.pos.x, zb.pos.z, 0.8); }
+    if (!zb.pounce && (st.hp < st.maxHp * 0.5 || busy || zb.hp < k.hp)) { zb.pounce = true; zb.atkAnim = 1; (sfx.zattack || sfx.groan)(zb.pos.x, zb.pos.z, 0.8); }
     if (zb.pounce) return null;
     zb.atkCd = Math.max(zb.atkCd, 0.5);                       // it doesn't attack while it's only watching
     return td < 10 ? -1.4 : td > 17 ? k.chase * 0.45 : 0;     // keep 10–17 m away and stare

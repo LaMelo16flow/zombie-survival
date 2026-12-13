@@ -171,6 +171,7 @@ if (local) btn(`Continue (day ${local.world.day})`, () => startGame(local), 'pri
 if (!local) document.getElementById('title').classList.add('fresh');
 const boot = takeBootSave();
 if (boot) startGame(boot);
+G.music?.cue('theme');   // the main theme on the title screen (starts with the first click or key)
 requestAnimationFrame(loop);
 G.newGame = () => { clearLocal(); location.reload(); };
 G.banner = banner; G.sfx = sfx; G.toast = (m, s) => import('./ui.js').then(u => u.toast(m, s));
