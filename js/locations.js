@@ -11,6 +11,7 @@ import { houseInterior, multiStory, updateInteriors, furniture, addSeat, houses,
 import { registerDoor } from './defenses.js';
 import { addSpinner } from './props.js';
 import { scaleCount, diff } from './difficulty.js';
+import { giveLootNow, openContainer, containerLabel } from './containers.js';
 import { MELEE } from './items.js';
 
 // The places to explore. "type" decides buildings and loot.
@@ -42,7 +43,7 @@ export const LOCATIONS = [   // THE LAST BREATH map (ids kept so older systems s
   { id: 'radar',    name: 'Eden — the Sealed Gate', type: 'radar',   x: 700,  z: -660, r: 26 }
 ];
 
-const LOOT = {
+export const LOOT = {
   shelter:  { food: [1, 2], water: [1, 2], meds: [0, 1], cloth: [1, 2] },
   town:     { food: [0, 2], water: [0, 2], meds: [0, 1], wood: [0, 2], scrap: [0, 1], ammo: [0, 3], fuel: [0, 1], cloth: [0, 2] },
   gas:      { food: [1, 3], water: [1, 3], scrap: [1, 3], fuel: [1, 2], metal: [0, 1] },
@@ -271,32 +272,11 @@ function car(scene, x, z, rot, color) {
 const crateGeo = new THREE.BoxGeometry(0.9, 0.7, 0.7);
 function crate(scene, id, x, z, type) {
   const m = prop(scene, crateGeo, type === 'military' ? 0x4a5a32 : 0x8a6a40, x, z, 0.35, 0.5, Math.random());
-  const looted = () => { const t = G.save.world.looted[id]; return t !== undefined && G.save.world.day - t < 3; };
-  addInteractable({ x, z, r: 1.8, label: () => looted() ? 'Empty (refills in a few days)' : 'Search', action: () => {
-    if (looted()) return;
-    G.save.world.looted[id] = G.save.world.day;
-    toast(giveLoot(type)); sfx.pickup();
-    G.emit('looted', { id, type });
-  }});
+  addInteractable({ x, z, r: 1.8, label: () => containerLabel(id, 'Open the crate'), action: () => openContainer(id, type, 'Crate') });
   return m;
 }
 
-export function giveLoot(type) {
-  const t = LOOT[type] || LOOT.town, inv = G.save.inv, got = [];
-  for (const [k, v] of Object.entries(t)) {
-    const own = (list, w) => { inv[list] = inv[list] || []; if (!inv[list].includes(w)) inv[list].push(w); };
-    if (k === 'gun') { if (Math.random() < v * diff('loot')) { const g = Math.random() < 0.4 ? 'rifle' : Math.random() < 0.5 ? 'shotgun' : 'pistol'; if (!(inv.ownedGuns || []).includes(g)) { own('ownedGuns', g); inv.gun = inv.gun || g; got.push('a ' + g + '!'); } inv.ammo += scaleCount(6); } continue; }
-    if (k === 'armor') { if (Math.random() < v * diff('loot') && !(inv.ownedArmor || []).includes('riot')) { own('ownedArmor', 'riot'); if (!inv.armor || inv.armor === 'none' || inv.armor === 'leather') inv.armor = 'riot'; got.push('riot gear!'); } continue; }
-    if (k === 'melee') { if (Math.random() < v * diff('loot') && !(inv.ownedMelee || []).includes('machete')) { own('ownedMelee', 'machete'); inv.melee = 'machete'; got.push('a machete!'); } continue; }
-    if (MELEE[k] && typeof v === 'number') { if (Math.random() < v * diff('loot') && !(inv.ownedMelee || []).includes(k)) { own('ownedMelee', k); if (!inv.melee || (MELEE[inv.melee]?.tier || 0) < MELEE[k].tier) inv.melee = k; got.push('a ' + MELEE[k].name.toLowerCase() + '!'); } continue; }
-    if (v.length > 2 && Math.random() > v[2]) continue;   // [min, max, chance]: often there's none
-    let n = v[0] + Math.floor(Math.random() * (v[1] - v[0] + 1));
-    if (G.skillMul && Math.random() < G.skillMul('loot') - 1) n++;   // scavengers find a bit more
-    n = scaleCount(n);   // difficulty
-    if (n > 0) { inv[k] = (inv[k] || 0) + n; got.push(`${n} ${k}`); }
-  }
-  return got.length ? 'Found: ' + got.join(', ') : 'Nothing useful.';
-}
+export const giveLoot = type => giveLootNow(type);   // instant loot (rewards, airdrops); searching opens a container (containers.js)
 
 /* ---------- Layout of each location ---------- */
 export function registerFlats() { for (const L of LOCATIONS) addFlat(L.x, L.z, L.r); }

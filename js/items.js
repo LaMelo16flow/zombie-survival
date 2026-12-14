@@ -1,3 +1,4 @@
+import { G } from './state.js';
 // Every item, weapon and armour in one place.
 
 // Stackable items in the backpack. use = what happens when you tap it.
@@ -9,6 +10,14 @@ export const ITEMS = {
   disinfect: { name: 'Disinfectant', icon: 'meds' },        // cleans a wound (Health screen)
   suture:  { name: 'Suture needle', icon: 'meds' },         // stitches a deep wound
   splint:  { name: 'Splint', icon: 'wood' },                // for a fracture
+  // reading: skill books give a lump of practice; magazines lift your mood
+  book_firstaid:  { name: 'First Aid for Beginners', icon: 'book', use: { label: 'Read', fx: () => { G.addSkillXP?.('firstaid', 160); G.entertain?.(30); }, msg: 'First aid practice' } },
+  book_carpentry: { name: 'Carpentry for Beginners', icon: 'book', use: { label: 'Read', fx: () => { G.addSkillXP?.('carpentry', 160); G.entertain?.(30); }, msg: 'Carpentry practice' } },
+  book_cooking:   { name: 'Cooking for Beginners', icon: 'book', use: { label: 'Read', fx: () => { G.addSkillXP?.('cooking', 160); G.entertain?.(30); }, msg: 'Cooking practice' } },
+  book_foraging:  { name: 'Foraging for Beginners', icon: 'book', use: { label: 'Read', fx: () => { G.addSkillXP?.('foraging', 160); G.entertain?.(30); }, msg: 'Foraging practice' } },
+  book_aiming:    { name: 'Guns & Ammo Digest', icon: 'book', use: { label: 'Read', fx: () => { G.addSkillXP?.('aiming', 160); G.entertain?.(30); }, msg: 'Aiming practice' } },
+  book_sneaking:  { name: 'The Quiet Hunter', icon: 'book', use: { label: 'Read', fx: () => { G.addSkillXP?.('sneaking', 160); G.entertain?.(30); }, msg: 'Sneaking practice' } },
+  mag:     { name: 'Magazine', icon: 'book', use: { label: 'Read', fx: () => { G.entertain?.(60); }, msg: 'Less bored, a bit happier' } },
   herbmed: { name: 'Herbal remedy', icon: 'leaf', use: { label: 'Drink', fx: s => { s.hp = Math.min(s.maxHp, s.hp + 30); s.thirst = Math.min(100, s.thirst + 10); }, msg: '+30 health' } },
   rawmeat: { name: 'Raw meat', icon: 'meat', use: { label: 'Eat raw', fx: s => { s.hunger = Math.min(100, s.hunger + 12); s.hp = Math.max(1, s.hp - 8); }, msg: '+12 food, but you feel sick (−8 health)' } },
   meat:    { name: 'Cooked meat', icon: 'meat', use: { label: 'Eat', fx: s => { s.hunger = Math.min(100, s.hunger + 40); }, msg: '+40 food' } },

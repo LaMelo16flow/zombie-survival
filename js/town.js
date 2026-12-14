@@ -306,13 +306,8 @@ const LW = lot => lot.lw ?? lot.x1 - lot.x0, LD = lot => lot.ld ?? Math.abs(lot.
 export function townTrees() { return planTown().trees; }
 
 /* ---------- Search and loot ---------- */
-const searched = id => { const t = G.save.world.looted[id]; return t !== undefined && G.save.world.day - t < 4; };
-export function search(id, x, z, label, loot, r = 1.5) {
-  addInteractable({ x, z, y: B, r, label: () => searched(id) ? 'Already searched' : label, action: () => {
-    if (searched(id)) return;
-    G.save.world.looted[id] = G.save.world.day;
-    toast(G.giveLoot(loot)); sfx.pickup(); G.emit('looted', { id, type: loot });
-  } });
+export function search(id, x, z, label, loot, r = 1.5) {   // a container: its contents are rolled once and kept (containers.js)
+  addInteractable({ x, z, y: B, r, label: () => G.containerLabel(id, label), action: () => G.openContainer(id, loot, label) });
 }
 
 /* ---------- Things lying around: one instanced mesh per kind for the whole town ---------- */

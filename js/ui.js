@@ -253,6 +253,7 @@ function drawMinimap() {
 const GROUPS = [
   ['Food & medicine', ['food', 'water', 'meds', 'bandage', 'disinfect', 'suture', 'splint', 'herbmed', 'meat', 'jerky', 'stew', 'berries', 'veg', 'rawmeat', 'lakewater']],
   ['Materials', ['wood', 'stone', 'scrap', 'metal', 'cloth', 'hide', 'leather', 'bone', 'herbs', 'seeds', 'rope', 'fuel']],
+  ['Reading', ['book_firstaid', 'book_carpentry', 'book_cooking', 'book_foraging', 'book_aiming', 'book_sneaking', 'mag']],
   ['Ammo', ['ammo', 'bolts']]
 ];
 const TIER = ['common', 'uncommon', 'rare', 'epic'], TIER_NAME = ['Common', 'Uncommon', 'Rare', 'Epic'];
@@ -270,7 +271,9 @@ export function openInventory() {
   };
   const loadout = slot('melee', 'Melee', 'bat', inv.ownedMelee, inv.melee || 'fists', MELEE, w => bar('Damage', w.dmg / 70) + bar('Speed', (0.85 - w.cd) / 0.4) + bar('Reach', w.range / 3.1))
     + slot('gun', 'Ranged', 'gun', inv.ownedGuns, inv.gun, GUNS, g => bar('Damage', g.dmg * (g.pellets || 1) / 132) + bar('Fire rate', (1.2 - g.cd) / 0.9) + `<div class="kit-stat"><span>Ammo</span><b>${inv[g.ammo] || 0}</b></div>`)
-    + slot('armor', 'Armour', 'shield', inv.ownedArmor, inv.armor && inv.armor !== 'none' ? inv.armor : null, ARMOR, a => bar('Protection', a.block / 0.45));
+    + slot('armor', 'Armour', 'shield', inv.ownedArmor, inv.armor && inv.armor !== 'none' ? inv.armor : null, ARMOR, a => bar('Protection', a.block / 0.45))
+    + (G.carried ? `<div class="kit-slot kit-weight"><h3>${icon('bag')} ${({ none: 'No bag', school: 'School bag', duffel: 'Duffel bag', hiking: 'Hiking bag', military: 'Military backpack' })[inv.bag || 'none']}</h3>
+      <div class="lt-load ${G.carried() > G.capacity() ? 'over' : ''}"><i style="width:${Math.min(100, G.carried() / G.capacity() * 100).toFixed(0)}%"></i><span>${G.carried().toFixed(1)} / ${G.capacity().toFixed(1)} kg</span></div></div>` : '');
   const vit = (k, label, ic, v, max = 100) => `<div class="kit-vit v-${k}">${icon(ic)}<div><small>${label}</small><i><u style="width:${Math.max(0, Math.min(100, v / max * 100))}%"></u></i></div><b>${Math.round(v)}</b></div>`;
   const vitals = vit('hp', 'Health', 'heart', st.hp, st.maxHp) + vit('food', 'Food', 'food', st.hunger) + vit('water', 'Water', 'water', st.thirst) + vit('stam', 'Stamina', 'bolt', st.stamina);
   const tile = k => { const it = ITEMS[k]; if (!it) return ''; const n = inv[k] || 0;

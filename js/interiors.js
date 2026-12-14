@@ -68,12 +68,7 @@ export function furniture(scene, kind, x, y, z, rotY, loot, idBase) {
   }
   if (y - heightAt(x, z) < 1) for (const [lx, lz, turn] of SEAT_SPOTS[kind] || []) { const c = Math.cos(rotY), sn = Math.sin(rotY); addSeat(x + lx * c + lz * sn, y, z - lx * sn + lz * c, rotY + turn); }
   const id = idBase + ':f' + (fid++);
-  const looted = () => { const t = G.save.world.looted[id]; return t !== undefined && G.save.world.day - t < 3; };
-  addInteractable({ x, z, y, r: 1.9, label: () => looted() ? 'Already searched' : F.label, action: () => {
-    if (looted()) return;
-    G.save.world.looted[id] = G.save.world.day;
-    toast(G.giveLoot(loot)); sfx.pickup(); G.emit('looted', { id, type: loot });
-  } });
+  addInteractable({ x, z, y, r: 1.9, label: () => G.containerLabel(id, F.label), action: () => G.openContainer(id, loot, F.label) });
   return m;
 }
 
