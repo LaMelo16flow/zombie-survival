@@ -80,7 +80,7 @@ function confirmNightmare(b) {
 let setTab = 'graphics', waitBind = null;   // which settings tab is open; the key slot waiting for a new key
 const ACTION_NAMES = { up: 'Move forward', down: 'Move back', left: 'Move left', right: 'Move right', sprint: 'Sprint', sneak: 'Sneak (toggle)', jump: 'Jump', dodge: 'Roll', interact: 'Use / pick up',
   attack: 'Attack', heavy: 'Heavy attack', block: 'Block', shoot: 'Shoot', hub: 'Survival wheel (hold) / menu (tap)', inventory: 'Backpack', craft: 'Crafting', build: 'Build', map: 'Map',
-  journal: 'Journal', missions: 'Missions', people: 'People', faction: 'Faction', skills: 'Skills', health: 'Health', menu: 'Pause menu', command: 'Command your crew',
+  journal: 'Journal', people: 'People', skills: 'Skills', health: 'Health', menu: 'Pause menu', command: 'Command your crew',
   rotate: 'Rotate (building)', demolish: 'Demolish (building)', nextcat: 'Next category (building)', slot1: 'Weapon slot 1', slot2: 'Weapon slot 2', slot3: 'Weapon slot 3', slot4: 'Weapon slot 4' };
 export function openGameSettings(back) {
   const opt = (k, v, label) => `<button class="small ${settings[k] === v ? 'on' : ''}" data-set="${k}" data-v='${JSON.stringify(v)}'>${label}</button>`;

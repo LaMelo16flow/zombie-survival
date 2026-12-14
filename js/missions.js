@@ -201,13 +201,11 @@ export const missionSystem = {
     beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 120, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0xffc94a, transparent: true, opacity: 0.35, depthWrite: false, fog: false, side: THREE.DoubleSide }));
     beacon.visible = false; G.scene.add(beacon);
     panel = document.createElement('div'); panel.id = 'mission'; document.getElementById('hud').appendChild(panel);
-    addTouchButton('QUESTS', 'missions', true);
     G.on('zombieKilled', zb => { for (const m of M().active) if (m.type === 'kill' && zb.kind === m.kind) { m.progress++; if (m.progress >= m.count) complete(m); } });
     G.on('animalKilled', a => { for (const m of M().active) if (m.type === 'hunt' && a.kind === ({ boar: 'stag', rabbit: 'fox' }[m.kind] || m.kind)) { m.progress++; if (m.progress >= m.count) complete(m); } });
     G.on('bossKilled', id => { for (const m of [...M().active]) if (m.type === 'boss' && m.boss === id) complete(m); });
   },
   update(dt) {
-    if (pressed('missions')) openMissions();
     checkT -= dt;
     if (checkT <= 0) { checkT = 0.4; for (const m of [...M().active]) tick(m); }
     const m = trackedMission(), gd = !m && G.guide, t = m ? targetOf(m) : gd?.target?.() || null;   // v0.49: the first-steps guide uses the same panel and beacon

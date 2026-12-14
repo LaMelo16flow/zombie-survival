@@ -248,8 +248,7 @@ export function talk(p, n) {
     inv.food--; inv.water--; karma(2); changeRep('haven', 4, true); bond(p, 12); p.plight = 'is eating, slowly, for the first time in days.';
     witness('kind', n, p); say(p, 'gift_ok', n); talk(p, n);
   } });
-  choices.push(questChoice(p, n));
-  if (p.out < 4) {
+  if (false && p.out < 4) {   // Ashford: no camps
     const s = OUTPOST[p.out];
     choices.push({ label: `Help build their camp: ${s.name}`, note: t < s.tier ? `They need to trust you more (${TIERS[s.tier][1]})` : `${costText(s.cost)} — ${s.does}`,
       disabled: t < s.tier || !has(s.cost), fn: () => { pay(s.cost); buildStage(p); } });
@@ -484,7 +483,7 @@ export function openPeople() {
       ${where(p)} · camp ${p.out}/4 · story ${p.q}/3${p.perk ? ' · ⭐' : ''}</small></span></div>`).join('')
     || '<p style="opacity:.7">You haven\'t met anyone yet. Survivors wander near towns and farms — talk to them.</p>';
   showHub('people', `<div class="panel"><h2>People</h2>
-    <p style="font-size:13px;opacity:.75">Talk every day, bring what they love, help their camp and their story. Friends can join you. They remember what you do — even when you think nobody is watching.</p>
+    <p style="font-size:13px;opacity:.75">Only a few people are still alive out here. Talk to them and bring what they love. Friends can join you, and they remember what you do.</p>
     ${rows}<button class="primary" id="pp-close">Close</button></div>`);
   document.getElementById('pp-close').onclick = closeModal;
 }
@@ -500,7 +499,7 @@ export const survivorSystem = {
     if (!s.seeded) {
       s.seeded = true;
       const spots = LOCATIONS.filter(l => !l.faction && l.x > -500 && l.x < 500 && l.z > -500 && l.z < 500);
-      for (let i = 0; i < 12; i++) { const L = spots[i % spots.length], [x, z] = campSpot(L); makePerson({ x, z }); }
+      for (let i = 0; i < 4; i++) { const L = spots[(i * 5 + 2) % spots.length], [x, z] = campSpot(L); makePerson({ x, z }); }   // Ashford: only a few people are still alive out there
     }
     for (const p of people()) { if (p.out) drawCamp(p); spawnPerson(p); }
     // safe places: walled camps

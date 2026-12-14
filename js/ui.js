@@ -141,7 +141,7 @@ export function showModal(html, cls = '') { const m = $('modal'); m.className = 
 const HUB = [
   ['bag', 'Backpack', 'bag', () => openInventory()], ['craft', 'Crafting', 'hammer', () => G.openCrafting?.()],
   ['build', 'Build', 'home', () => { closeModal(); G.trigger?.('build'); }], ['map', 'Map', 'map', () => openMap()],
-  ['missions', 'Missions', 'target', () => G.openMissions?.()], ['people', 'People', 'heart', () => G.openPeople?.()], ['crew', 'Faction', 'users', () => G.openFactionMenu?.()],
+  ['people', 'People', 'heart', () => G.openPeople?.()],
   ['skills', 'Skills', 'star', () => G.openSkills?.()], ['health', 'Health', 'heart', () => G.openHealth?.()], ['journal', 'Journal', 'book', () => G.openJournal?.()],
   ['system', 'Save & settings', 'gear', () => G.openPause?.()]
 ];
@@ -325,7 +325,7 @@ export const uiSystem = {
 // Close windows with the same key
 // Menu keys while a menu is open: the same key closes it, another menu key switches tab, Escape closes.
 // Story decisions and endings (G.lockModal) can't be closed this way. Text fields keep their letters.
-const HUB_KEYS = { KeyI: 'bag', KeyC: 'craft', KeyM: 'map', KeyO: 'missions', KeyL: 'people', KeyQ: 'crew', KeyK: 'skills', KeyU: 'health', KeyJ: 'journal', KeyP: 'system' };
+const HUB_KEYS = { KeyI: 'bag', KeyC: 'craft', KeyM: 'map', KeyL: 'people', KeyK: 'skills', KeyU: 'health', KeyJ: 'journal', KeyP: 'system' };
 addEventListener('keydown', e => {
   if (!G.paused || G.dead || G.lockModal || $('modal').classList.contains('hidden')) return;
   if (document.querySelector('#modal .choices [data-c]')) return;   // a story decision has to be answered

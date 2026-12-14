@@ -175,7 +175,8 @@ export const eventsSystem = {
     // ---- drops
     if (!drop && w.drop && w.drop.day + 1.5 > w.day) startDrop({ x: w.drop.x, z: w.drop.z });   // reloaded game: put it back
     w.nextDrop ??= w.day + 0.8 + Math.random();
-    if (!drop && w.day + (w.hour || 0) / 24 >= w.nextDrop && w.hour > 8 && w.hour < 17 && !G.dead) { w.nextDrop = w.day + DROP_EVERY + Math.random(); startDrop(); }
+    if (false && !drop && w.day + (w.hour || 0) / 24 >= w.nextDrop && w.hour > 8 && w.hour < 17 && !G.dead) {   // Ashford: nobody flies supplies in (the story's helicopter doesn't land)
+      w.nextDrop = w.day + DROP_EVERY + Math.random(); startDrop(); }
     if (drop) {
       if (!drop.landed) { drop.g.position.y -= dt * 6; drop.g.rotation.y += dt * 0.4; if (drop.g.position.y <= drop.y0) land(); }
       for (const p of drop.puffs) {   // red smoke from the landed crate
