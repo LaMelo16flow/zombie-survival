@@ -4,7 +4,7 @@ import { G } from './state.js';
   SOUND (PC): recorded sounds made with ElevenLabs (audio/sfx, audio/music) played through the Web Audio API.
   • Music is rare, like a film score: acoustic cues at story moments (G.music.cue), a low dread bed when the Burned hunt you.
   • Ambience beds: wind in the ruins (day/night), the bunker hum, a camp; muffled indoors.
-  • Effects: footsteps per surface, hits per weapon, gunshots with tails, the Burned (idle, alert, attack, death), your mask's breathing.
+  • Effects: footsteps per surface, hits per weapon, gunshots with tails, the Burned (idle, alert, attack, death).
   • Voices go through their own bus with a little room reverb, and the music and ambience duck under them.
   • The old synthesised sounds stay as a fallback (and for small UI blips).
   iPhone only allows audio after a tap, so unlock() is called from the first button press.
@@ -142,7 +142,19 @@ export function place(x, z, maxD = 40) {
   const rx = Math.cos(yaw), rz = -Math.sin(yaw);          // camera right vector
   return { vol: Math.max(0, 1 - d / maxD), pan: d > 0.5 ? (dx * rx + dz * rz) / d * 0.8 : 0 };
 }
+let heliN = null;   // the story's helicopter: filtered noise chopped by the rotor, its loudness set by distance
 export const sfx = {
+  heli(on) {
+    if (!ctx) return;
+    if (on && !heliN) {
+      const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420;
+      const chop = ctx.createGain(); chop.gain.value = 0.5; const lfo = ctx.createOscillator(); lfo.frequency.value = 11; const lg = ctx.createGain(); lg.gain.value = 0.5; lfo.connect(lg); lg.connect(chop.gain);
+      const vol = ctx.createGain(); vol.gain.value = 0; src.connect(lp); lp.connect(chop); chop.connect(vol); vol.connect(sfxBus); src.start(); lfo.start();
+      heliN = { src, lfo, vol };
+    } else if (!on && heliN) { const h = heliN; heliN = null; h.vol.gain.setTargetAtTime(0, now(), 0.5); setTimeout(() => { try { h.src.stop(); h.lfo.stop(); } catch {} }, 2500); }
+  },
+  heliLevel(v) { if (heliN) heliN.vol.gain.setTargetAtTime(v * v * 1.4, now(), 0.2); },
   swing() { if (!ctx) return; if (play('swing', { gain: 0.45, jitter: 0.08 })) return; noise(0.16, { freq: 1800, q: 0.7, gain: 0.35, sweep: 0.35 }); },
   // v0.49: each kind of weapon sounds different when it lands
   hit(kind = 'blunt') { if (!ctx) return;

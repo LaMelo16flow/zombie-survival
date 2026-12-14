@@ -16,8 +16,8 @@ import { MELEE } from './items.js';
 
 // The places to explore. "type" decides buildings and loot.
 export const LOCATIONS = [   // THE LAST BREATH map (ids kept so older systems still find their places)
-  // the Ruins of Ashford (middle of the map, toxic air)
-  { id: 'shelter',  name: 'Shelter 9',            type: 'shelter',  x: 30,   z: 222,  r: 20 },
+  // Ashford (the middle of the map)
+  { id: 'shelter',  name: 'Civil Defence Shelter',            type: 'shelter',  x: 30,   z: 222,  r: 20 },
   { id: 'downtown', name: 'Ashford Centre',        type: 'city',     x: 0,    z: 0,    r: 46 },
   { id: 'offices',  name: 'Meridian Tower',        type: 'offices',  x: 120,  z: -130, r: 24 },
   { id: 'apts',     name: 'Cole Street Apartments', type: 'apartment', x: -150, z: 100, r: 24 },
@@ -27,20 +27,20 @@ export const LOCATIONS = [   // THE LAST BREATH map (ids kept so older systems s
   { id: 'school',   name: 'Ashford High',          type: 'school',   x: -40,  z: 150,  r: 26 },
   { id: 'hospital', name: 'St. Agnes Hospital',    type: 'hospital', x: 200,  z: -220, r: 34 },
   // around the city
-  { id: 'haven',    name: 'Greyhaven',             type: 'camp',     x: 345,  z: 90,   r: 34, faction: 'haven' },
+  { id: 'haven',    name: 'Greyhaven Relief Camp', type: 'camp',     x: 345,  z: 90,   r: 34, faction: 'haven' },
   { id: 'pine',     name: 'Ashford Southside',     type: 'town',     x: 60,   z: 380,  r: 45 },
   { id: 'gas',      name: 'Route 4 Gas',           type: 'gas',      x: -330, z: 200,  r: 22 },
   { id: 'farm',     name: 'Kerr Farm',             type: 'farm',     x: -640, z: 320,  r: 32 },
   { id: 'steel',    name: 'The Overpass',          type: 'raider',   x: -560, z: -90,  r: 34, faction: 'wolves' },
-  { id: 'tower',    name: 'Station Kilo',          type: 'tower',    x: -40,  z: -620, r: 28, faction: 'order' },
-  { id: 'fort',     name: 'The Great Air Plant',   type: 'military', x: -430, z: -520, r: 45 },
-  { id: 'lab',      name: 'The Glasshouse',        type: 'lab',      x: -300, z: 640,  r: 30 },
+  { id: 'tower',    name: 'KXAF Radio',            type: 'tower',    x: -40,  z: -620, r: 28, faction: 'order' },
+  { id: 'fort',     name: 'Camp Rourke',           type: 'military', x: -430, z: -520, r: 45 },
+  { id: 'lab',      name: 'The Glasshouse Research Station', type: 'lab',      x: -300, z: 640,  r: 30 },
   { id: 'prison',   name: 'Blackmoor Works',       type: 'prison',   x: 380,  z: 620,  r: 48 },
   { id: 'hollow',   name: 'Harrow End',            type: 'village',  x: -420, z: 420,  r: 50 },
   { id: 'mill',     name: 'Old Pump House',        type: 'mill',     x: 600,  z: 330,  r: 26 },
   { id: 'bayou',    name: 'River Shacks',          type: 'bayou',    x: 620,  z: -200, r: 32 },
   { id: 'lodge',    name: 'Burnt Pines Lodge',     type: 'lodge',    x: 260,  z: -560, r: 30 },
-  { id: 'radar',    name: 'Eden — the Sealed Gate', type: 'radar',   x: 700,  z: -660, r: 26 }
+  { id: 'radar',    name: 'Pell Radar Station',    type: 'radar',   x: 700,  z: -660, r: 26 }
 ];
 
 export const LOOT = {
@@ -729,7 +729,7 @@ function buildShelter(scene, L, id) {
   const plant = box(4.6, 2.6, 2.4, -6.6, 1.3, -5.4, 0x6a7276);
   box(1.2, 1.2, 0.1, -6.6, 1.6, -4.15, 0x2a2e30, false);
   G.shelterPlant = plant;
-  addInteractable({ x: L.x - 6.6, z: L.z - 3.8, r: 2.2, label: () => G.save.story?.flags?.plantFixed ? 'The air plant hums' : 'Try to restart the air plant', action: () => G.emit('shelter', { what: 'plant' }) });
+  addInteractable({ x: L.x - 6.6, z: L.z - 3.8, r: 2.2, label: () => 'The ventilation plant is dead', enabled: () => false, action: () => G.emit('shelter', { what: 'plant' }) });
   // the blast door: shut until the story opens it
   const door = box(3.6, 2.8, 0.35, 0, 1.4, -D / 2, 0x4a4e52, false);
   const doorCol = addBox(L.x, L.z - D / 2, 3.6, 0.5);

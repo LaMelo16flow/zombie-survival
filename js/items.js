@@ -17,6 +17,7 @@ export const ITEMS = {
   book_foraging:  { name: 'Foraging for Beginners', icon: 'book', use: { label: 'Read', fx: () => { G.addSkillXP?.('foraging', 160); G.entertain?.(30); }, msg: 'Foraging practice' } },
   book_aiming:    { name: 'Guns & Ammo Digest', icon: 'book', use: { label: 'Read', fx: () => { G.addSkillXP?.('aiming', 160); G.entertain?.(30); }, msg: 'Aiming practice' } },
   book_sneaking:  { name: 'The Quiet Hunter', icon: 'book', use: { label: 'Read', fx: () => { G.addSkillXP?.('sneaking', 160); G.entertain?.(30); }, msg: 'Sneaking practice' } },
+  radio:   { name: 'Battery radio', icon: 'radio', use: { label: 'Listen', keep: true, fx: () => G.listenRadio?.(), msg: '' } },   // KXAF and the Army's frequency
   mag:     { name: 'Magazine', icon: 'book', use: { label: 'Read', fx: () => { G.entertain?.(60); }, msg: 'Less bored, a bit happier' } },
   herbmed: { name: 'Herbal remedy', icon: 'leaf', use: { label: 'Drink', fx: s => { s.hp = Math.min(s.maxHp, s.hp + 30); s.thirst = Math.min(100, s.thirst + 10); }, msg: '+30 health' } },
   rawmeat: { name: 'Raw meat', icon: 'meat', use: { label: 'Eat raw', fx: s => { s.hunger = Math.min(100, s.hunger + 12); s.hp = Math.max(1, s.hp - 8); }, msg: '+12 food, but you feel sick (−8 health)' } },

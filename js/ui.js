@@ -37,6 +37,7 @@ const PATHS = {
   bone: 'M7 3a2.5 2.5 0 0 1 2.3 3.5l8.2 8.2A2.5 2.5 0 1 1 21 17a2.5 2.5 0 1 1-3.5 3.3l-8.2-8.2A2.5 2.5 0 1 1 6 7.5 2.5 2.5 0 0 1 7 3z',
   shield: 'M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z',
   bag: 'M8 7V6a4 4 0 0 1 8 0v1h3l1 14H4L5 7zm2 0h4V6a2 2 0 0 0-4 0z',
+  radio: 'M4 9h16v11H4zM7 9l9-5M8 13a2.5 2.5 0 1 0 0 .01M14 12h4M14 15h4',
   hammer: 'M14 3l7 7-3 3-2-2-9.5 9.5-2.8-2.8L13.2 8.2l-2-2z',
   home: 'M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3z',
   map: 'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zm6-1v13l6 3V8z',
@@ -100,7 +101,7 @@ export function showDeath(cause) {
   const s = G.save, d0 = (DIFFICULTY[s.difficulty] || DIFFICULTY.normal).death, death = cause === 'turned' && d0 === 'revive' ? 'reload' : d0;   // nobody gets back up from turning
   showModal(`<div class="panel center death"><h2>YOU DIED</h2>
     <p>${cause === 'turned' ? 'The fever took you. A while later, you got back up as one of the Burned.' : cause === 'zombie' ? 'The Burned got you.' : cause === 'starving' ? 'Hunger and thirst took you.' : cause === 'raider' ? 'Raiders cut you down.' : cause === 'crash' ? 'You crashed.' : cause === 'wolf' ? 'The wolves got you.' : cause === 'explosion' ? 'Blown apart by an exploder.' : cause === 'boss' ? 'The boss was too strong — this time.' : cause === 'acid' ? 'Melted by acid.' : cause === 'cold' ? 'You froze to death.' : cause === 'air' ? 'The air ran out.' : cause === 'stag' ? 'A stag ran you down.' : 'You did not make it.'}</p>
-    <p>Survived to day ${s.world.day} · ${s.stats.kills} zombies killed</p>
+    <p class="ab-big">${G.fmtSurvived ? 'You lasted ' + G.fmtSurvived(G.hoursSurvived()) + '.' : 'Survived to day ' + s.world.day + '.'}</p><p>${s.stats.kills} zombies killed</p>
     ${DEATH_TEXT[death]}
     ${DEATH_BUTTONS[death]}</div>`);
   G.lockModal = true;
@@ -253,7 +254,7 @@ function drawMinimap() {
 const GROUPS = [
   ['Food & medicine', ['food', 'water', 'meds', 'bandage', 'disinfect', 'suture', 'splint', 'herbmed', 'meat', 'jerky', 'stew', 'berries', 'veg', 'rawmeat', 'lakewater']],
   ['Materials', ['wood', 'stone', 'scrap', 'metal', 'cloth', 'hide', 'leather', 'bone', 'herbs', 'seeds', 'rope', 'fuel']],
-  ['Reading', ['book_firstaid', 'book_carpentry', 'book_cooking', 'book_foraging', 'book_aiming', 'book_sneaking', 'mag']],
+  ['Reading & radio', ['radio', 'book_firstaid', 'book_carpentry', 'book_cooking', 'book_foraging', 'book_aiming', 'book_sneaking', 'mag']],
   ['Ammo', ['ammo', 'bolts']]
 ];
 const TIER = ['common', 'uncommon', 'rare', 'epic'], TIER_NAME = ['Common', 'Uncommon', 'Rare', 'Epic'];
@@ -284,6 +285,7 @@ export function openInventory() {
     <div class="kit-actions"><button id="inv-craft">${icon('hammer')} Crafting</button></div></div></div>`);
   document.querySelectorAll('[data-use]').forEach(b => b.onclick = () => {
     const k = b.dataset.use; if (!inv[k]) return;
+    if (ITEMS[k].use.keep) return ITEMS[k].use.fx(G.save.stats);   // used, not used up (the radio)
     inv[k]--; const st = G.save.stats, hp0 = st.hp, hu0 = st.hunger; ITEMS[k].use.fx(st); if (st.hp > hp0) { st.hp = Math.min(st.maxHp, hp0 + (st.hp - hp0) * (G.skillMul?.('heal') || 1)); if (k === 'meds' || k === 'bandage' || k === 'herbmed') G.addSkillXP?.('firstaid', 8); }
     if (st.hunger > hu0) { st.hunger = Math.min(100, hu0 + (st.hunger - hu0) * (G.pzMul?.('food') ?? 1)); G.emit('ate', k); }   // v0.51 cooking skill
     toast(`${ITEMS[k].name}: <b>${ITEMS[k].use.msg}</b>`); G.sfx?.pickup(); openInventory();

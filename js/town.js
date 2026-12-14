@@ -313,7 +313,10 @@ function tapAction() {
   else { st.thirst = 100; toast('You drink from the tap.', 1.4); }
   sfx.pickup?.();
 }
+export const spots = [];   // every container in town: { id, x, z, label, loot } (the story puts notes and your home's things in them)
+export const beds = [], tvs = [];   // world positions of beds and TVs (the story picks your home; TVs show the news)
 export function search(id, x, z, label, loot, r = 1.5) {   // a container: its contents are rolled once and kept (containers.js)
+  spots.push({ id, x, z, label, loot });
   addInteractable({ x, z, y: B, r, label: () => G.containerLabel(id, label), action: () => G.openContainer(id, loot, label) });
 }
 
@@ -550,6 +553,11 @@ export function furnish(bd, room, list) {
     const turned = Math.abs(Math.sin(spot.rot)) > 0.5;
     if (!dims.flat && res.h > 0.3) bd.coll(spot.x, spot.z, (turned ? res.d : res.w) - 0.1, (turned ? res.w : res.d) - 0.1, res.h);
     if (res.search) { const fx = spot.x + Math.sin(spot.rot) * (res.d / 2 + 0.3), fz = spot.z + Math.cos(spot.rot) * (res.d / 2 + 0.3); bd.search(fx, fz, res.search[0], res.search[1]); }
+    if (kind === 'bed' || kind === 'tv') { const fx = spot.x + Math.sin(spot.rot) * (res.d / 2 + 0.3), fz = spot.z + Math.cos(spot.rot) * (res.d / 2 + 0.3), cx = Math.cos(spot.rot) * 0.55, cz = -Math.sin(spot.rot) * 0.55;
+      const w = { x: bd.wx(fx + cx, fz + cz), z: bd.wz(fx + cx, fz + cz), bx: bd.wx(spot.x, spot.z), bz: bd.wz(spot.x, spot.z) };
+      if (kind === 'bed') beds.push(w);
+      else { tvs.push(w); addInteractable({ x: w.x, z: w.z, y: B, r: 1.2, label: () => G.tvLabel?.() || 'Turn on the TV', action: () => G.watchTV?.(w) }); }
+    }
     if (kind === 'bsink' || kind === 'counter') {   // a tap: water until the county's water goes off (decay.js)
       const sx = Math.cos(spot.rot) * (kind === 'counter' ? 0.6 : 0.35), sz = -Math.sin(spot.rot) * (kind === 'counter' ? 0.6 : 0.35);
       bd.tap(spot.x + Math.sin(spot.rot) * (res.d / 2 + 0.3) + sx, spot.z + Math.cos(spot.rot) * (res.d / 2 + 0.3) + sz);

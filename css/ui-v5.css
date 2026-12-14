@@ -353,3 +353,22 @@ body.iso canvas { cursor: crosshair; }
 .lt-load span { position: relative; display: block; text-align: center; font: 600 12px/18px var(--ui); font-variant-numeric: tabular-nums; }
 .lt-mine { max-height: 46vh; overflow: auto; }
 @media (max-width: 640px) { .lt-cols { grid-template-columns: 1fr; } }
+
+/* ---------- Ashford: broadcasts, notes, the opening card ---------- */
+.panel.ab-cast, .panel.ab-note { width: min(620px, 92vw); text-align: left; }
+.ab-cast small, .ab-note small { font: var(--label); letter-spacing: .3em; text-transform: uppercase; color: var(--txt3); }
+.ab-cast p { font: 500 17px/1.55 var(--ui); margin: .7em 0; }
+.ab-cast .ab-static, .ab-cast i { color: var(--txt3); }
+.ab-row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+.ab-note h2 { margin: .2em 0 .6em; } .ab-note p { font: 400 16px/1.6 Georgia, 'Times New Roman', serif; margin: .6em 0; }
+.ab-note.machine p { font-family: var(--ui); font-style: italic; } .ab-note.doc p { font-family: ui-monospace, 'Courier New', monospace; font-size: 14px; }
+.ab-note .primary, .ab-cast .primary { margin-top: 10px; }
+#ab-open { position: fixed; inset: 0; z-index: 60; background: #000; display: grid; place-content: center; text-align: center; opacity: 1; transition: opacity 1.2s; pointer-events: none; }
+#ab-open p { color: #e8e2d6; font: 500 clamp(20px, 3vw, 34px)/1.5 Georgia, serif; opacity: 0; transition: opacity 1.6s; margin: .2em; }
+#ab-open.on p { opacity: 1; } #ab-open.on p + p { transition-delay: 1.4s; }
+#ab-open.out { opacity: 0; }
+.ab-big { font: 500 clamp(20px, 2.6vw, 28px)/1.4 Georgia, serif; }
+.ab-black { background: rgba(0,0,0,.92); } .ab-card { text-align: center; } .ab-dim { color: var(--txt3); }
+.ab-journal .row { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--hair); }
+.ab-journal .row span:last-child { text-align: right; }
+@media (prefers-reduced-motion: reduce) { #ab-open, #ab-open p { transition: none; } }

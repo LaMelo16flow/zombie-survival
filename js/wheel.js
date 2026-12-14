@@ -20,6 +20,7 @@ const QUICK = ['2 Bandages', 'Mask filter'];   // what the craft slice can make,
 
 function use(k) {   // the same rules as the backpack's Use button
   const I = inv(), st = G.save.stats; if (!I[k]) return false;
+  if (ITEMS[k].use.keep) { ITEMS[k].use.fx(st); return true; }
   I[k]--; const hp0 = st.hp, hu0 = st.hunger; ITEMS[k].use.fx(st);
   if (st.hp > hp0) st.hp = Math.min(st.maxHp, hp0 + (st.hp - hp0) * (G.skillMul?.('heal') || 1));
   if (st.hunger > hu0) st.hunger = Math.min(100, hu0 + (st.hunger - hu0) * (G.pzMul?.('food') ?? 1));
@@ -39,6 +40,7 @@ function slices() {
     { ic: 'meds', label: 'Medkit', n: I.meds || 0, sub: '+45 health', ok: (I.meds || 0) > 0 && st.hp < st.maxHp, run: () => use('meds') },
     { ic: 'food', label: food ? ITEMS[food].name : 'Food', n: food ? I[food] : 0, sub: food ? ITEMS[food].use.msg : 'Nothing to eat', ok: !!food, run: () => use(food) },
     { ic: 'water', label: 'Water', n: I.water || 0, sub: '+40 water', ok: (I.water || 0) > 0, run: () => use('water') },
+    { ic: 'radio', label: 'Radio', n: I.radio || 0, sub: 'Listen to the radio', ok: (I.radio || 0) > 0, run: () => G.listenRadio?.() },
     { ic: 'hammer', label: rec ? `Craft: ${rec.name}` : 'Quick craft', sub: rec ? Object.entries(rec.needs).map(([k, n]) => `${n} ${ITEMS[k]?.name || k}`).join(', ') + (can ? '' : ' — missing') : '', ok: !!can,
       run: () => { for (const [k, n] of Object.entries(rec.needs)) I[k] -= n; rec.give(); toast(`Crafted <b>${rec.name}</b>.`, 1.6); G.addSkillXP?.('carpentry', 3); }, alt: () => { craftI++; } }
   ];

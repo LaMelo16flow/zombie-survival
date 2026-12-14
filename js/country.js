@@ -164,7 +164,7 @@ function tower(g, s) {
   g.cyl(s.x, y + 14.05, s.z, 3.6, 0.1, 16, 0x6a6e70, L.metal);
   for (let k = 0; k < 28; k++) g.box(s.x + 2.05, y + 0.4 + k * 0.5, s.z, 0.05, 0.05, 0.5, 0x5a5e60, L.metal);
 }
-const BILLS = ['STAY INDOORS. KEEP YOUR MASK ON.', 'EDEN — CLEAN AIR FOR EVERYONE', 'ASHFORD 5 MILES', 'TRI-COUNTY SUPPLY · MASK FILTERS', 'REPORT THE SICK TO THE AUTHORITIES', 'KERR FARM FRESH EGGS', 'GAS & GO · NEXT EXIT'];
+const BILLS = ['KXAF 98.1 · THE SOUND OF ASHFORD COUNTY', 'ASHFORD COUNTY FAIR · JULY 12', 'ASHFORD 5 MILES', 'TRI-COUNTY SUPPLY · HARDWARE & FEED', 'ST. AGNES HOSPITAL · NEXT LEFT', 'KERR FARM FRESH EGGS', 'GAS & GO · NEXT EXIT'];
 function billboard(g, s) {
   const q = rng(s.seed), y = heightAt(s.x, s.z), ry = s.yaw;   // the printed side faces the road
   g.frame(s.x, y, s.z, ry);
