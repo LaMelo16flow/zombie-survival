@@ -817,6 +817,12 @@ function poseHuman(h, dt, speed, o = {}) {
     p.legL.rotation.x = -1.3 * pull; p.shinL.rotation.x = 1.6 * pull; p.legR.rotation.x = 0.4 * reach * (1 - climb); p.shinR.rotation.x = 0.8 * pull;
     p.torso.rotation.x = 0.45 * pull; p.head.rotation.x = -0.2 * (1 - climb);
   }
+  A.crouch = lerp(A.crouch || 0, o.crouch || 0, Math.min(1, dt * 8));
+  if (A.crouch > 0.02 && !climb) {   // sneaking: knees bent, hips low, leaning in
+    const k = A.crouch;
+    p.body.position.y -= 0.26 * k; p.legL.rotation.x -= 0.75 * k; p.legR.rotation.x -= 0.75 * k; p.shinL.rotation.x += 1.2 * k; p.shinR.rotation.x += 1.2 * k;
+    p.torso.rotation.x += 0.42 * k; p.head.rotation.x -= 0.3 * k; if (!attack && !aim) { p.armL.rotation.x -= 0.25 * k; p.armR.rotation.x -= 0.25 * k; }
+  }
   if (land > 0) {    // knees give on landing
     const k = Math.min(1, land / 0.18);
     p.body.position.y -= 0.18 * k; p.legL.rotation.x -= 0.55 * k; p.legR.rotation.x -= 0.55 * k; p.shinL.rotation.x += 1.0 * k; p.shinR.rotation.x += 1.0 * k;

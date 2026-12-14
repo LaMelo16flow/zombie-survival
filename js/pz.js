@@ -152,7 +152,7 @@ export function addWound(type, part = pickPart(type === 'fracture'), quiet = fal
   if (Math.random() < W.burned * (G.save.world?.mods?.infect ?? 1) && !pz.burned) {        // the Burned infection: nothing cures it
     pz.burned = 0.01; pz.burnRate = 100 / (1440 + Math.random() * 720);                     // 2–3 game days (a day is 12 minutes)
   }
-  if (!quiet) toast(`<b>${W.name}</b> on your ${PARTS[part].toLowerCase()}${type === 'bite' ? '!' : '.'} ${W.bleed ? 'It\'s bleeding.' : ''} Open Health (H) to treat it.`, 2.6);
+  if (!quiet) toast(`<b>${W.name}</b> on your ${PARTS[part].toLowerCase()}${type === 'bite' ? '!' : '.'} ${W.bleed ? 'It\'s bleeding.' : ''} Open Health to treat it.`, 2.6);
   return w;
 }
 export function onHurt(dmg, from) {

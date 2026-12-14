@@ -67,7 +67,7 @@ const camPos = new THREE.Vector3();
 
 let touchAdded = false;
 export function updatePlayer(dt) {
-  if (!touchAdded) { touchAdded = true; addTouchButton('JUMP', 'jump'); }
+  if (!touchAdded) { touchAdded = true; addTouchButton('JUMP', 'jump'); addTouchButton('SNEAK', 'sneak', true); }
   const P = G.player;
   updateMoveFromKeys();
 
@@ -85,7 +85,9 @@ export function updatePlayer(dt) {
   // Movement relative to camera, with acceleration (snappy on the ground, softer in the air)
   const swimming = inWater(P.pos.x, P.pos.z) && P.pos.y < WATER - 0.6;
   const sprint = down('sprint') && (P.canSprint ? P.canSprint() : true);
-  const maxSpeed = (sprint && !P.blocking ? 8.5 : 4.6) * (P.speedMul || 1) * (P.combatSpeed ?? 1) * (inWater(P.pos.x, P.pos.z) ? 0.55 : 1);
+  if (pressed('sneak') && !G.driving) { P.sneak = !P.sneak; G.toast?.(P.sneak ? 'Sneaking: slow and quiet. They see you later.' : 'Walking.', 1.2); }
+  if (sprint || swimming) P.sneak = false;
+  const maxSpeed = (sprint && !P.blocking ? 8.5 : P.sneak ? 2.3 : 4.6) * (P.speedMul || 1) * (P.combatSpeed ?? 1) * (inWater(P.pos.x, P.pos.z) ? 0.55 : 1);
   const fx = -Math.sin(P.camYaw), fz = -Math.cos(P.camYaw);
   const rx = -fz, rz = fx;
   let vx = (fx * -input.mz + rx * input.mx), vz = (fz * -input.mz + rz * input.mx);
@@ -107,6 +109,8 @@ export function updatePlayer(dt) {
   if (P.rollT > 0) P.moving = false;
   if (P.moving) { P.stepT = (P.stepT || 0) - dt * (sprint ? 1.7 : 1) * mag; if (P.stepT <= 0) { P.stepT = 0.42; sfx.step(surfaceUnder(P)); } }
   P.sprinting = sprint && P.moving;
+  // noise: running is loud, walking a little, sneaking makes none (zombies.js turns them toward it)
+  if (P.moving && !P.sneak && !P.air) { P.noiseT = (P.noiseT || 0) - dt; if (P.noiseT <= 0) { P.noiseT = P.sprinting ? 0.5 : 1; G.emit?.('noise', { x: P.pos.x, z: P.pos.z, r: P.sprinting ? 14 : 5, soft: true }); } }
   if (P.sprinting && !P.air && !inWater(P.pos.x, P.pos.z)) { P.dustT = (P.dustT || 0) - dt; if (P.dustT <= 0) { P.dustT = 0.21; G.fx?.puff(P.pos.x - Math.sin(P.rot) * 0.3, P.pos.y + 0.05, P.pos.z - Math.cos(P.rot) * 0.3, 0xd6c8a8, 2, 0.24, 0.7); } }
   P.speed = P.air ? 0 : Math.hypot(P.vx, P.vz) / 8.5;
 
@@ -148,7 +152,7 @@ export function updatePlayer(dt) {
   if (G.playerAct) animateHuman(P.mesh, dt, G.playerAct.speed || 0, G.playerAct);   // a cut-scene is directing you (js/acting.js)
   else animateHuman(P.mesh, dt, P.speed, { move: MS ? { pose: MS.m.pose, t: Math.min(1, MS.t / MS.dur), hit: MS.m.hit, two: MS.m.two } : P.grabbed ? { pose: 'grabbed', t: (G.time * 3) % 1 } : null, attack: MS ? 0 : P.attackT, aim: P.aiming, roll: P.rollT > 0 ? 1 - P.rollT / 0.42 : 0, block: P.blocking,
     swim: swimming, hurt: P.hurtT, combo: P.combo ? P.combo.n : 1,
-    air: P.air ? Math.max(-1.5, Math.min(1, P.vy / 7)) || 0.01 : 0, climb: P.mantle ? Math.min(1, P.mantle.t) : 0, land: P.landT });
+    air: P.air ? Math.max(-1.5, Math.min(1, P.vy / 7)) || 0.01 : 0, climb: P.mantle ? Math.min(1, P.mantle.t) : 0, land: P.landT, crouch: P.sneak ? 1 : 0 });
 
   followCamera(dt, P.pos.x, P.pos.y + (G.view?.height || 1.7), P.pos.z, P.camDist, G.view?.shoulder || 0);
   syncSave();
@@ -168,6 +172,7 @@ function tryMantle(P) {
     const beyond = topAt(bx, bz, y + 2.35, 0.2);
     if (h <= 1.35 && beyond < top - 0.3 && !blockedAt(bx, bz, P.radius)) {         // vault over
       P.mantle = { t: 0, dur: 0.42, x0: P.pos.x, z0: P.pos.z, y0: y, x1: bx, z1: bz, y1: Math.max(heightAt(bx, bz), beyond > -Infinity ? beyond : -99, y - 0.2), arc: h + 0.25, drop: true, vault: true };
+      if (G.glassAt?.(px, pz) && Math.random() < 0.4) damage(4, 'glass');   // through a broken window: the glass left in the frame
     } else {                                                                     // climb up
       const ox = P.pos.x + dirx * (reach + 0.35), oz = P.pos.z + dirz * (reach + 0.35);
       P.mantle = { t: 0, dur: h > 1.3 ? 0.7 : 0.45, x0: P.pos.x, z0: P.pos.z, y0: y, x1: ox, z1: oz, y1: top, arc: 0.25, drop: false, vault: false };

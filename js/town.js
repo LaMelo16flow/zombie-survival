@@ -306,6 +306,13 @@ const LW = lot => lot.lw ?? lot.x1 - lot.x0, LD = lot => lot.ld ?? Math.abs(lot.
 export function townTrees() { return planTown().trees; }
 
 /* ---------- Search and loot ---------- */
+function tapAction() {
+  if (G.hasWater?.() === false) return toast('Nothing comes out. The water is off.');
+  const st = G.save.stats;
+  if (st.thirst > 95) { G.save.inv.water = (G.save.inv.water || 0) + 1; toast('You fill a bottle with water.', 1.6); }
+  else { st.thirst = 100; toast('You drink from the tap.', 1.4); }
+  sfx.pickup?.();
+}
 export function search(id, x, z, label, loot, r = 1.5) {   // a container: its contents are rolled once and kept (containers.js)
   addInteractable({ x, z, y: B, r, label: () => G.containerLabel(id, label), action: () => G.openContainer(id, loot, label) });
 }
@@ -387,6 +394,7 @@ export class Bld {
   at(x, z, rot, fn) { const g = this.g, wx = g.wx(x, z), wz = g.wz(x, z); g.frame(wx, B, wz, this.yaw + rot); fn(g); g.frame(this.x, B, this.z, this.yaw); }
   search(x, z, label, loot) { search(this.nid(), this.wx(x, z), this.wz(x, z), label, loot); }
   pick(k, x, y, z) { pickup(k, this.wx(x, z), B + y, this.wz(x, z), this.q() * 6.28, this.nid()); }
+  tap(x, z) { addInteractable({ x: this.wx(x, z), z: this.wz(x, z), y: B, r: 1.1, label: () => G.hasWater?.() === false ? 'The tap is dry' : G.save.stats.thirst > 95 ? 'Fill a bottle at the tap' : 'Drink from the tap', action: tapAction }); }
   // the roof of this rectangle is cut away while you stand inside it; slab: the camera won't go into the roof from outside
   inside(x0, z0, x1, z1, roofTop, wallTop) {
     const a = [this.wx(x0, z0), this.wz(x0, z0)], b = [this.wx(x1, z1), this.wz(x1, z1)];
@@ -542,6 +550,10 @@ export function furnish(bd, room, list) {
     const turned = Math.abs(Math.sin(spot.rot)) > 0.5;
     if (!dims.flat && res.h > 0.3) bd.coll(spot.x, spot.z, (turned ? res.d : res.w) - 0.1, (turned ? res.w : res.d) - 0.1, res.h);
     if (res.search) { const fx = spot.x + Math.sin(spot.rot) * (res.d / 2 + 0.3), fz = spot.z + Math.cos(spot.rot) * (res.d / 2 + 0.3); bd.search(fx, fz, res.search[0], res.search[1]); }
+    if (kind === 'bsink' || kind === 'counter') {   // a tap: water until the county's water goes off (decay.js)
+      const sx = Math.cos(spot.rot) * (kind === 'counter' ? 0.6 : 0.35), sz = -Math.sin(spot.rot) * (kind === 'counter' ? 0.6 : 0.35);
+      bd.tap(spot.x + Math.sin(spot.rot) * (res.d / 2 + 0.3) + sx, spot.z + Math.cos(spot.rot) * (res.d / 2 + 0.3) + sz);
+    }
     out.push({ ...spot, res, k: kind });
   }
   return out;
@@ -1058,7 +1070,7 @@ function openingColliders(o) {   // what's solid in the opening right now
 }
 function breakGlass(o, quiet) {
   if (o.st.g) return; o.st.g = 1; hide(glassIM, o.gslot); openingColliders(o);
-  if (!quiet) { burst(o.cx, o.cy, o.cz, 0xb8d4e0, 18, 3.5, 0.1); (G.sfx?.glass || sfx.hit)?.(o.cx, o.cz); G.emit?.('noise', { x: o.cx, z: o.cz, r: 18 }); }
+  if (!quiet) { burst(o.cx, o.cy, o.cz, 0xb8d4e0, 18, 3.5, 0.1); (G.sfx?.glass || sfx.hit)?.(o.cx, o.cz); G.emit?.('noise', { x: o.cx, z: o.cz, r: 26 }); }
 }
 function setDoor(o, open) {
   if (o.st.x) return; o.st.o = open;
@@ -1193,6 +1205,7 @@ export function buildTown(scene, more) {
   if (LOWCARS) scene.add(LOWCARS.mesh(main));
   buildSigns(scene); buildPickups(scene); buildOpenings(scene);
   G.hitWorld = hitWorld;
+  G.glassAt = (x, z) => OPENINGS.some(o => o.kind === 'win' && o.st?.g && !(o.st.b > 0) && Math.hypot(o.cx - x, o.cz - z) < 1.1);   // broken glass still in the frame: climbing through cuts you
   for (const h of houses) for (let cx = Math.floor(h.x0 / 30); cx <= Math.floor(h.x1 / 30); cx++) for (let cz = Math.floor(h.z0 / 30); cz <= Math.floor(h.z1 / 30); cz++) {
     const k = cx + ',' + cz; (HG.get(k) || HG.set(k, []).get(k)).push(h); }
   G.townInside = townInside;

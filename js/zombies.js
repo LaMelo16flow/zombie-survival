@@ -228,7 +228,7 @@ export const zombieSystem = {
     G.zombieList = () => zombies;
     addTouchButton('HIT', 'attack');   // light attack (melee.js); HEAVY is added by melee.js
     addTouchButton('SHOOT', 'shoot');
-    G.on?.('noise', n => { for (const zb of zombies) if (zb.alive && zb.state !== 'chase' && Math.hypot(zb.pos.x - n.x, zb.pos.z - n.z) < n.r) { zb.state = 'search'; zb.lastSeen = { x: n.x, z: n.z }; zb.searchT = 12; } });   // noise draws them to where it came from
+    G.on?.('noise', n => { for (const zb of zombies) if (zb.alive && zb.state !== 'chase' && Math.hypot(zb.pos.x - n.x, zb.pos.z - n.z) < n.r) { zb.state = 'search'; zb.lastSeen = { x: n.x, z: n.z }; zb.searchT = n.soft ? 5 : 12; zb.rot = Math.atan2(n.x - zb.pos.x, n.z - zb.pos.z); } });   // noise turns them and draws them to where it came from   // noise draws them to where it came from
   },
   update(dtF) {
     let dt = dtF;
@@ -256,7 +256,7 @@ export const zombieSystem = {
 
     const night = isNight();
     const Wt = G.weather || { rain: 0, fog: 0 };
-    const sight = (night ? 34 : 24) * (P.sprinting ? 1.5 : 1) * (G.save.world.mods.stealth || 1) * (G.pzMul?.('stealth') ?? 1) * (1 - Wt.rain * 0.2 - Wt.fog * 0.35);
+    const sight = (night ? 34 : 24) * (P.sprinting ? 1.5 : P.sneak ? 0.55 : 1) * (G.save.world.mods.stealth || 1) * (G.pzMul?.('stealth') ?? 1) * (1 - Wt.rain * 0.2 - Wt.fog * 0.35);
     for (let i = zombies.length - 1; i >= 0; i--) {
       const zb = zombies[i];
       const dx = P.pos.x - zb.pos.x, dz = P.pos.z - zb.pos.z, d = Math.hypot(dx, dz);
@@ -283,8 +283,15 @@ export const zombieSystem = {
         const e = Math.hypot(t.pos.x - zb.pos.x, t.pos.z - zb.pos.z);
         if (e < td) { td = e; tx = t.pos.x; tz = t.pos.z; target = t; }
       }
-      // crawlers only notice you up close
-      if (zb.state !== 'chase' && td < (zb.k.crawl ? Math.min(sight, 8) : sight)) { zb.state = 'chase'; alertPack(zb); if (d < 40) (sfx.zalert || sfx.groan)(zb.pos.x, zb.pos.z, zb.k.scale ? 0.7 : 1); }
+      // they see what's in front of them (a 140° cone), not through walls; up close they hear or feel you anyway. Crawlers only notice you up close.
+      let sees = td < (zb.k.crawl ? Math.min(sight, 8) : sight);
+      if (sees && !target && zb.state !== 'chase') {
+        let a = Math.atan2(dx, dz) - zb.rot; a = Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
+        const close = d < (P.sneak ? 1.6 : 3.2);
+        if (!close && a > 1.22) sees = false;
+        else if (!close && d > 5) { if ((zb.losT = (zb.losT || 0) - dt) <= 0) { zb.losT = 0.3; zb.los = !wallBetween(zb.pos.x, zb.pos.z, P.pos.x, P.pos.z, zb.pos.y + 1.4); } sees = zb.los; }
+      }
+      if (zb.state !== 'chase' && sees) { zb.state = 'chase'; alertPack(zb); if (d < 40) (sfx.zalert || sfx.groan)(zb.pos.x, zb.pos.z, zb.k.scale ? 0.7 : 1); }
       else if (d < 30 && Math.random() < dt * (zb.state === 'chase' ? 0.12 : 0.03)) sfx.groan(zb.pos.x, zb.pos.z, zb.k.scale ? 0.7 : zb.k.thin ? 1.3 : 1);
       if (zb.state === 'chase') { if (td < sight * 2.2) zb.lastSeen = { x: tx, z: tz }; else { zb.state = zb.lastSeen ? 'search' : 'wander'; zb.searchT = 10; } }
 

@@ -14,7 +14,7 @@ export const DEFAULT_BINDS = {
   attack: ['KeyF'], heavy: ['KeyH'], block: ['KeyV'], shoot: ['KeyR'],
   hub: ['Tab'], inventory: ['KeyI'], craft: ['KeyC'], build: ['KeyB'], map: ['KeyM'], journal: ['KeyJ'], missions: ['KeyO'],
   people: ['KeyL'], faction: ['KeyQ'], skills: ['KeyK'], health: ['KeyU'], menu: ['Escape', 'KeyP'],
-  command: ['KeyG'], rotate: ['KeyT'], demolish: ['KeyX'], nextcat: ['KeyZ'],
+  command: ['KeyG'], rotate: ['KeyT'], demolish: ['KeyX'], nextcat: ['KeyZ'], sneak: ['KeyN', 'CapsLock'],
   slot1: ['Digit1'], slot2: ['Digit2'], slot3: ['Digit3'], slot4: ['Digit4'], slot5: ['Digit5'], slot6: ['Digit6'], slot7: ['Digit7'], slot8: ['Digit8'], slot9: ['Digit9']
 };
 const BIND_KEY = 'lastbreath.binds';

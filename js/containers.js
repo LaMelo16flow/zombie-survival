@@ -4,6 +4,7 @@ import { showModal, closeModal, toast, icon } from './ui.js';
 import { sfx } from './audio.js';
 import { LOOT } from './locations.js';
 import { scaleCount, diff } from './difficulty.js';
+import { PERISH } from './decay.js';
 
 /* ---------- Containers, weight and bags (Project Zomboid style) ----------
   - Every cupboard, fridge, crate and car boot holds real things. Its contents are rolled the first time
@@ -92,7 +93,13 @@ export function giveLootNow(type) {
 
 // ---------- Containers ----------
 const store = () => (G.save.world.cont ||= {});
-export function contents(id, type) { const s = store(); if (!s[id]) s[id] = rollLoot(type); return s[id]; }
+export function contents(id, type) {
+  const s = store(); if (s[id]) return s[id];
+  const c = s[id] = rollLoot(type), f = G.freshness?.(type) ?? 1;
+  for (const k of PERISH) if (c[k]) c[k] = Math.round(c[k] * f);   // fresh food that has sat here a while has gone off
+  if (type === 'fridge') G.markFridge?.(id);
+  return c;
+}
 export const isEmpty = id => { const c = store()[id]; return !!c && !Object.values(c).some(n => n > 0); };
 export const containerLabel = (id, label) => isEmpty(id) ? label.replace(/^(Search|Open|Check|Look in)\b/i, 'Empty:').replace(/^Empty: the /, 'Empty ') : label;
 

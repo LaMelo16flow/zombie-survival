@@ -266,7 +266,7 @@ const loadClips = () => (clipsP ||= (async () => {
   });
   return out;
 })());
-const LOCO = ['idle', 'walk', 'run', 'sprint'], ZLOCO = ['idle', 'shamble', 'lurch'];
+const LOCO = ['idle', 'walk', 'run', 'sprint', 'crouch'], ZLOCO = ['idle', 'shamble', 'lurch'];
 const UPPER = /Spine1|Spine2|Neck|Clavicle|Hand|Head/;
 export async function useMocap(h) {
   const V = h.userData.vrm; if (!V || V.mix || !V.real) return;
@@ -283,7 +283,7 @@ export async function useMocap(h) {
 function mocap(V, dt, o, speed) {
   const M = V.mix, z = !!o.zombie;
   // how much of the body follows the recording
-  const busy = o.move || o.roll > 0 || o.swim || o.air || o.climb || o.sit || o.work || o.stagger > 0 || o.cinePose;   // cinePose: cut-scene acting (js/acting.js)
+  const busy = o.move || o.roll > 0 || o.swim || o.air || o.climb || o.sit || o.work || o.stagger > 0 || o.cinePose || (o.crouch && speed >= 0.04);   // cinePose: cut-scene acting (js/acting.js); sneaking on the move: the puppet's crouch-walk
   const upT = busy || z || o.attack > 0 || o.aim || o.block ? 0 : 1, legT = busy ? 0 : 1;
   M.up += (upT - M.up) * Math.min(1, dt * 10); M.leg += (legT - M.leg) * Math.min(1, dt * 10);
   // which clip: blend by speed (0 still .. 1 sprinting)
@@ -292,7 +292,8 @@ function mocap(V, dt, o, speed) {
   else {
     const walk = s < 0.04 ? 0 : s < 0.5 ? 1 : s < 0.75 ? 1 - (s - 0.5) / 0.25 : 0;
     const sprint = s > 0.85 ? Math.min(1, (s - 0.85) / 0.1) : 0, run = s < 0.04 ? 0 : 1 - walk - sprint;
-    Object.assign(w, { idle: s < 0.04 ? 1 : 0, walk, run: Math.max(0, run), sprint });
+    const cr = o.crouch && s < 0.04 ? 1 : 0;   // sneaking, standing still: the recorded crouch
+    Object.assign(w, { idle: s < 0.04 && !cr ? 1 : 0, crouch: cr, walk, run: Math.max(0, run), sprint });
   }
   for (const n of L) { M.w[n] = (M.w[n] || 0) + ((w[n] || 0) - (M.w[n] || 0)) * Math.min(1, dt * 8); }
   // one shared step phase so blended clips put their feet down together; the pace follows the speed
