@@ -244,16 +244,19 @@ body.hud-calm #status, body.hud-calm #minimap, body.hud-calm #moodles, body.hud-
 .cc-own { background: #0f0e0d; color: var(--txt2); }
 
 /* ---------- Moodles and the health screen ---------- */
-[data-device=pc] #moodles { top: auto; bottom: max(150px, env(safe-area-inset-bottom)); right: auto; left: calc(max(22px, env(safe-area-inset-left)) + 168px); transform: none; flex-direction: row; }
-.moodle { width: 30px; height: 30px; border: 1px solid var(--hair2); border-radius: 50%; background: rgba(14,13,12,.55); box-shadow: none; }
-.moodle svg { width: 16px; height: 16px; stroke: var(--txt); stroke-width: 2; }
-.moodle.l2 { border-color: var(--txt2); } .moodle.l3 { border-color: var(--food); } .moodle.l3 svg { stroke: var(--food); }
-.moodle.l4 { border-color: var(--red); background: rgba(255,91,79,.2); } .moodle.l4 svg { stroke: var(--red); }
-.moodle i { background: transparent; color: var(--txt2); right: -6px; bottom: -4px; }
-.moodle span { font: 500 12px var(--ui); color: var(--txt); text-shadow: 0 1px 3px #000; right: auto; left: 0; bottom: 38px; }
-.moodle.l4 span { opacity: 0; } .moodle.say span, body:not(.touch) .moodle:hover span { opacity: 1; }   /* one name at a time */
+/* Moodles, Zomboid style: square tiles stacked down the right edge, worst first; the name shows beside it on hover (or always at level 3–4) */
+#moodles, [data-device=pc] #moodles { top: 120px; bottom: auto; left: auto; right: max(14px, env(safe-area-inset-right)); transform: none; flex-direction: column; gap: 5px; }
+.moodle { width: 40px; height: 40px; border: 2px solid rgba(255,255,255,.22); border-radius: 6px; background: rgba(28,26,23,.8); box-shadow: 0 2px 6px rgba(0,0,0,.4); }
+.moodle svg { width: 22px; height: 22px; stroke: #e8e2d6; stroke-width: 2; }
+.moodle.l1 { border-color: #b9a77a; } .moodle.l2 { border-color: #d39a4c; background: rgba(70,46,20,.85); }
+.moodle.l3 { border-color: #d2643a; background: rgba(92,34,18,.88); } .moodle.l4 { border-color: #e8402c; background: rgba(120,20,14,.92); }
+.moodle.l3 svg, .moodle.l4 svg { stroke: #fff; }
+.moodle i { background: transparent; color: #e8e2d6; right: 2px; bottom: -1px; font-size: 8px; letter-spacing: -1px; }
+.moodle span { font: 600 12px var(--ui); color: #fff; text-shadow: 0 1px 3px #000; left: auto; right: 48px; bottom: auto; top: 50%; transform: translateY(-50%); background: rgba(20,18,16,.75); padding: 3px 7px; border-radius: 3px; opacity: 0; }
+.moodle.l3 span, .moodle.l4 span, body:not(.touch) .moodle:hover span { opacity: 1; }
 .pz-body * { stroke: var(--txt3); stroke-width: 2; }
-.pz-wound { border-bottom: 1px solid var(--hair); }
+.pz-wound { border-bottom: 1px solid var(--hair); display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap; }
+.pz-acts { display: flex; gap: 4px; flex-wrap: wrap; }
 .pz-pips i { border: 0; background: rgba(255,255,255,.1); transform: none; border-radius: 0; height: 4px; } .pz-pips i.on { background: var(--cyan); }
 .pz-xp { background: rgba(255,255,255,.08); height: 2px; } .pz-xp i { background: var(--txt2); }
 .sws .sw { box-shadow: none; border: 1px solid var(--hair2); } .sws .sw.on { outline: 1px solid var(--cyan); }

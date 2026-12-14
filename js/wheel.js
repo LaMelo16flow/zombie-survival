@@ -28,14 +28,14 @@ function use(k) {   // the same rules as the backpack's Use button
 }
 function slices() {
   const I = inv(), st = G.save.stats, food = FOODS.find(k => I[k] > 0), wounds = G.save.player.pz?.wounds || [];
-  const open = wounds.findIndex(w => !w.bandaged), rec = RECIPES.find(r => r.name === QUICK[craftI % QUICK.length]);
+  const open = wounds.findIndex(w => !w.band && w.type !== 'fracture' && w.type !== 'burn'), rec = RECIPES.find(r => r.name === QUICK[craftI % QUICK.length]);
   const can = rec && Object.entries(rec.needs).every(([k, n]) => (I[k] || 0) >= n);
   const nm = next('ownedMelee', I.melee), ng = next('ownedGuns', I.gun);
   return [
     { ic: 'bat', label: MELEE[I.melee]?.name || 'Fists', sub: nm && nm !== I.melee ? `Switch to ${MELEE[nm]?.name}` : 'Your melee weapon', ok: !!nm && nm !== I.melee, run: () => { I.melee = nm; } },
     { ic: 'gun', label: I.gun ? GUNS[I.gun]?.name : 'No gun', sub: ng && ng !== I.gun ? `Switch to ${GUNS[ng]?.name}` : I.gun ? `${I.gun === 'crossbow' ? I.bolts || 0 : I.ammo || 0} rounds` : 'Find or craft one', ok: !!ng && ng !== I.gun, run: () => { I.gun = ng; } },
     { ic: 'cloth', label: 'Bandage', n: I.bandage || 0, sub: open >= 0 ? 'Stops the bleeding' : '+20 health', ok: (I.bandage || 0) > 0 || (open >= 0 && (I.cloth || 0) >= 2),
-      run: () => { if (open >= 0 && bandageWound(open)) { toast('Wound bandaged.', 1.4); return; } use('bandage'); } },
+      run: () => { if (open >= 0 && bandageWound()) { toast('Wound bandaged.', 1.4); return; } use('bandage'); } },
     { ic: 'meds', label: 'Medkit', n: I.meds || 0, sub: '+45 health', ok: (I.meds || 0) > 0 && st.hp < st.maxHp, run: () => use('meds') },
     { ic: 'food', label: food ? ITEMS[food].name : 'Food', n: food ? I[food] : 0, sub: food ? ITEMS[food].use.msg : 'Nothing to eat', ok: !!food, run: () => use(food) },
     { ic: 'water', label: 'Water', n: I.water || 0, sub: '+40 water', ok: (I.water || 0) > 0, run: () => use('water') },

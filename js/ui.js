@@ -97,9 +97,9 @@ export function initHUD() {
 }
 
 export function showDeath(cause) {
-  const s = G.save, death = (DIFFICULTY[s.difficulty] || DIFFICULTY.normal).death;
+  const s = G.save, d0 = (DIFFICULTY[s.difficulty] || DIFFICULTY.normal).death, death = cause === 'turned' && d0 === 'revive' ? 'reload' : d0;   // nobody gets back up from turning
   showModal(`<div class="panel center death"><h2>YOU DIED</h2>
-    <p>${cause === 'zombie' ? 'The Burned got you.' : cause === 'starving' ? 'Hunger and thirst took you.' : cause === 'raider' ? 'Raiders cut you down.' : cause === 'crash' ? 'You crashed.' : cause === 'wolf' ? 'The wolves got you.' : cause === 'explosion' ? 'Blown apart by an exploder.' : cause === 'boss' ? 'The boss was too strong — this time.' : cause === 'acid' ? 'Melted by acid.' : cause === 'cold' ? 'You froze to death.' : cause === 'air' ? 'The air ran out.' : cause === 'stag' ? 'A stag ran you down.' : 'You did not make it.'}</p>
+    <p>${cause === 'turned' ? 'The fever took you. A while later, you got back up as one of the Burned.' : cause === 'zombie' ? 'The Burned got you.' : cause === 'starving' ? 'Hunger and thirst took you.' : cause === 'raider' ? 'Raiders cut you down.' : cause === 'crash' ? 'You crashed.' : cause === 'wolf' ? 'The wolves got you.' : cause === 'explosion' ? 'Blown apart by an exploder.' : cause === 'boss' ? 'The boss was too strong — this time.' : cause === 'acid' ? 'Melted by acid.' : cause === 'cold' ? 'You froze to death.' : cause === 'air' ? 'The air ran out.' : cause === 'stag' ? 'A stag ran you down.' : 'You did not make it.'}</p>
     <p>Survived to day ${s.world.day} · ${s.stats.kills} zombies killed</p>
     ${DEATH_TEXT[death]}
     ${DEATH_BUTTONS[death]}</div>`);
@@ -251,7 +251,7 @@ function drawMinimap() {
 
 /* ---------- Inventory ---------- */
 const GROUPS = [
-  ['Food & medicine', ['food', 'water', 'meds', 'bandage', 'herbmed', 'meat', 'jerky', 'stew', 'berries', 'veg', 'rawmeat', 'lakewater']],
+  ['Food & medicine', ['food', 'water', 'meds', 'bandage', 'disinfect', 'suture', 'splint', 'herbmed', 'meat', 'jerky', 'stew', 'berries', 'veg', 'rawmeat', 'lakewater']],
   ['Materials', ['wood', 'stone', 'scrap', 'metal', 'cloth', 'hide', 'leather', 'bone', 'herbs', 'seeds', 'rope', 'fuel']],
   ['Ammo', ['ammo', 'bolts']]
 ];
@@ -282,7 +282,8 @@ export function openInventory() {
   document.querySelectorAll('[data-use]').forEach(b => b.onclick = () => {
     const k = b.dataset.use; if (!inv[k]) return;
     inv[k]--; const st = G.save.stats, hp0 = st.hp, hu0 = st.hunger; ITEMS[k].use.fx(st); if (st.hp > hp0) { st.hp = Math.min(st.maxHp, hp0 + (st.hp - hp0) * (G.skillMul?.('heal') || 1)); if (k === 'meds' || k === 'bandage' || k === 'herbmed') G.addSkillXP?.('firstaid', 8); }
-    if (st.hunger > hu0) st.hunger = Math.min(100, hu0 + (st.hunger - hu0) * (G.pzMul?.('food') ?? 1));   // v0.51 cooking skill toast(`${ITEMS[k].name}: <b>${ITEMS[k].use.msg}</b>`); G.sfx?.pickup(); openInventory();
+    if (st.hunger > hu0) { st.hunger = Math.min(100, hu0 + (st.hunger - hu0) * (G.pzMul?.('food') ?? 1)); G.emit('ate', k); }   // v0.51 cooking skill
+    toast(`${ITEMS[k].name}: <b>${ITEMS[k].use.msg}</b>`); G.sfx?.pickup(); openInventory();
   });
   document.querySelectorAll('[data-eq]').forEach(b => b.onclick = () => { const [kind, k] = b.dataset.eq.split(':'); inv[kind] = k; openInventory(); });
   $('inv-craft').onclick = () => G.openCrafting?.();

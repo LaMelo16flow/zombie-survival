@@ -23,7 +23,8 @@ const owns = (list, k) => (G.save.inv[list] || []).includes(k);
 
 export const RECIPES = [
   // ---- Basics (by hand)
-  { cat: 'Basics', name: '2 Bandages', needs: { cloth: 2 }, give: add('bandage', 2) },
+  { cat: 'Basics', name: '2 Sterile bandages', needs: { cloth: 2, water: 1 }, station: 'fire', give: add('bandage', 2) },   // boiled rags
+  { cat: 'Basics', name: 'Splint', needs: { wood: 1, cloth: 1 }, give: add('splint', 1) },
   { cat: 'Basics', name: 'Rope', needs: { cloth: 3 }, give: add('rope', 1) },
   { cat: 'Basics', name: 'Herbal remedy', needs: { herbs: 3, water: 1 }, give: add('herbmed', 1) },
   { cat: 'Basics', name: 'Bone spear', needs: { wood: 2, bone: 2 }, give: gear('melee', 'spear'), have: () => owns('ownedMelee', 'spear') },

@@ -131,7 +131,7 @@ export function updatePlayer(dt) {
       P.vy -= 24 * dt; P.pos.y += P.vy * dt; P.jumpT = (P.jumpT || 0) + dt;
       if (P.pos.y <= ground) {                                 // landing
         const hard = P.vy < -12; P.pos.y = ground; P.air = false;
-        P.landT = hard ? 0.35 : 0.18; G.fx?.puff(P.pos.x, P.pos.y + 0.05, P.pos.z, 0xd6c8a8, hard ? 10 : 5, hard ? 0.5 : 0.32, hard ? 2.4 : 1.4); if (hard) { shake(0.15); if (P.vy < -17) damage(Math.round((-P.vy - 17) * 6), null, 'fall'); }
+        P.landT = hard ? 0.35 : 0.18; G.fx?.puff(P.pos.x, P.pos.y + 0.05, P.pos.z, 0xd6c8a8, hard ? 10 : 5, hard ? 0.5 : 0.32, hard ? 2.4 : 1.4); if (hard) { shake(0.15); if (P.vy < -17) damage(Math.round((-P.vy - 17) * 6), 'fall'); }
         P.vy = 0; sfx.step(false);
       }
     } else if (ground >= P.pos.y - 0.45) {

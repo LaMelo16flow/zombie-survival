@@ -1,4 +1,3 @@
-// set by air.js so this file doesn't import it
 // Every item, weapon and armour in one place.
 
 // Stackable items in the backpack. use = what happens when you tap it.
@@ -6,7 +5,10 @@ export const ITEMS = {
   food:    { name: 'Canned food', icon: 'food', use: { label: 'Eat', fx: s => { s.hunger = Math.min(100, s.hunger + 35); }, msg: '+35 food' } },
   water:   { name: 'Water', icon: 'water', use: { label: 'Drink', fx: s => { s.thirst = Math.min(100, s.thirst + 40); }, msg: '+40 water' } },
   meds:    { name: 'Medkit', icon: 'meds', use: { label: 'Heal', fx: s => { s.hp = Math.min(s.maxHp, s.hp + 45); }, msg: '+45 health' } },
-  bandage: { name: 'Bandage', icon: 'cloth', use: { label: 'Use', fx: s => { s.hp = Math.min(s.maxHp, s.hp + 20); }, msg: '+20 health' } },
+  bandage: { name: 'Sterile bandage', icon: 'cloth', use: { label: 'Use', fx: s => { s.hp = Math.min(s.maxHp, s.hp + 20); }, msg: '+20 health' } },
+  disinfect: { name: 'Disinfectant', icon: 'meds' },        // cleans a wound (Health screen)
+  suture:  { name: 'Suture needle', icon: 'meds' },         // stitches a deep wound
+  splint:  { name: 'Splint', icon: 'wood' },                // for a fracture
   herbmed: { name: 'Herbal remedy', icon: 'leaf', use: { label: 'Drink', fx: s => { s.hp = Math.min(s.maxHp, s.hp + 30); s.thirst = Math.min(100, s.thirst + 10); }, msg: '+30 health' } },
   rawmeat: { name: 'Raw meat', icon: 'meat', use: { label: 'Eat raw', fx: s => { s.hunger = Math.min(100, s.hunger + 12); s.hp = Math.max(1, s.hp - 8); }, msg: '+12 food, but you feel sick (−8 health)' } },
   meat:    { name: 'Cooked meat', icon: 'meat', use: { label: 'Eat', fx: s => { s.hunger = Math.min(100, s.hunger + 40); }, msg: '+40 food' } },

@@ -17,12 +17,12 @@ export const survival = {
     const s = G.save.stats, P = G.player;
     const drain = (G.skillMul ? G.skillMul('drain') : 1) * diff('drain');
     s.hunger = clamp(s.hunger - dt * 0.09 * drain * (G.pzMul?.('hunger') ?? 1), 0, 100);   // ~18 min from full to empty
-    s.thirst = clamp(s.thirst - dt * 0.13 * drain * (1 - (G.weather?.rain || 0) * 0.4), 0, 100);   // ~13 min
+    s.thirst = clamp(s.thirst - dt * 0.13 * drain * (1 - (G.weather?.rain || 0) * 0.4) * (G.pzMul?.('thirst') ?? 1), 0, 100);   // ~13 min
     if (P.sprinting) s.stamina = clamp(s.stamina - dt * 18 * (G.pzMul?.('stamina') ?? 1), 0, 100);
     else s.stamina = clamp(s.stamina + dt * (P.moving ? 8 : 14) * (s.fatigue > 85 ? 0.6 : 1), 0, 100);   // v0.51: very tired = slow to recover
     if (s.hunger <= 0 || s.thirst <= 0) damage(dt * 1.2, 'starving');
-    else if (s.hunger > 60 && s.thirst > 60 && s.hp < s.maxHp) s.hp = Math.min(s.maxHp, s.hp + dt * 0.4 * diff('regen'));
-    P.speedMul = (s.hp < 25 ? 0.8 : 1) * (P.ankle ? 0.3 : 1);   // a crawler on your ankle
+    else if (s.hunger > 60 && s.thirst > 60 && s.hp < s.maxHp) s.hp = Math.min(s.maxHp, s.hp + dt * 0.4 * diff('regen') * (G.pzMul?.('regen') ?? 1));
+    P.speedMul = (s.hp < 25 ? 0.8 : 1) * (P.ankle ? 0.3 : 1) * (G.pzSpeed?.() ?? 1);   // a crawler on your ankle
     if (s.hunger < 15 && !warned.h) { toast('You are starving — find food.'); warned.h = true; }
     if (s.thirst < 15 && !warned.t) { toast('You are dehydrated — find water.'); warned.t = true; }
     if (s.hunger > 30) warned.h = false; if (s.thirst > 30) warned.t = false;
@@ -34,8 +34,8 @@ export function damage(dmg, from, src) {
   const s = G.save.stats;
   if (G.dead) return;
   if (G.driving && G.damageCar) { G.damageCar(dmg, from); return; }   // in a car, the car takes the hit
-  if (G.defend && from !== 'air') { dmg = G.defend(dmg, from, src); if (dmg <= 0) return; }   // dodge roll / block
-  if (from !== 'starving' && from !== 'air') dmg *= (1 - (ARMOR[G.save.inv.armor] || ARMOR.none).block) * diff('dmgTaken');   // armour, difficulty
+  if (G.defend && !['turned', 'bleeding', 'infection', 'starving', 'cold'].includes(from)) { dmg = G.defend(dmg, from, src); if (dmg <= 0) return; }   // dodge roll / block
+  if (!['turned', 'bleeding', 'infection', 'starving', 'cold'].includes(from)) dmg *= (1 - (ARMOR[G.save.inv.armor] || ARMOR.none).block) * diff('dmgTaken');   // armour, difficulty
   s.hp -= dmg;
   onHurt(dmg, from);   // v0.51: wounds per body part
   if (dmg > 2) {
