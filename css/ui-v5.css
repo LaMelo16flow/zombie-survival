@@ -372,3 +372,18 @@ body.iso canvas { cursor: crosshair; }
 .ab-journal .row { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--hair); }
 .ab-journal .row span:last-child { text-align: right; }
 @media (prefers-reduced-motion: reduce) { #ab-open, #ab-open p { transition: none; } }
+
+/* ---------- Hotbar (Zomboid): weapon slots along the bottom, the load at the end ---------- */
+#hotbar { position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 4px; align-items: stretch; z-index: 6; }
+.hb-slot { position: relative; width: 54px; height: 54px; padding: 0; display: grid; place-items: center; background: rgba(24,22,20,.78); border: 2px solid rgba(255,255,255,.16); border-radius: 4px; color: var(--txt2); cursor: pointer; }
+.hb-slot svg { width: 26px; height: 26px; fill: currentColor; }
+.hb-slot.on { border-color: #d8c48a; color: #fff; background: rgba(70,60,36,.85); }
+.hb-slot kbd { position: absolute; left: 3px; top: 2px; font: 600 10px var(--num, monospace); color: var(--txt3); background: none; border: 0; padding: 0; }
+.hb-slot em { position: absolute; right: 3px; bottom: 2px; font: 600 10px var(--num, monospace); font-style: normal; color: var(--txt2); }
+.hb-slot span { position: absolute; bottom: 60px; left: 50%; transform: translateX(-50%); white-space: nowrap; font: 600 12px var(--ui); color: #fff; text-shadow: 0 1px 3px #000; opacity: 0; pointer-events: none; }
+.hb-slot:hover span, .hb-slot:focus-visible span { opacity: 1; }
+.hb-load { display: flex; align-items: center; gap: 5px; padding: 0 10px; background: rgba(24,22,20,.78); border: 2px solid rgba(255,255,255,.16); border-radius: 4px; font: 600 12px var(--num, monospace); color: var(--txt2); }
+.hb-load svg { width: 16px; height: 16px; fill: currentColor; } .hb-load.over { color: #f0a080; border-color: #c0552f; }
+body.hud-calm #hotbar { opacity: .35; } #hotbar { transition: opacity .3s; }
+[data-device=phone] #hotbar { bottom: auto; top: max(54px, env(safe-area-inset-top)); transform: translateX(-50%) scale(.8); }
+[data-device=phone] .hb-load { display: none; }

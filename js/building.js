@@ -1,3 +1,4 @@
+import { isIso, usesMouse, aimYaw } from './iso.js';
 import * as THREE from '../lib/three.module.min.js';
 import { G } from './state.js';
 import { pressed, addTouchButton, isTouch } from './input.js';
@@ -322,23 +323,25 @@ let building = false, sel = 0, rot = 0, ghost = null, ghostType = null, bar = nu
 const ghostOK = new THREE.MeshBasicMaterial({ color: 0x7ad35a, transparent: true, opacity: 0.45, depthWrite: false });
 const ghostBad = new THREE.MeshBasicMaterial({ color: 0xe8364a, transparent: true, opacity: 0.45, depthWrite: false });
 
+// which way 'ahead' is for building: toward the mouse in the isometric view, the way you face with a pad or touch, else away from the camera
+const buildYaw = () => isIso() ? (usesMouse() ? aimYaw() : G.player.rot) : G.player.camYaw + Math.PI;
 // the window or door you'd board up: a town opening, or the doorway of a place
 function boardTarget() {
-  const P = G.player, yaw = P.camYaw + Math.PI, fx = Math.sin(yaw), fz = Math.cos(yaw);
+  const P = G.player, yaw = buildYaw(), fx = Math.sin(yaw), fz = Math.cos(yaw);
   const o = openingNear(P.pos.x, P.pos.z, fx, fz, 3);
   let best = o ? { o, d: Math.hypot(o.cx - P.pos.x, o.cz - P.pos.z) } : null;
   for (const d of locDoors) { const dd = Math.hypot(d.x - P.pos.x, d.z - P.pos.z); if (dd < 3 && (!best || dd < best.d)) best = { loc: d, d: dd }; }
   return best;
 }
 function ghostSpot() {
-  const P = G.player, def = PIECES[ORDER[sel]], yaw0 = P.camYaw + Math.PI;
+  const P = G.player, def = PIECES[ORDER[sel]], yaw0 = buildYaw();
   if (def.edge || def.cell) {   // snap to the grid: edges for walls, squares for floors and roofs
     const ax = P.pos.x + Math.sin(yaw0) * 1.9, az = P.pos.z + Math.cos(yaw0) * 1.9, mid = v => (Math.floor(v / GRID) + 0.5) * GRID, line = v => Math.round(v / GRID) * GRID;
     if (def.cell) return { x: mid(ax), z: mid(az) };
     return Math.abs(Math.sin(rot)) < 0.5 ? { x: mid(ax), z: line(az) } : { x: line(ax), z: mid(az) };
   }
   const d = def.size[1] > 1.5 ? 3 : 2.6;
-  const yaw = P.camYaw + Math.PI;
+  const yaw = buildYaw();
   let x = P.pos.x + Math.sin(yaw) * d, z = P.pos.z + Math.cos(yaw) * d;
   x = Math.round(x * 2) / 2; z = Math.round(z * 2) / 2;      // snap to half-metres
   // snap walls to the end of a nearby wall so they line up
