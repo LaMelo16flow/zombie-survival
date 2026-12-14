@@ -43,7 +43,7 @@ export const LOCATIONS = [   // THE LAST BREATH map (ids kept so older systems s
 ];
 
 const LOOT = {
-  shelter:  { food: [1, 2], water: [1, 2], meds: [0, 1], cloth: [1, 2], filter: [0, 1] },
+  shelter:  { food: [1, 2], water: [1, 2], meds: [0, 1], cloth: [1, 2] },
   town:     { food: [0, 2], water: [0, 2], meds: [0, 1], wood: [0, 2], scrap: [0, 1], ammo: [0, 3], fuel: [0, 1], cloth: [0, 2] },
   gas:      { food: [1, 3], water: [1, 3], scrap: [1, 3], fuel: [1, 2], metal: [0, 1] },
   farm:     { food: [1, 4], water: [0, 2], wood: [2, 5], seeds: [1, 3], veg: [0, 2], rope: [0, 1] },
@@ -73,15 +73,15 @@ const LOOT = {
   fridge:    { water: [1, 2, 0.35], food: [1, 1, 0.12], veg: [1, 1, 0.05] },
   bed:       { ammo: [1, 4, 0.2], cloth: [1, 1, 0.3], meds: [1, 1, 0.08], bat: 0.04 },
   wardrobe:  { cloth: [1, 2, 0.6], leather: [1, 1, 0.12], bat: 0.06 },
-  dresser:   { cloth: [1, 2, 0.45], meds: [1, 1, 0.1], ammo: [1, 2, 0.12], filter: [1, 1, 0.06] },
-  nightstand:{ meds: [1, 1, 0.18], ammo: [1, 3, 0.2], bandage: [1, 1, 0.15], filter: [1, 1, 0.05] },
+  dresser:   { cloth: [1, 2, 0.45], meds: [1, 1, 0.1], ammo: [1, 2, 0.12] },
+  nightstand:{ meds: [1, 1, 0.18], ammo: [1, 3, 0.2], bandage: [1, 1, 0.15] },
   medicine:  { meds: [1, 1, 0.35], bandage: [1, 2, 0.45], herbs: [1, 1, 0.1] },
   desk:      { scrap: [1, 1, 0.3], ammo: [1, 2, 0.12], cloth: [1, 1, 0.2], meds: [1, 1, 0.06] },
-  tools:     { scrap: [1, 2, 0.6], metal: [1, 1, 0.3], rope: [1, 1, 0.3], wood: [1, 2, 0.35], fuel: [1, 1, 0.2], filter: [1, 1, 0.1], axe: 0.05, sledge: 0.03 },
+  tools:     { scrap: [1, 2, 0.6], metal: [1, 1, 0.3], rope: [1, 1, 0.3], wood: [1, 2, 0.35], fuel: [1, 1, 0.2], axe: 0.05, sledge: 0.03 },
   trunk:     { fuel: [1, 1, 0.3], scrap: [1, 2, 0.35], water: [1, 1, 0.2], food: [1, 1, 0.15], rope: [1, 1, 0.15] },
   grocery:   { food: [1, 3, 0.55], water: [1, 2, 0.45] },
-  pharmacy:  { meds: [1, 2, 0.5], bandage: [1, 2, 0.55], filter: [1, 1, 0.18], herbs: [1, 1, 0.15] },
-  hardware:  { scrap: [1, 3, 0.6], metal: [1, 2, 0.4], rope: [1, 1, 0.35], wood: [1, 2, 0.45], filter: [1, 1, 0.25], fuel: [1, 1, 0.2], axe: 0.06, sledge: 0.04 },
+  pharmacy:  { meds: [1, 2, 0.5], bandage: [1, 2, 0.55], herbs: [1, 1, 0.15] },
+  hardware:  { scrap: [1, 3, 0.6], metal: [1, 2, 0.4], rope: [1, 1, 0.35], wood: [1, 2, 0.45], fuel: [1, 1, 0.2], axe: 0.06, sledge: 0.04 },
   diner:     { food: [1, 2, 0.45], water: [1, 2, 0.35] },
   bar:       { water: [1, 2, 0.4], food: [1, 1, 0.2], ammo: [1, 3, 0.12] },
   clothes:   { cloth: [1, 3, 0.65], leather: [1, 1, 0.2], armor: 0.03 },
@@ -92,7 +92,7 @@ const LOOT = {
   warehouse: { scrap: [1, 3, 0.55], metal: [1, 2, 0.35], wood: [1, 3, 0.5], rope: [1, 1, 0.3], fuel: [1, 1, 0.25] },
   church:    { cloth: [1, 2, 0.45], water: [1, 2, 0.35], food: [1, 1, 0.25], meds: [1, 1, 0.15] },
   motel:     { cloth: [1, 1, 0.3], ammo: [1, 2, 0.15], water: [1, 1, 0.2] },
-  campsite:  { food: [1, 2, 0.5], water: [1, 2, 0.5], cloth: [1, 1, 0.4], ammo: [1, 3, 0.25], meds: [1, 1, 0.15], rope: [1, 1, 0.3], filter: [1, 1, 0.08] },
+  campsite:  { food: [1, 2, 0.5], water: [1, 2, 0.5], cloth: [1, 1, 0.4], ammo: [1, 3, 0.25], meds: [1, 1, 0.15], rope: [1, 1, 0.3] },
   truck:     { food: [1, 3, 0.45], water: [1, 3, 0.45], scrap: [1, 3, 0.5], fuel: [1, 1, 0.3], cloth: [1, 2, 0.3], meds: [1, 1, 0.12] }
 };
 

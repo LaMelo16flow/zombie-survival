@@ -83,13 +83,13 @@ function updateDamageNumbers(dt) {
 /* ---------- Status bars ---------- */
 // v0.50: slanted bars, each with its own icon (shape, not only colour): health (with its number), food, water, stamina, warmth.
 // Food and water step back (dim) while they're above 60%; stamina and warmth hide when full.
-const GAUGES = [['hp', 'Health', 'var(--hp)', 'heart'], ['air', 'Air', 'var(--cyan, #7fe3e6)', 'air'], ['hunger', 'Food', 'var(--food)', 'food'], ['thirst', 'Water', 'var(--water)', 'water'], ['stamina', 'Stamina', 'var(--stam)', 'bolt'], ['warmth', 'Warmth', '#bfe3ff', 'snow']];
+const GAUGES = [['hp', 'Health', 'var(--hp)', 'heart'], ['hunger', 'Food', 'var(--food)', 'food'], ['thirst', 'Water', 'var(--water)', 'water'], ['stamina', 'Stamina', 'var(--stam)', 'bolt'], ['warmth', 'Warmth', '#bfe3ff', 'snow']];
 const gEls = {};
 export function initHUD() {
   const wrap = $('bars'); wrap.innerHTML = '';
   for (const [k, label, color, ic] of GAUGES) {
     const g = document.createElement('div'); g.className = 'gauge'; g.title = label; g.style.setProperty('--c', color);
-    g.innerHTML = icon(ic) + '<i></i>' + (k === 'hp' || k === 'air' ? '<b></b>' : '') + (k === 'air' ? '<em></em>' : ''); g.dataset.k = k; wrap.appendChild(g); gEls[k] = g;
+    g.innerHTML = icon(ic) + '<i></i>' + (k === 'hp' ? '<b></b>' : ''); g.dataset.k = k; wrap.appendChild(g); gEls[k] = g;
   }
   $('initial').textContent = (G.save.player.name || 'S')[0].toUpperCase();
   $('hubbtn').onclick = () => openHub();
@@ -168,12 +168,8 @@ export function updateHUD(dt) {
     const f = Math.max(0, Math.min(1, k === 'hp' ? st.hp / st.maxHp : (st[k] ?? 100) / 100)), g = gEls[k];
     g.style.setProperty('--v', (f * 100) + '%'); g.classList.toggle('low', f < (k === 'hp' ? 0.25 : 0.2));
     if (k === 'stamina' || k === 'warmth') g.classList.toggle('full', f > 0.99);
-    if (k === 'air') g.classList.toggle('full', f > 0.99 && !(G.airZone > 0));
     if (k === 'hunger' || k === 'thirst') g.classList.toggle('ok', f > 0.6);
     if (k === 'hp') { const n = Math.ceil(st.hp); if (g._n !== n) { g._n = n; g.lastChild.textContent = n; } }
-    if (k === 'air') {   // THE LAST BREATH: the air readout, with what your mask is running on
-      const n = Math.round(st.air ?? 100), a = G.air?.status?.(), fs = a ? (a.tank > 0 ? 'O2 TANK' : a.filter > 0 ? 'FILTER ' + Math.floor(a.filter * 240 / 60) + ':' + String(Math.floor(a.filter * 240 % 60)).padStart(2, '0') : a.mask ? 'NO FILTER' : 'NO MASK') : '';
-      const label = 'AIR · ' + fs; if (g._n !== n) { g._n = n; g.querySelector('b').textContent = n + '%'; } if (g._l !== label) { g._l = label; g.querySelector('em').textContent = label; } }
   }
   $('portrait').style.setProperty('--hp-p', (st.hp / st.maxHp * 100) + '%');
   $('portrait').classList.toggle('low', st.hp / st.maxHp < 0.25);

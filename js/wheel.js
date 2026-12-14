@@ -39,8 +39,6 @@ function slices() {
     { ic: 'meds', label: 'Medkit', n: I.meds || 0, sub: '+45 health', ok: (I.meds || 0) > 0 && st.hp < st.maxHp, run: () => use('meds') },
     { ic: 'food', label: food ? ITEMS[food].name : 'Food', n: food ? I[food] : 0, sub: food ? ITEMS[food].use.msg : 'Nothing to eat', ok: !!food, run: () => use(food) },
     { ic: 'water', label: 'Water', n: I.water || 0, sub: '+40 water', ok: (I.water || 0) > 0, run: () => use('water') },
-    { ic: 'air', label: I.tank ? 'Oxygen tank' : 'Mask filter', n: I.tank || I.filter || 0, sub: I.mask ? (I.tank ? 'Breathe anywhere for a while' : 'A fresh filter') : 'You need a gas mask', ok: !!I.mask && ((I.tank || 0) > 0 || (I.filter || 0) > 0),
-      run: () => { const k = I.tank ? 'tank' : 'filter'; I[k]--; G.air?.fit(k); toast(k === 'tank' ? 'Oxygen tank connected.' : 'Fresh filter fitted.', 1.6); } },
     { ic: 'hammer', label: rec ? `Craft: ${rec.name}` : 'Quick craft', sub: rec ? Object.entries(rec.needs).map(([k, n]) => `${n} ${ITEMS[k]?.name || k}`).join(', ') + (can ? '' : ' — missing') : '', ok: !!can,
       run: () => { for (const [k, n] of Object.entries(rec.needs)) I[k] -= n; rec.give(); toast(`Crafted <b>${rec.name}</b>.`, 1.6); G.addSkillXP?.('carpentry', 3); }, alt: () => { craftI++; } }
   ];

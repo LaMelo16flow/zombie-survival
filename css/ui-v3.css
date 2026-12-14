@@ -300,7 +300,6 @@ body.pz-keen::after { content: 'You hear something nearby'; position: fixed; lef
 .cc-own { display: grid; place-items: center; background: var(--paper2); color: var(--ink); font-weight: 800; }
 
 /* THE LAST BREATH: running out of air darkens the edges of the screen */
-body.air-low #hurt { opacity: 1 !important; background: radial-gradient(ellipse at center, transparent 45%, rgba(40, 10, 0, .75) 100%) !important; transition: opacity .6s; }
 
 /* THE LAST BREATH: the prologue's captions over the dying city */
 body.lb-pro #hud, body.lb-pro #touch { opacity: 0 !important; pointer-events: none; }

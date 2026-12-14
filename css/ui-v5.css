@@ -258,17 +258,7 @@ body.hud-calm #status, body.hud-calm #minimap, body.hud-calm #moodles, body.hud-
 .pz-xp { background: rgba(255,255,255,.08); height: 2px; } .pz-xp i { background: var(--txt2); }
 .sws .sw { box-shadow: none; border: 1px solid var(--hair2); } .sws .sw.on { outline: 1px solid var(--cyan); }
 
-/* ---------- The visor (Metro Exodus): the mask rim, fog as air runs low, cracks when badly hurt ---------- */
-#visor { position: fixed; inset: 0; pointer-events: none; z-index: 4; opacity: 0; transition: opacity .6s; }
-body.masked #visor { opacity: 1; }
-#visor::before { content: ''; position: absolute; inset: 0;
-  background: radial-gradient(ellipse 64% 72% at 50% 47%, transparent 74%, rgba(8,7,6,.32) 88%, rgba(5,4,4,.82) 100%); }
-#visor::after { content: ''; position: absolute; inset: 0; opacity: var(--fog, 0); transition: opacity 1s;
-  background: radial-gradient(ellipse 55% 42% at 50% 100%, rgba(230,226,218,.5), transparent 70%), radial-gradient(ellipse 80% 80% at 50% 50%, transparent 55%, rgba(225,221,214,.45) 100%); }
-#visor .crack { position: absolute; inset: 0; width: 100%; height: 100%; opacity: var(--crack, 0); transition: opacity .3s; }
-#visor .crack path { fill: none; stroke: rgba(244,241,234,.6); stroke-width: 1.1; }
-body.air-low #hurt { opacity: 0 !important; }
-@media (prefers-reduced-motion: reduce) { #visor, #visor::after, #hud { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #hud { transition: none; } }
 
 /* ---------- Prologue captions: subtitles ---------- */
 #lb-cap { font: 500 clamp(18px, 2.2vw, 26px)/1.45 var(--ui); color: var(--txt); }

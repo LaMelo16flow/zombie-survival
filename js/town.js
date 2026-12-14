@@ -325,7 +325,6 @@ const PK = {
   fuel:    { label: 'Pick up a fuel can', give: { fuel: 1 }, c: 0xa83228 },
   wood:    { label: 'Pick up some planks', give: { wood: 2 }, c: 0x9a7650 },
   scrap:   { label: 'Pick up some scrap', give: { scrap: 2 }, c: 0x6a6a68 },
-  filter:  { label: 'Pick up a mask filter', give: { filter: 1 }, c: 0x3a4a3a },
   cloth:   { label: 'Pick up some rags', give: { cloth: 1 }, c: 0x8a7a6a }
 };
 const PGEO = {
@@ -337,10 +336,9 @@ const PGEO = {
   fuel: () => new THREE.BoxGeometry(0.34, 0.44, 0.16).translate(0, 0.22, 0),
   wood: () => new THREE.BoxGeometry(1.4, 0.05, 0.3).translate(0, 0.025, 0),
   scrap: () => new THREE.CylinderGeometry(0.03, 0.03, 0.9, 6).rotateZ(Math.PI / 2).translate(0, 0.03, 0),
-  filter: () => new THREE.CylinderGeometry(0.06, 0.06, 0.08, 10).rotateX(Math.PI / 2).translate(0, 0.06, 0),
   cloth: () => new THREE.BoxGeometry(0.4, 0.06, 0.3).translate(0, 0.03, 0)
 };
-const PROPK = { food: 'can_rusted', water: 'plastic_bottle_gallon', meds: 'medical_box', bandage: 'medical_tape', ammo: 'ammo_box', fuel: 'metal_jerrycan', scrap: 'rusted_wheel_rim_01', filter: 'old_gas_mask', cloth: 'cardboard_box_01' };   // PC: Poly Haven models (CC0)
+const PROPK = { food: 'can_rusted', water: 'plastic_bottle_gallon', meds: 'medical_box', bandage: 'medical_tape', ammo: 'ammo_box', fuel: 'metal_jerrycan', scrap: 'rusted_wheel_rim_01', cloth: 'cardboard_box_01' };   // PC: Poly Haven models (CC0)
 const PICK = [];   // { k, x, y, z, a, id }
 export function pickup(k, x, y, z, a, id) { PICK.push({ k, x, y, z, a, id }); }
 const taken = id => { const t = G.save.world.taken?.[id]; return t !== undefined && G.save.world.day - t < 10; };
@@ -694,7 +692,7 @@ export function buildShed(g, gr, c, yaw, id, q) {
   for (const s of [-1, 1]) wallRun(bd, 'z', s * W / 2, -D / 2 + 0.04, D / 2 - 0.04, 0.08, h - 0.12, s > 0 ? E : I, s > 0 ? I : E, [], [], s);
   gr.box(0, h - 0.05, 0, W + 0.4, 0.06, D + 0.5, col, L.metal, { rx: -0.11 });
   furnish(bd, { x0: -W / 2, x1: W / 2, z0: -D / 2, z1: D / 2, wins: {}, clear: [[-0.4, 0.3, 1.0, 1.2]] }, [{ k: 'toolshelf', walls: 'n' }]);
-  if (q() < 0.3) bd.pick(q() < 0.5 ? 'fuel' : 'filter', -0.9, 0.06, 0.5);
+  if (q() < 0.3) bd.pick(q() < 0.5 ? 'fuel' : 'scrap', -0.9, 0.06, 0.5);
   bd.inside(-W / 2 - 0.3, -D / 2 - 0.3, W / 2 + 0.3, D / 2 + 0.3, h + 0.3, h - 0.3);
 }
 
@@ -773,7 +771,7 @@ export function buildShop(g, gr, lot, type, opt = {}) {
       const len = Math.min(4.2, D / 2 - back - 3.6); if (len < 1.5) break;
       const zz = back + 1.3 + len / 2; if (Math.abs(x - dc) < 1.6 && zz + len / 2 > D / 2 - 2.4) continue;
       bd.at(x, zz, Math.PI / 2, gg => FURN.gondola(gg, null, q, len)); bd.coll(x, zz, 0.9, len, 1.55);
-      bd.search(x + 0.8, zz, label, loot); if (q() < 0.4) bd.pick(type === 'pharmacy' ? (q() < 0.5 ? 'meds' : 'bandage') : type === 'hardware' ? (q() < 0.3 ? 'filter' : 'scrap') : q() < 0.6 ? 'food' : 'water', x + 0.75, 0.06, zz + (q() - 0.5) * len);
+      bd.search(x + 0.8, zz, label, loot); if (q() < 0.4) bd.pick(type === 'pharmacy' ? (q() < 0.5 ? 'meds' : 'bandage') : type === 'hardware' ? 'scrap' : q() < 0.6 ? 'food' : 'water', x + 0.75, 0.06, zz + (q() - 0.5) * len);
     }
     furnish(bd, room, [{ k: 'till', walls: 'ew' }]);
   } else if (type === 'diner') {

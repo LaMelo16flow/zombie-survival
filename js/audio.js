@@ -189,7 +189,6 @@ export const sfx = {
   door() { if (!ctx) return; play('blast_door', { gain: 0.9 }); },
   chop() { if (!ctx) return; if (!play('chop', { gain: 0.6, jitter: 0.08 })) this.hit('heavy'); },
   reload() { if (!ctx) return; play('reload', { gain: 0.55 }); },
-  filter() { if (!ctx) return; play('filter', { gain: 0.6 }); },
   glass(x, z) { if (!ctx) return; if (!play('glass_break', { x, z, maxD: 45, gain: 0.9, curve: 1.4 })) this.hit(); },   // a window goes in
   doorOpen(x, z) { if (!ctx) return; play('door_open', { x, z, maxD: 20, gain: 0.55 }); },
   doorShut(x, z) { if (!ctx) return; play('door_shut', { x, z, maxD: 25, gain: 0.7 }); },
@@ -263,10 +262,6 @@ export function updateAmbience(dt) {
   loopTo('amb_ruins_day', out * (night ? 0 : 1) * wind, dt, 0.5);
   loopTo('amb_ruins_night', out * (night ? 1 : 0) * wind, dt, 0.5);
   ambLP.frequency.value += ((G.indoors && !bunker ? 900 : 18000) - ambLP.frequency.value) * Math.min(1, dt * 3);
-  // your breathing in the mask: calm when the filter works, hard when the air is going
-  const a = G.air?.status?.(), air = G.save.stats.air ?? 100, masked = !!a?.mask && (G.airZone || 0) > 0;
-  loopTo('mask_breath', masked && air > 35 ? 0.55 : 0, dt, 2);
-  loopTo('mask_breath_hard', (masked || (G.airZone || 0) > 0) && air <= 35 ? 0.8 : 0, dt, 2);
   // dread under fights; music and ambience step back while someone speaks
   dreadV += ((tension > 0.3 && !(cur && cur.name !== 'dread') ? Math.min(0.7, (tension - 0.3) * 1.6) : 0) - dreadV) * Math.min(1, dt * 0.6);
   if (dreadV > 0.01) { const d = cueOf('dread'); if (d.a.paused) d.a.play().catch(() => {}); d.gn.gain.value = dreadV; } else if (cues.dread && !cues.dread.a.paused) { cues.dread.gn.gain.value = 0; cues.dread.a.pause(); }

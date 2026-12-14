@@ -182,7 +182,7 @@ const STEPS = {
     on: { looted: e => e.id?.startsWith('shelter9') && 'gear', shelter: e => e.what === 'door' ? leaveEarly() : e.what === 'radio' ? (toast('First find something to breathe through. Search the lockers.', 3), null) : null } },
   gear: { goal: 'Find out what happened. Use the radio in the control room.', target: () => ({ x: shelter().x + 6.6, z: shelter().z - 5.6 }),
     start() {
-      const inv = G.save.inv; inv.mask = 1; inv.filter = (inv.filter || 0) + 1; inv.food = (inv.food || 0) + 1; inv.cloth = (inv.cloth || 0) + 1; inv.scrap = (inv.scrap || 0) + 1; G.air.fit('filter');   // cloth and scrap: enough for one of the jobs in Greyhaven
+      const inv = G.save.inv; inv.mask = 1; inv.filter = (inv.filter || 0) + 1; inv.food = (inv.food || 0) + 1; inv.cloth = (inv.cloth || 0) + 1; inv.scrap = (inv.scrap || 0) + 1; G.air?.fit?.('filter');   // cloth and scrap: enough for one of the jobs in Greyhaven
       say(null, 'A locker', `Someone left in a hurry. A <b>gas mask</b> with a cracked visor, a <b>filter</b>, a flashlight, a can of food, a rag and a bit of scrap metal. Taped inside the door, a note:<br><br>
         <i>"Plant failing. We waited as long as we could. If you wake up, the radio still works. I'm sorry. R."</i>`,
         [{ label: 'Put the mask on', note: 'A filter lets you breathe thin air for a while', fn: () => { log('Woke up alone in Shelter 9 and found a mask.'); toast('Mask on. A fitted filter stops thin air from draining your Air.', 3); } }]);

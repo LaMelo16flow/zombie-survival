@@ -36,7 +36,6 @@ import { fellingSystem } from './felling.js';
 import { animalSystem } from './animals.js';
 import { characterSystem, openCreator, animatePreview, PERKS } from './character.js';
 import { pzSystem, startProfile } from './pz.js';
-import { airSystem } from './air.js';
 import { breathSystem, newStory } from './breath.js';
 import { compassSystem } from './compass.js';
 import { wheelSystem, WHEEL_SLOW } from './wheel.js';
@@ -105,10 +104,12 @@ function buildWorld() {
 
 function startGame(save) {
   G.save = save;
+  for (const k of ['mask', 'filter', 'tank']) delete save.inv[k];   // the air system is gone (no masks, filters or tanks)
+  delete save.stats.air; if (save.player) delete save.player.air;
   document.getElementById('title').classList.add('hidden');
   document.getElementById('hud').classList.remove('hidden');
   createPlayer();
-  G.systems = [combatSystem, weatherSystem, dayNight, survival, zombieSystem, meleeSystem, interactSystem, locationSystem, npcSystem, factionSystem, storySystem, storageSystem, effectsSystem, buildingSystem, vehicleSystem, craftingSystem, gatherSystem, fellingSystem, animalSystem, characterSystem, pzSystem, airSystem, missionSystem, placesSystem, eventsSystem, regionSystem, defenseSystem, propSystem, survivorSystem, storiesSystem, hordeSystem, tutorialSystem, breathSystem, compassSystem, wheelSystem, uiSystem];
+  G.systems = [combatSystem, weatherSystem, dayNight, survival, zombieSystem, meleeSystem, interactSystem, locationSystem, npcSystem, factionSystem, storySystem, storageSystem, effectsSystem, buildingSystem, vehicleSystem, craftingSystem, gatherSystem, fellingSystem, animalSystem, characterSystem, pzSystem, missionSystem, placesSystem, eventsSystem, regionSystem, defenseSystem, propSystem, survivorSystem, storiesSystem, hordeSystem, tutorialSystem, breathSystem, compassSystem, wheelSystem, uiSystem];
   for (const s of G.systems) s.init?.();
   if (!LOW_GFX && !G.propsBuilt) { G.propsBuilt = true; buildRealProps(G.scene); }   // PC: real street props, placed by the world builders (loads in the background)
   initHUD();
@@ -165,7 +166,7 @@ document.getElementById('btn-new').onclick = () => openCreator(({ name, look, pe
   const s = newSave(name); s.player.look = look; s.difficulty = difficulty || 'normal';
   if (occupation) startProfile(s, occupation, traits || []);          // v0.51: job + traits (realistic creator)
   else { s.player.perk = perk; PERKS[perk].kit(s.inv); }
-  newStory(s); s.inv.mask = 0; s.inv.filter = 0;   // THE LAST BREATH: the story starts in Shelter 9 (you find your mask there)
+  newStory(s);
   startGame(s);
 });
 const local = loadLocal();

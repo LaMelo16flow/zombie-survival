@@ -10,15 +10,14 @@ import { toast } from './ui.js';
   Rain and fog hide you from zombies (they see less far); rain keeps you from getting thirsty as fast.
   Storms bring lightning and thunder. Fireflies come out on clear nights.
 */
-const TYPES = {   // THE LAST BREATH: ash falls lightly all the time; ash storms are the dangerous weather
-  clear:  { overcast: 0, rain: 0, fog: 0, wind: 0.2, ash: 0.15, odds: 0.38, msg: 'The haze thins.' },
-  cloudy: { overcast: 0.55, rain: 0, fog: 0.1, wind: 0.4, ash: 0.25, odds: 0.2, msg: 'Brown clouds roll in.' },
-  ash:    { overcast: 0.75, rain: 0, fog: 0.75, wind: 1, ash: 1, odds: 0.2, msg: 'ASH STORM — the air is poison. Get under cover or use a tank.' },
-  rain:   { overcast: 0.8, rain: 0.7, fog: 0.25, wind: 0.5, ash: 0, odds: 0.08, msg: 'Rain washes the ash down. The air is a little cleaner.' },
-  storm:  { overcast: 1, rain: 1, fog: 0.35, wind: 1, ash: 0, odds: 0.04, msg: 'A storm is coming!' },
-  fog:    { overcast: 0.45, rain: 0, fog: 1, wind: 0.1, ash: 0.2, odds: 0.1, msg: 'Thick haze. You can\'t see far — neither can they.' }
+const TYPES = {   // a normal Ashford summer: clear days, cloud, rain, the odd thunderstorm and morning fog
+  clear:  { overcast: 0, rain: 0, fog: 0, wind: 0.2, ash: 0, odds: 0.45, msg: 'The sky clears.' },
+  cloudy: { overcast: 0.55, rain: 0, fog: 0.1, wind: 0.4, ash: 0, odds: 0.25, msg: 'Clouds roll in.' },
+  rain:   { overcast: 0.8, rain: 0.7, fog: 0.25, wind: 0.5, ash: 0, odds: 0.15, msg: 'It starts to rain. You\'ll get wet out there.' },
+  storm:  { overcast: 1, rain: 1, fog: 0.35, wind: 1, ash: 0, odds: 0.05, msg: 'A thunderstorm is coming!' },
+  fog:    { overcast: 0.45, rain: 0, fog: 1, wind: 0.1, ash: 0, odds: 0.1, msg: 'Thick fog. You can\'t see far, and neither can they.' }
 };
-const W = { state: 'clear', overcast: 0, rain: 0, fog: 0, wind: 0.2, ash: 0.15, flash: 0 };
+const W = { state: 'clear', overcast: 0, rain: 0, fog: 0, wind: 0.2, ash: 0, flash: 0 };
 let rainMesh, rainPos, flies, flyPos, ashMesh, ashPos, nextBolt = 8;
 const N_ASH = 1600;
 const N_RAIN = 1400, BOX = { x: 40, y: 26, z: 40 }, N_FLY = 70;
