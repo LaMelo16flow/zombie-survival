@@ -24,4 +24,5 @@ Read this first. Last updated: 2026-12-19.
 
 | Date | Change |
 |---|---|
+| 2026-12-19 | Free agent: an issue titled "Agent: ..." by the owner starts it |
 | 2026-12-19 | Added `CLAUDE.md` and this file |
