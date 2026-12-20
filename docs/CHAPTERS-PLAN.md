@@ -1,43 +1,76 @@
-# Plan for chapters 5 to 8
+# Plan for chapters 5 to 8 (Ashford)
 
-Written by the free agent and approved by Melo on 2026-12-20 (issue #3). It was section 4c of `docs/STORY.md` and is kept here word for word.
+Rewritten 2026-12-20 for the Ashford story, by the owner's call (a): no air system, no factions, Ashford County
+instead of Greyhaven and Blackmoor. The old plan (air, filters, the Burned, the factions) was section 4c of
+`docs/STORY.md`; it lives in the git history: `git show dd3192c:docs/CHAPTERS-PLAN.md`.
 
-**Decide before building:** this plan uses the earlier story (air, filters, the Burned, Greyhaven, the factions). The game now
-tells the Ashford story, with no air system and no factions (`docs/STORY.md`). The earlier chapters 1 to 4 are in the git
-history: `git show dd3192c:docs/STORY.md`.
+Rules from `docs/STORY.md` still bind: realistic people, no quest giver, the story comes by radio, TV and notes,
+a bite always infects, text only for character lines, and the game opens with "Nobody came for Ashford."
 
-## 4c. Chapters 5–6 and beyond: plan from the bible
+## Where the chapters start
 
-Written 2026-12-20 so the next chapters are built from the same rules as 1–4. Nothing here is coded yet.
+Chapters 1 to 4 are the game now: the house, the first days, the notes around town, and the optional trail to
+St. Agnes, the Glasshouse and Camp Rourke (`docs/STORY.md`). Chapter 5 picks up when that trail is finished, or when
+the player decides to stop following it. Nothing here is coded yet.
 
-### Chapter 5 — A Home of Your Own (Blackmoor Works)
-- **Why the player goes:** Greyhaven cannot hold everyone (the rations from Chapter 2, and what happened at the council in Chapter 4). Mara sends you on, or you leave on your own; which one depends on the Greyhaven choice and the trust Mara has.
-- **The place:** an abandoned industrial settlement on the river: a machine hall, a row of workers' houses, a pump house, a rail spur, a sealed air shaft that no longer works. It is worth taking only if someone repairs the shaft.
-- **The first week:** clear the Burned out of the machine hall, restart power, find water. Ted Brandt wants to come (he is better with stores than Mara ever was); who else comes depends on Chapter 4 and on who survived St. Agnes.
-- **What kind of place it becomes** (bible, part 8) — one choice at the end, remembered by every settler:
-  - *Open* (democratic, like Greyhaven): refugees keep coming, food and filters run low.
-  - *Ordered* (military): safer, but people whisper; an Iron Order officer may be "invited" to advise.
-  - *Trading* (merchant): the Ash Walkers become the market; Rook wants a fixed price on filters.
-  - *Sealed* (scientific): the Ascension gets a lab here; Silas gets close to the air shaft.
-  - *Alone*: no leaders but yours; the hardest path, and the only one nobody else controls.
-- **Living settlement:** each settler has a job, a mood and an opinion of you; they quarrel, fall out, fall in love, leave or die (bible, part 6). The old crew (Elias, Mara if she came, Ted, Nell or Dane depending on Chapter 3) argue about the rules.
-- **Open (Melo):** does Blackmoor replace Greyhaven as home, or do you keep walking between them?
+### Chapter 5 — A Home of Your Own
 
-### Chapter 6 — The War of the Breath
-- **The trigger:** the Great Air Plant. Hale moves on it whether or not the player asks (bible rule: the world moves without you). If Greyhaven sided with the Order in Chapter 4 he expects help; if not, he treats Greyhaven as a rival claim.
-- **The player's part:** support the Order · defend Greyhaven · negotiate peace (needs trust with Hale and Rook, and the Walkers must not be hostile) · use the fight (raid the plant yourself, or sell the plan to Silas) · make it nobody's (take the plant before either side arrives, and hold it with your own settlement).
-- **The migration:** every battle pulls the Burned. A horde comes regardless of what the player chose, and its size depends on how much fighting happened (a flag the player can see coming: radio reports, smoke on the horizon, the count of Hollows on the minimap).
-- **Endings of the chapter:** the plant changes hands, or it is broken so nobody can have it — the last option is what Chapter 8 and the World's Memory will remember.
+- **Why the player moves:** the water stops on a day between 7 and 14 and the power between 10 and 20. What is left in
+  the house, and the house itself, do not last. The house is not a home, it is a place you were in.
+- **The place:** the owner's choice, two ideas that need no new map:
+  - *The county courthouse* on the town square: heavy doors, a jail, a records room full of the trail, and a roof you
+    can see the whole town from.
+  - *A farm outside the fence* on the Route 4 road: a well, a barn, fuel for the generator, and a long, quiet road
+    nobody walks any more.
+- **The first week:** clear it, put up doors and boards, find water and fuel, learn what the neighbours left.
+- **What kind of place it becomes** — one choice at the end, remembered by everything after it:
+  - *Open:* you leave the door open and the light on. Strangers come, and so do the dead.
+  - *Closed:* boards, silence, no light after dark. Safer, and nobody else is alive behind it with you.
+  - *Trading:* you keep the radio on and answer. You learn where the town keeps things, and who is still out there.
+  - *Alone:* no rules but yours, the shortest supplies, and the most quiet.
+- **The wanderers:** a few people move through Ashford on their own, as `docs/STORY.md` says. They knock, they take,
+  they argue, they leave, they die or turn. Nobody joins a camp and nobody follows you because you asked.
+- **Open (Melo):** which place, and whether the house stays reachable after you move.
 
-### Chapters 7–8 and the final chapter (sketch only)
-- **Chapter 7 — The Ones Who Remember:** a Remnant that repeats a name; Ascension recordings; the first documents naming Project EDEN. Seeds are already planted in Chapters 1–4 (the Warning Voice, the transfer sheet, Venn's "manufacturing signature").
-- **Chapter 8 — The Last City:** Eden, found by the trail from Chapter 7. Strict hierarchy, artificial sunlight, and a sacrifice tied to the state of every settlement the player built or lost.
-- **Final — Who deserves tomorrow?** All twelve endings from the bible, part 9, chosen from the whole journey (bible, part 10): who lived, who betrayed you, what Greyhaven and Blackmoor became, whether Anna was found, what happened to the plant and to Eden.
+### Chapter 6 — The Fence
 
-### Rules kept for every chapter
-- No character is needed to go on: if Elias, Mara, Ted or Anna die or turn, the story finds another way.
-- Anna's fate is never fixed before the player reaches her; it is decided by the world state at that moment.
-- Missions the player ignores resolve on their own (already true for the Missing Convoy).
-- Text only for character lines; no voice recording yet.
+- **The trigger:** the Army pulls back to Camp Rourke on day 7 and the quarantine fence is left with nobody on it.
+  The radio says the fence is the safe side; the world does not agree. Private Danny Coates' note and the truck
+  driver's log (`js/ashford-text.js`) already point here.
+- **The player's part, all of it optional and all of it yours:**
+  - Go through the gap in the fence and see what is outside the town
+  - Cut the fence away from your home, so nothing walks in on the road
+  - Keep it whole, and let whoever is left on the other side believe it still works
+  - Radio out on the Army band and find who answers
+- **The migration:** every loud thing pulls the dead, and the helicopter on days 4 to 7 is the worst of them. A big
+  fight, a fired shot, a burning barrel: the game shows the count coming, so the player can see it.
+- **Endings of the chapter:** the road out is open, or the road out is closed and you stay. Both are allowed.
 
-**Open (for Melo):** what the player's own backstory is; who the Warning Voice is; whether Anna is alive; for Chapter 5, whether Blackmoor replaces Greyhaven as home (see 4c) (the bible says her fate must not be fixed: it will depend on the world state when you reach her).
+### Chapter 7 — The Ones Who Remember
+
+- The last documents of the trail, if the player stopped short: the Glasshouse records, Phil's notebook, the transfer
+  sheet for the three patients taken from St. Agnes on June 29.
+- Two names go round the town and mean nothing yet: Project EDEN, and the Warning Voice that repeats one name.
+- A survivor met in Chapter 5 or 6 can carry a piece of this in their bag, or in their head.
+
+### Chapter 8 — The Last of Ashford
+
+- Nothing is found. No plant, no city, no rescue: `docs/STORY.md` is clear that nobody came for Ashford.
+- The chapter is the sum of the choices: who lived in your home, whether the fence stands, what you left on the radio,
+  what you know about where it started.
+- The ending is the one line the game already opens with, earned rather than told: how long you lasted, and what you
+  gave up to get there.
+
+## Rules kept for every chapter
+
+- No character is needed to go on: if a wanderer dies, turns or leaves, the story finds another way
+- Missions the player ignores resolve on their own (already true for the Missing Convoy)
+- The world moves without the player: water, power, decay and the horde all keep their own clocks
+- Text only for character lines; no voice recording yet
+
+## Open (for Melo)
+
+- Chapter 5: the courthouse or the farm?
+- Mostly normal zombies, or keep the special ones (spitters, exploders, screamers, brutes)?
+- Is "no rescue" the final ending?
+- Recorded voices for TV and radio, or text only?

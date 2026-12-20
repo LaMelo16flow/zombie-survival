@@ -20,18 +20,17 @@ Read this first. Last updated: 2026-12-20.
 
 - 2026-12-20: plan for chapters 5–6 and beyond written in `docs/STORY.md` (4c), from Melo's bible. Nothing coded yet, no tests run
 - 2026-12-20: plan for chapters 5 to 8, from Melo's bible, in `docs/CHAPTERS-PLAN.md`. Approved by Melo, nothing coded
+- 2026-12-20: chapters plan rewritten for Ashford (no air, no factions, no Greyhaven/Blackmoor): courthouse or farm, the fence, no rescue. Notes only, no code change
 
 ## Next
 
-- Owner's choice first: the chapters plan uses air and factions, the game now has neither. Rewrite the plan for Ashford, or go back to the earlier story?
-- Melo's calls if that plan is used: does Blackmoor replace Greyhaven as home? the player's backstory, who the Warning Voice is
+- Melo's call on the rewritten chapters plan: Chapter 5 home, the county courthouse or the farm outside the fence, and whether the house stays reachable after you move
 - Stage 2, the first day: the first 20 minutes teach by doing, clear first goals, fair early fights
 - Stage 3: horde nights still need a faction base, so they never happen now
 - Owner: try the new preview on a real PC. Only low graphics was tested
 - Owner's choices: special zombies or mostly normal ones, the ending, voices or text only
 - The owner wanted THE LAST BREATH in its own new repository, `the-last-breath`. It was not found on 2026-12-19, so the work is still in this branch
-- Build chapter 5 (Blackmoor Works, a home of your own) from STORY.md 4c, then chapter 6 (the War of the Breath)
-- Melo's calls needed: does Blackmoor replace Greyhaven as home? the player's backstory, who the Warning Voice is
+- Build chapter 5 (a home of your own) from `docs/CHAPTERS-PLAN.md`, then chapter 6 (the fence), once Melo chooses the place
 
 ## History
 
@@ -39,5 +38,6 @@ Read this first. Last updated: 2026-12-20.
 |---|---|
 | 2026-12-20 | Stage 1 of the game plan: title, creator, texts, documents and tests for Ashford |
 | 2026-12-20 | Planned chapters 5 to 8 (notes only, no code change) |
+| 2026-12-20 | Chapters 5 to 8 plan rewritten for Ashford (notes only, no code change) |
 | 2026-12-19 | Added `CLAUDE.md` and this file |
 | 2026-12-20 | Planned chapters 5–6 and beyond in `docs/STORY.md` (notes only, no code change) |

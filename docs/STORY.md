@@ -68,7 +68,7 @@ After that the game goes on. The only score is how long you last.
 
 ## Open questions for Melo
 
-- The approved plan for chapters 5 to 8 (`docs/CHAPTERS-PLAN.md`) uses the earlier story, with air and factions. Rewrite it for Ashford, or go back to that story?
+- The plan for chapters 5 to 8 (`docs/CHAPTERS-PLAN.md`) was rewritten for Ashford on 2026-12-20. Melo still has to choose the Chapter 5 home (courthouse or farm) and whether the house stays reachable
 - Mostly normal zombies, or keep the special ones (spitters, exploders, screamers, brutes)?
 - Is "no rescue" the final ending?
 - Recorded voices for TV and radio, or text only?
