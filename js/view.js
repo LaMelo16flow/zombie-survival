@@ -36,7 +36,7 @@ function checkRotate() {
   const portrait = isTouch && innerHeight > innerWidth && Math.min(innerWidth, innerHeight) < 520;
   if (portrait && !rotEl) {
     rotEl = document.createElement('div'); rotEl.id = 'rotate';
-    rotEl.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 2h7a2 2 0 0 1 2 2v7h-2V4H7v16h4v2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm7 12h6a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-6a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2zm0 2v4h6v-4zM18 6a5 5 0 0 1 3.9 4.1l1.1-1.1 1 1-3 3-3-3 1-1 1.4 1.4A3.5 3.5 0 0 0 18 7.5z"/></svg><b>Turn your phone sideways</b><span>Dead Ground is played in landscape.</span>';
+    rotEl.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 2h7a2 2 0 0 1 2 2v7h-2V4H7v16h4v2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm7 12h6a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-6a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2zm0 2v4h6v-4zM18 6a5 5 0 0 1 3.9 4.1l1.1-1.1 1 1-3 3-3-3 1-1 1.4 1.4A3.5 3.5 0 0 0 18 7.5z"/></svg><b>Turn your phone sideways</b><span>The Last Breath is played in landscape.</span>';
     document.body.appendChild(rotEl);
     if (G.running && !G.paused) { G.paused = true; pausedByRotate = true; }
   } else if (!portrait && rotEl) {

@@ -26,16 +26,16 @@ const P = paint;
 const box = (w, h, d, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
 
 export const PIECES = {
-  wall:  { name: 'Wall', cost: { wood: 4 }, hp: 160, size: [3, 0.4], blocks: true, desc: 'Blocks the Burned' },
+  wall:  { name: 'Wall', cost: { wood: 4 }, hp: 160, size: [3, 0.4], blocks: true, desc: 'Blocks zombies' },
   door:  { name: 'Door', cost: { wood: 3, scrap: 1 }, hp: 140, size: [3, 0.4], blocks: true, desc: 'Open/close with USE' },
-  spikes:{ name: 'Spike trap', cost: { wood: 2, scrap: 2 }, hp: 60, size: [2, 2], desc: 'Hurts the Burned that step on it' },
+  spikes:{ name: 'Spike trap', cost: { wood: 2, scrap: 2 }, hp: 60, size: [2, 2], desc: 'Hurts zombies that step on it' },
   fire:  { name: 'Campfire', cost: { wood: 3 }, hp: 50, size: [1.4, 1.4], desc: 'Light + heals you nearby' },
   bed:   { name: 'Bed', cost: { wood: 5 }, hp: 60, size: [1.2, 2.2], desc: 'Sleep until morning' },
   bench: { name: 'Workbench', cost: { wood: 4, scrap: 4 }, hp: 80, size: [2, 1], desc: 'Craft ammo, meds, weapons' },
   chest: { name: 'Storage box', cost: { wood: 4 }, hp: 80, size: [1.2, 0.8], desc: 'Store items safely' },
   forge: { name: 'Forge', cost: { stone: 12, scrap: 4, wood: 4 }, hp: 200, size: [1.8, 1.8], desc: 'Smelt metal, tier 2–3 gear' },
   snare: { name: 'Snare', cost: { wood: 2, rope: 1 }, hp: 30, size: [1, 1], desc: 'Catches rabbits overnight' },
-  stand: { name: 'Hunting stand', cost: { wood: 8, rope: 1 }, hp: 150, size: [2, 2], desc: 'Climb up: the Burned can\'t reach you, animals don\'t notice you' },
+  stand: { name: 'Hunting stand', cost: { wood: 8, rope: 1 }, hp: 150, size: [2, 2], desc: 'Climb up: zombies can\'t reach you, animals don\'t notice you' },
   tanning: { name: 'Tanning rack', cost: { wood: 4, rope: 1 }, hp: 60, size: [2, 0.6], desc: 'Turn hides into leather' },
   smoke: { name: 'Smokehouse', cost: { wood: 6, stone: 4 }, hp: 120, size: [1.8, 1.8], desc: 'Smoke meat into jerky' }
 };
@@ -43,7 +43,7 @@ Object.assign(PIECES, {
   stonewall: { name: 'Stone wall', cost: { stone: 6 }, hp: 420, size: [3, 0.6], blocks: true, desc: 'Very strong wall' },
   gate:      { name: 'Metal gate', cost: { metal: 3, scrap: 2 }, hp: 450, size: [3, 0.4], blocks: true, desc: 'Strong door' },
   barricade: { name: 'Barricade', cost: { wood: 3, scrap: 1 }, hp: 110, size: [3, 0.7], blocks: true, desc: 'Cheap low wall' },
-  tower:     { name: 'Watchtower', cost: { wood: 10, stone: 4, rope: 1 }, hp: 300, size: [2.6, 2.6], desc: 'Climb up and see far; the Burned can\'t reach you' },
+  tower:     { name: 'Watchtower', cost: { wood: 10, stone: 4, rope: 1 }, hp: 300, size: [2.6, 2.6], desc: 'Climb up and see far; zombies can\'t reach you' },
   torch:     { name: 'Torch post', cost: { wood: 2, cloth: 1 }, hp: 30, size: [0.5, 0.5], desc: 'Lights your base at night' },
   garden:    { name: 'Garden plot', cost: { wood: 3 }, hp: 60, size: [2.4, 2.4], desc: 'Plant seeds, harvest vegetables in 2 days' },
   rain:      { name: 'Rain collector', cost: { wood: 4, cloth: 2, scrap: 2 }, hp: 80, size: [1.6, 1.6], desc: 'Clean water every day (more when it rains)' },
@@ -57,7 +57,7 @@ Object.assign(PIECES, {
   cwall:  { name: 'Plank wall', cost: { wood: 3 }, hp: 220, size: [GRID, 0.22], blocks: true, edge: true, top: WALL_H, desc: 'A wall on the grid' },
   cdoor:  { name: 'Door', cost: { wood: 4, scrap: 1 }, hp: 180, size: [GRID, 0.16], blocks: true, edge: true, top: 2.3, desc: 'A door that opens and shuts' },
   cwin:   { name: 'Window', cost: { wood: 3, scrap: 1 }, hp: 180, size: [GRID, 0.22], blocks: true, edge: true, top: WALL_H, desc: 'A wall with a window to look out of' },
-  cfence: { name: 'Fence', cost: { wood: 1 }, hp: 90, size: [GRID, 0.12], blocks: true, edge: true, top: 1.1, desc: 'Low fence: you can hop it, the Burned can\'t' },
+  cfence: { name: 'Fence', cost: { wood: 1 }, hp: 90, size: [GRID, 0.12], blocks: true, edge: true, top: 1.1, desc: 'Low fence: you can hop it, zombies can\'t' },
   cfloor: { name: 'Floor', cost: { wood: 1 }, hp: 100, cell: true, desc: 'Plank floor' },
   croof:  { name: 'Roof', cost: { wood: 2 }, hp: 120, cell: true, roof: true, desc: 'A flat roof on top of your walls' }
 });
@@ -300,7 +300,7 @@ function toggleDoor(r) {
 /* ---------- Bed, workbench, storage ---------- */
 function sleep() {
   const P = G.player.pos;
-  if (zombies.some(z => z.alive && Math.hypot(z.pos.x - P.x, z.pos.z - P.z) < 25)) return toast('You can\'t sleep with the Burned nearby!');
+  if (zombies.some(z => z.alive && Math.hypot(z.pos.x - P.x, z.pos.z - P.z) < 25)) return toast('You can\'t sleep with zombies nearby!');
   const w = G.save.world; if (w.hour > 7) { w.day++; G.emit('newDay', w.day); } w.hour = 7;
   const s = G.save.stats; s.fatigue = 0; s.hp = s.maxHp; s.hunger = Math.max(0, s.hunger - 15); s.thirst = Math.max(0, s.thirst - 20);
   G.banner?.('Day ' + w.day, 'YOU WAKE UP RESTED');
@@ -335,6 +335,7 @@ function boardTarget() {
 }
 function ghostSpot() {
   const P = G.player, def = PIECES[ORDER[sel]], yaw0 = buildYaw();
+  if (def.special) return { x: P.pos.x, z: P.pos.z };   // Board up has no spot of its own: it goes on the window or door you face
   if (def.edge || def.cell) {   // snap to the grid: edges for walls, squares for floors and roofs
     const ax = P.pos.x + Math.sin(yaw0) * 1.9, az = P.pos.z + Math.cos(yaw0) * 1.9, mid = v => (Math.floor(v / GRID) + 0.5) * GRID, line = v => Math.round(v / GRID) * GRID;
     if (def.cell) return { x: mid(ax), z: mid(az) };
@@ -389,7 +390,7 @@ function place() {
     pay(cost); const P = G.player.pos;
     if (t.o) boardUp(t.o, P.x, P.z); else G.boardDoor?.(t.loc);
     burst(t.o ? t.o.cx : t.loc.x, (t.o ? t.o.cy : t.loc.y + 1), t.o ? t.o.cz : t.loc.z, 0xc08a50, 10, 3, 0.12);
-    G.emit('built', { type: 'boards' }); toast('Boarded up. The Burned will have to tear through it.', 1.8); renderBar(); return;
+    G.emit('built', { type: 'boards' }); toast('Boarded up. Zombies will have to tear through it.', 1.8); renderBar(); return;
   }
   const { x, z } = ghostSpot();
   if (!canPlace(x, z)) { toast(has(PIECES[ORDER[sel]].cost) ? 'Can\'t build there.' : `Need ${costText(PIECES[ORDER[sel]].cost)}.`, 1.5); return; }

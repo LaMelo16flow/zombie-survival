@@ -25,7 +25,7 @@ function buildSnow(scene) {
   snow.frustumCulled = false; scene.add(snow);
 }
 
-const NAMES = { city: ['Ashford', 'The county seat. Full of the Burned, and of what people left behind'], ridge: ['The North Ridge', 'High ground and the KXAF radio mast'], dust: ['The West Flats', 'Open farmland. Nowhere to hide'] };
+const NAMES = { city: ['Ashford', 'The county seat. Full of zombies, and of what people left behind'], ridge: ['The North Ridge', 'High ground and the KXAF radio mast'], dust: ['The West Flats', 'Open farmland. Nowhere to hide'] };
 let current = null;
 
 export const regionSystem = {

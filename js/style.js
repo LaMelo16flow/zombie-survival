@@ -340,7 +340,7 @@ export class Outline {
 export function createSky(scene) {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color(0x9a5a3a) }, horizon: { value: new THREE.Color(0xc99a72) }, sunDir: { value: new THREE.Vector3(0.4, 0.8, 0.3).normalize() }, sunCol: { value: new THREE.Color(0xffc58a) }, sunVis: { value: 1 } },
+    uniforms: { top: { value: new THREE.Color(0x6f879c) }, horizon: { value: new THREE.Color(0xb4bcc0) }, sunDir: { value: new THREE.Vector3(0.4, 0.8, 0.3).normalize() }, sunCol: { value: new THREE.Color(0xfff0dc) }, sunVis: { value: 1 } },
     vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `
       uniform vec3 top; uniform vec3 horizon; uniform vec3 sunDir; uniform vec3 sunCol; uniform float sunVis; varying vec3 vDir;
@@ -359,7 +359,7 @@ export function createSky(scene) {
 
   // Puffy anime clouds
   const clouds = new THREE.Group();
-  const cMat = new THREE.MeshToonMaterial({ color: 0xa09484, gradientMap: gradient, fog: false, emissive: 0x6a5e52, emissiveIntensity: 0.5, transparent: true, opacity: LOW_GFX ? 1 : 0 });   // PC: no cartoon clouds, the haze is the sky
+  const cMat = new THREE.MeshToonMaterial({ color: 0xa9adb0, gradientMap: gradient, fog: false, emissive: 0x60666a, emissiveIntensity: 0.5, transparent: true, opacity: LOW_GFX ? 1 : 0 });   // PC: no cartoon clouds, the haze is the sky
   const ball = new THREE.IcosahedronGeometry(1, 2);
   for (let i = 0; i < 26; i++) {
     const c = new THREE.Group();

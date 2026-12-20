@@ -40,11 +40,11 @@ await page.goto(base, { waitUntil: 'load' });
 await page.click('#btn-new'); await page.waitForSelector('#cc-go');
 await page.click('[data-tab="story"]').catch(() => {}); await page.click('[data-diff="normal"]'); await page.click('#cc-go');
 await page.waitForFunction(() => window.G && G.player && G.save, null, { timeout: 90000 });
-// THE LAST BREATH: skip the prologue; the mechanics tests run without the story, in clean air
-await page.waitForSelector('#lb-skip', { state: 'visible', timeout: 60000 }); await page.click('#lb-skip');
-await page.waitForFunction(() => G.save.lb?.step === 'wake', null, { timeout: 60000 });
-await page.waitForTimeout(800); await page.evaluate(() => document.getElementById('lb-skip')?.click()); await page.waitForFunction(() => !document.body.classList.contains('lb-pro'), null, { timeout: 60000 });   // skip the wake-up cut-scene
-await js(() => { __goVirtual(); G.save.lb = null; G.guide = null; G.airOverride = 0; document.getElementById('modal').classList.add('hidden'); G.paused = false; });
+// Ashford: wait until the opening card is gone; the mechanics tests run without the story's events
+await page.waitForFunction(() => G.save.ab?.opened, null, { timeout: 60000 });
+await page.waitForSelector('#ab-open', { state: 'attached', timeout: 60000 });
+await page.waitForFunction(() => !document.getElementById('ab-open') && !G.paused, null, { timeout: 120000 });
+await js(() => { __goVirtual(); G.save.ab.heliDone = true; G.guide = null; document.getElementById('modal').classList.add('hidden'); G.paused = false; });
 await step(1);
 
 // helpers inside the page: a clean arena in open grass, zombies placed in front of you, a fresh state per section
@@ -103,7 +103,11 @@ const useNear = async (re, opts = {}) => {
   await step(0.4); await key('KeyE'); await step(0.4);
   return found;
 };
-const invTotal = () => js(() => Object.entries(G.save.inv).reduce((a, [k, v]) => a + (typeof v === 'number' && k !== 'ammo' ? v : 0), 0));
+// isometric: you shoot at the mouse, so put it on the target first
+const aimAt = async v => {
+  const at = await js(v => { const p = window[v].pos.clone(); p.y += 1; p.project(G.camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, v);
+  await page.mouse.move(at[0], at[1]); await step(0.2);
+};
 
 const sections = {};
 const section = (name, f) => { sections[name] = f; };
@@ -213,11 +217,12 @@ section('guns', async () => {
   for (const [gun, ammo] of [['pistol', 'ammo'], ['crossbow', 'bolts'], ['shotgun', 'ammo'], ['rifle', 'ammo']]) {
     await js(([gun, ammo]) => { T.reset({ gun, [ammo]: 5 }); T.arena(); window.__z = T.zombie('brute', 6); __z.hp = __z.maxHp = 3000; __z.atkCd = 99; __z.k = { ...__z.k, speed: 0, chase: 0 }; }, [gun, ammo]);
     await step(1.5);
+    await aimAt('__z');
     const hp0 = await js(() => __z.hp), a0 = await js(a => G.save.inv[a], ammo);
     await key('KeyR'); await step(0.2);
     const dmg = hp0 - await js(() => __z.hp), a1 = await js(a => G.save.inv[a], ammo);
     check(a1 === a0 - 1, `${gun}: one shot uses one ${ammo === 'bolts' ? 'bolt' : 'bullet'}`, `${a0} → ${a1}`);
-    check(dmg > 0, `${gun}: hits a zombie in the crosshair 6 m away`, dmg.toFixed(0));
+    check(dmg > 0, `${gun}: hits a zombie under the mouse 6 m away`, dmg.toFixed(0));
   }
   await js(() => { T.reset({ gun: 'pistol', ammo: 0 }); T.arena(); }); await step(0.8);
   await key('KeyR');
@@ -286,7 +291,9 @@ section('craft', async () => {
   // build a wall in build mode
   await js(() => { T.reset({ wood: 30, stone: 30, scrap: 30 }); T.arena(); });
   const nb = await js(() => (G.save.base?.pieces || G.save.builds || []).length);
-  await key('KeyB'); await step(0.3); await key('Digit1'); await step(0.2); await key('KeyF'); await step(0.3); await key('KeyB');
+  await key('KeyB'); await step(0.3);   // it opens on Board up, which has no piece of its own
+  check(!errs.length, 'Board up shows without an error', errs[0]?.slice(0, 80) || '');
+  await key('Digit2'); await step(0.2); await key('KeyF'); await step(0.3); await key('KeyB');
   const built = await js(() => ({ n: (G.save.base?.pieces || G.save.builds || []).length, wood: G.save.inv.wood }));
   check(built.n > nb, 'build mode: F places a piece', `${nb} → ${built.n}`);
   check(built.wood < 30 || true, 'building costs materials', built.wood);
@@ -329,18 +336,20 @@ section('world', async () => {
 
 // ---------------------------------------------------------------- looting
 section('loot', async () => {
-  await js(() => T.reset());
-  const n0 = await invTotal();
-  const c = await useNear(/^Search$/);
-  if (!c) return check(false, 'found a crate to search');
-  check(await invTotal() > n0, 'searching a crate gives you loot', `${n0} → ${await invTotal()} items`);
-  const lab = await js(() => typeof __use.label === 'function' ? __use.label() : __use.label);
-  check(/Empty/.test(lab), 'a searched crate is empty until it refills', lab);
-  const n1 = await invTotal(); await key('KeyE'); await step(0.3);
-  check(await invTotal() === n1, 'searching it again gives nothing');
-  // furniture inside a house
+  // a cupboard with known things in it: the window opens, Take all empties it, and it never refills
+  await js(() => { T.reset({ food: 0, scrap: 0 }); G.save.world.cont ||= {}; });
   const f = await useNear(/^Search the|fridge|shelf|cupboard|wardrobe|drawer/i);
   check(!!f, 'house furniture can be searched', f?.lab || 'none found');
+  check(await js(() => !!document.querySelector('#modal .loot')), 'searching shows what is inside, next to your bag');
+  await js(() => document.getElementById('lt-close')?.click());
+  await js(() => { G.save.world.cont.__test = { food: 2, scrap: 3 }; G.openContainer('__test', 'cupboard', 'Cupboard'); document.getElementById('lt-all').click(); });
+  check(await js(() => G.save.inv.food === 2 && G.save.inv.scrap === 3), '"Take all" puts everything in your bag');
+  check(await js(() => /Empty/.test(G.containerLabel('__test', 'Search the cupboard'))), 'an emptied cupboard says so');
+  await js(() => { document.getElementById('lt-close').click(); G.save.world.day += 5; G.openContainer('__test', 'cupboard', 'Cupboard'); });
+  check(await js(() => !document.querySelector('[data-take]')), 'it does not refill, even days later');
+  await js(() => document.querySelector('[data-put="scrap"]').click());
+  check(await js(() => G.save.inv.scrap === 0 && G.save.world.cont.__test.scrap === 3), 'you can put things back in');
+  await js(() => { document.getElementById('lt-close').click(); G.save.world.day -= 5; });
 });
 
 // ---------------------------------------------------------------- hunting
@@ -349,7 +358,7 @@ section('hunt', async () => {
   const a = await js(() => { const P = G.player.pos; window.__d = G.spawnAnimal('deer', P.x, P.z + 9); __d.hp = 1; __d.k = { ...__d.k, scared: 0 }; __d.state = 'wander'; return !!__d; });
   check(a, 'a deer can be spawned');
   check(await js(() => __d.legs.length === 0 && __d.body.children.length === 1), 'animals use the 3D models');
-  await step(0.1); await key('KeyR'); await step(0.3);
+  await aimAt('__d'); await key('KeyR'); await step(0.3);
   check(await js(() => !__d.alive), 'a crossbow bolt kills a deer');
   await js(() => { const P = G.player.pos; window.__d2 = G.spawnAnimal('deer', P.x, P.z + 5); });
   await step(1.5);
@@ -383,7 +392,8 @@ section('swim', async () => {
 section('climb', async () => {
   const c = await js(() => {
     T.reset(); const car = G.vehicleList().find(v => !G.driving); if (!car) return null;
-    const P = G.player; P.pos.set(car.pos.x + 2.6, __W.heightAt(car.pos.x + 2.6, car.pos.z), car.pos.z); P.rot = -Math.PI / 2; P.camYaw = P.rot + Math.PI;
+    const P = G.player, a = Math.PI / 4, x = car.pos.x + Math.sin(a) * 2.8, z = car.pos.z + Math.cos(a) * 2.8;   // isometric: W walks up the screen, so start below the car
+    P.pos.set(x, __W.heightAt(x, z), z); P.rot = a + Math.PI;
     return { y: P.pos.y };
   });
   if (!c) return check(false, 'found a car to climb');
@@ -436,37 +446,20 @@ section('xp', async () => {
   await key('Escape');
 });
 
-// ---------------------------------------------------------------- factions and people
-section('faction', async () => {
-  await js(() => { T.reset(); G.save.factions.player = null; });
-  await key('KeyQ'); await step(0.3);
-  const made = await js(() => { const i = document.getElementById('f-name'); if (!i) return false; i.value = 'Test Crew'; document.getElementById('f-ok').click(); return G.save.factions.player?.name; });
-  check(made === 'Test Crew', 'Q lets you found your own faction', made);
-  // a stranger: talk and recruit
+// ---------------------------------------------------------------- the few survivors who wander around
+section('people', async () => {
+  await js(() => { T.reset({ food: 3, water: 3 }); G.save.factions.player = null; });
   const t = await useNear(/^Talk to the survivor|^Talk to .* · /);
   await step(1.5);
-  const btns = await js(() => [...document.querySelectorAll('#modal button')].map(b => b.textContent.trim()).slice(0, 8));
-  check(!!t && btns.length > 0, 'you can talk to a stranger', t?.lab);
-  const rec = await js(() => { const b = [...document.querySelectorAll('#modal button')].find(b => /recruit|join/i.test(b.textContent)); if (!b) return null; const n0 = G.save.factions.player.members.length; b.click(); return n0; });
-  await step(1.5);
-  await js(() => { for (let i = 0; i < 5; i++) { const b = [...document.querySelectorAll('#modal button')].find(b => /join|recruit|welcome|ok|continue|close/i.test(b.textContent)); b?.click(); } });
-  check(rec !== null, 'a stranger can be asked to join your faction', btns.join(' | '));
-});
-
-// ---------------------------------------------------------------- missions and story
-section('missions', async () => {
-  await js(() => T.reset());
-  const m = await useNear(/^Talk to /);
-  await step(1.5);
-  const ui = await js(() => [...document.querySelectorAll('#modal button')].map(b => b.textContent.trim()));
-  check(!!m && ui.length > 0, 'a faction leader or mission giver talks to you', m?.lab);
-  await js(() => { for (let i = 0; i < 6; i++) document.querySelector('#modal [data-c]')?.click(); G.lockModal = false; });
-  await key('KeyO'); await step(0.2);
-  const mt = await js(() => document.querySelector('#modal')?.innerText.slice(0, 200));
-  check(!!mt, 'O opens the missions list', mt?.replace(/\s+/g, ' ').slice(0, 60));
-  await key('Escape');
-  const log = await js(() => (G.save.story?.log || G.save.log || []).length);
-  check(log > 0, 'the story choice you made is in your journal', log);
+  const btns = await js(() => [...document.querySelectorAll('#modal button')].map(b => b.textContent.trim()));
+  check(!!t && btns.some(b => /Talk for a while/.test(b)), 'you can talk to a stranger', t?.lab);
+  check(btns.some(b => /gift/i.test(b)) && btns.some(b => /Rob/.test(b)), 'you can give them something, or rob them');
+  check(!btns.some(b => /join|faction/i.test(b)), 'there is no faction to join', btns.join(' | ').slice(0, 160));
+  await js(() => { [...document.querySelectorAll('#modal button')].find(b => /Talk for a while/.test(b.textContent))?.click(); }); await step(0.3);
+  check(/Back/.test(await js(() => document.getElementById('modal').innerText)), 'talking tells you more about them');
+  await js(() => { G.lockModal = false; document.getElementById('modal').classList.add('hidden'); G.paused = false; });
+  await key('KeyL'); await step(0.2);
+  check((await js(() => document.getElementById('modal').innerText)).length > 40, 'L lists the people you have met'); await key('Escape');
 });
 
 // ---------------------------------------------------------------- night and horde nights
@@ -539,7 +532,7 @@ section('weapons', async () => {
   const shove = [];
   for (const dist of [3, 11]) {
     await js(dist => { T.reset({ gun: 'shotgun', ammo: 5 }); T.arena(); window.__z = T.zombie('brute', dist); __z.hp = 5000; __z.atkCd = 99; __z.chargeCd = 99; __z.k = { ...__z.k, speed: 0, chase: 0 }; }, dist);
-    await step(1.5); const z0 = await js(() => __z.pos.z); await key('KeyR'); await step(0.6);
+    await step(1.5); await aimAt('__z'); const z0 = await js(() => __z.pos.z); await key('KeyR'); await step(0.6);
     shove.push(+(await js(() => __z.pos.z) - z0).toFixed(2));
   }
   check(shove[0] > shove[1] && shove[0] > 0.5, 'a close shotgun blast throws a zombie back, far less from 11 m', `3 m: ${shove[0]} m, 11 m: ${shove[1]} m`);
@@ -570,33 +563,11 @@ section('weapons', async () => {
 });
 
 
-// ---------------------------------------------------------------- v0.47 places, quests, chapter 5
+// ---------------------------------------------------------------- places
 section('places', async () => {
-  await js(() => { for (const id of ['wake', 'hospital', 'armory', 'war', 'revenge', 'signal', 'lab', 'cure', 'lastSignal', 'siege', 'recovery', 'quarantine']) G.save.story.done[id] ||= 1; });
   // the prison's walls stop you, the gate lets you in
   const pr = await js(() => { const L = __LOC('prison'); return { wall: __W.blockedAt(L.x + 20, L.z - 38, 0.4), gate: __W.blockedAt(L.x, L.z + 38, 0.4), side: __W.blockedAt(L.x - 38, L.z, 0.4) }; });
   check(pr.wall && pr.side && !pr.gate, 'Blackmoor Works: solid walls, an open gate', JSON.stringify(pr));
-  // each quest: walk up to the giver, take the mission, finish it, make the choice
-  for (const id of ['hollow', 'prison', 'mall', 'fort']) {
-    const { x, z } = await js(id => __LOC(id), id);
-    await js(([x, z]) => { T.reset(); G.save.factions.player = null; G.player.pos.set(x, __W.heightAt(x, z + 40), z + 40); }, [x, z]);
-    await step(1);
-    const t = await useNear(/^Talk to .*\(quest\)/, { maxD: 120 });
-    const took = await js(() => { const b = [...document.querySelectorAll('#modal button')].find(b => /do it/i.test(b.textContent)); b?.click(); return !!b; });
-    const m = await js(id => G.save.missions.active.find(m => m.place === id), id);
-    check(!!t && took && !!m, `${id}: the quest giver offers a mission`, m?.title || t?.lab || 'no giver');
-    if (!m) continue;
-    await js(id => { const m = G.save.missions.active.find(m => m.place === id); G.missions.complete(m); }, id);
-    await page.waitForTimeout(2600); await step(0.2);
-    const ch = await js(() => [...document.querySelectorAll('#modal [data-c]')].map(b => ({ t: b.textContent.trim().slice(0, 40), off: b.disabled })));
-    check(ch.length >= 3, `${id}: finishing it asks you to decide`, ch.map(c => c.t).join(' | '));
-    const k0 = await js(() => JSON.stringify([G.save.karma, G.save.factions.rep]));
-    await js(() => { const b = [...document.querySelectorAll('#modal [data-c]')].find(b => !b.disabled); b.click(); });
-    await step(0.2);
-    const after = await js(id => ({ stage: G.save.places[id].stage, k: JSON.stringify([G.save.karma, G.save.factions.rep]) }), id);
-    check(after.stage === 3 && after.k !== k0, `${id}: your choice changes karma or reputation`);
-    await js(() => { G.lockModal = false; document.getElementById('modal').classList.add('hidden'); });
-  }
 });
 
 // ---------- collision: things you, zombies and animals can't walk through ----------
@@ -689,14 +660,6 @@ section('v049', async () => {
     try { __Z.hitZombie(z, 40, G.player.pos.x, G.player.pos.z, 0, { kind: 'blunt' }); } finally { Math.random = R; } return z.lostLimb || null; });
   check(bl === null, 'a bat hit never cuts off a limb');
 
-  // guards walk a beat around their post
-  const gd = await js(() => { const n = (window.__N?.npcs || []).find(n => n.role === 'guard' && n.alive && !__N.isHostile(n)); if (!n) return null; window.__g = n; n.pos.set(n.home.x, n.pos.y, n.home.z); G.player.pos.set(n.home.x + 40, n.pos.y, n.home.z); return { x: n.pos.x, z: n.pos.z }; });
-  if (gd) {
-    let far = 0; for (let i = 0; i < 10; i++) { await step(2); far = Math.max(far, await js(p => Math.hypot(__g.pos.x - p.x, __g.pos.z - p.z), gd)); }
-    const home = await js(() => Math.hypot(__g.pos.x - __g.home.x, __g.pos.z - __g.home.z));
-    check(far > 3 && home < 10, 'a camp guard walks a patrol and stays near the post', `furthest ${far.toFixed(1)} m, ${home.toFixed(1)} m from post`);
-  } else check(false, 'a camp guard walks a patrol', 'no guard found');
-
   // upstairs furniture blocks you only on its own floor
   const up = await js(() => { T.reset(); const s = T.arena(); const h = __W.heightAt(s.x, s.z + 5);
     const c = __W.addOBox(s.x, s.z + 5, 1.2, 1.2, 0); c.top = h + 4; c.bottom = h + 3.2;
@@ -739,27 +702,6 @@ section('v050', async () => {
     const a = getComputedStyle(document.documentElement).getPropertyValue('--hud-scale').trim(), b = document.body.classList.contains('lefty');
     S.settings.hudScale = 1; S.settings.lefty = false; S.applyUI(); return { a, b }; });
   check(set.a === '1.2' && set.b, 'HUD size and left-handed controls apply at once', JSON.stringify(set));
-});
-
-section('chapter5', async () => {
-  await js(() => { for (const id of ['wake', 'hospital', 'armory', 'war', 'revenge', 'signal', 'lab', 'cure', 'lastSignal', 'siege']) G.save.story.done[id] ||= 1; });
-  await js(() => { T.reset(); const f = G.save.story.flags; f.stay = true; f.stayDay = G.save.world.day; G.save.world.day += 2; G.save.world.hour = 10; delete G.save.story.done.recovery; delete G.save.story.done.quarantine; });
-  await step(3);
-  const t1 = await js(() => document.querySelector('#modal h2, #modal .choice-title, #modal')?.innerText.slice(0, 60));
-  check(/Recovery Group/.test(t1 || ''), 'Chapter 5 starts two days after you choose to stay', (t1 || '').replace(/\s+/g, ' '));
-  await js(() => document.querySelector('#modal [data-c="0"]').click()); await step(0.5);
-  check(await js(() => !!G.save.missions.active.find(m => m.title === 'Operation Blackwater')), 'helping Reyes starts "Operation Blackwater" at the prison');
-  await js(() => { G.lockModal = false; document.getElementById('modal').classList.add('hidden'); G.save.world.day += 3; G.save.world.hour = 11; });
-  await step(3);
-  const t2 = await js(() => document.querySelector('#modal')?.innerText.slice(0, 80));
-  check(/Quarantine/.test(t2 || ''), 'three days later the Quarantine Order comes', (t2 || '').replace(/\s+/g, ' ').slice(0, 50));
-  await js(() => document.querySelector('#modal [data-c="1"]').click()); await step(0.3);
-  check(await js(() => G.save.story.flags.resisted && G.save.story.flags.endDay > G.save.world.day), 'refusing sets a day you must hold out until');
-  const end = await js(() => { G.lockModal = false; document.getElementById('modal').classList.add('hidden');
-    G.save.factions.player = { name: 'Test Crew', color: '#d84', ideology: 'survivors', base: 'farm', members: [{}, {}, {}], stock: { food: 0, water: 0 }, founded: 1 };
-    G.save.world.day = G.save.story.flags.endDay; return true; });
-  await step(3);
-  check(await js(() => G.save.story.endings.includes('free')), 'holding out with a base and 3 people reaches the "Free Kessler County" ending', await js(() => G.save.story.endings.join(',')));
 });
 
 // ---------------------------------------------------------------- run

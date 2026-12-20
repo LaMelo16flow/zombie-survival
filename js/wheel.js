@@ -9,14 +9,14 @@ import { addTouchButton } from './input.js';
   THE SURVIVAL WHEEL (Melo: "a wheel that slows time for quick healing and crafting, or item selection like weapons";
   like Days Gone's survival wheel). Hold Tab (a quick tap still opens the hub); on a phone, tap the WHEEL button.
   Time slows to a crawl while it's open. Point the mouse (or your finger) at a slice and let go to use it.
-  Eight slices: melee weapon, gun, bandage, medkit, food, water, a mask filter or oxygen tank, and quick crafts.
+  Eight slices: melee weapon, gun, bandage, medkit, food, water, and quick crafts.
 */
 const SLOW = 0.15, TAP = 0.22;
 let el, open = false, sel = -1, vx = 0, vy = 0, downT = 0, held = false, heldF = 0, craftI = 0;
 const inv = () => G.save.inv;
 const next = (list, cur) => { const L = (inv()[list] || []).filter(Boolean); if (!L.length) return null; return L[(L.indexOf(cur) + 1) % L.length]; };
 const FOODS = ['stew', 'meat', 'jerky', 'food', 'veg', 'berries'];
-const QUICK = ['2 Bandages', 'Mask filter'];   // what the craft slice can make, in turn
+const QUICK = ['2 Bandages'];   // what the craft slice can make, in turn
 
 function use(k) {   // the same rules as the backpack's Use button
   const I = inv(), st = G.save.stats; if (!I[k]) return false;

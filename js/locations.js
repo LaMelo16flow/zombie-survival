@@ -724,7 +724,7 @@ function buildShelter(scene, L, id) {
   // control room (east): desk and the radio
   furniture(scene, 'desk', L.x + 6.6, y0 + 0.1, L.z - 5.6, 0, 'shelter', 'shelter9');
   const radio = box(0.6, 0.35, 0.35, 6.6, 1.05, -5.6, 0x3a3e38, false);
-  addInteractable({ x: L.x + 6.6, z: L.z - 5, r: 2, label: () => 'Use the radio', action: () => G.emit('shelter', { what: 'radio' }) });
+  addInteractable({ x: L.x + 6.6, z: L.z - 5, r: 2, label: () => 'Use the radio', action: () => G.listenRadio?.() });
   // air plant (west): a big humming machine that has stopped
   const plant = box(4.6, 2.6, 2.4, -6.6, 1.3, -5.4, 0x6a7276);
   box(1.2, 1.2, 0.1, -6.6, 1.6, -4.15, 0x2a2e30, false);
@@ -779,7 +779,7 @@ function shelterDetail(scene, L, y0, W, D, H, box, gm) {
   for (let i = 0; i < 3; i++) add(new THREE.CylinderGeometry(0.16, 0.16, 0.05, 14).rotateX(Math.PI / 2), 0xd8d0b8, -8 + i * 0.7, 2.2, -4.15);
   // stencilled sign on the dorm wall
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const x2 = cv.getContext('2d');
-  x2.fillStyle = '#c9b48a'; x2.font = 'bold 84px Arial, sans-serif'; x2.textAlign = 'center'; x2.textBaseline = 'middle'; x2.globalAlpha = 0.85; x2.fillText('SHELTER 9', 256, 66);
+  x2.fillStyle = '#c9b48a'; x2.font = 'bold 84px Arial, sans-serif'; x2.textAlign = 'center'; x2.textBaseline = 'middle'; x2.globalAlpha = 0.85; x2.fillText('SHELTER', 256, 66);
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
   add(new THREE.PlaneGeometry(3.2, 0.8), 0, 0, 2.3, 1.72, 0, new THREE.MeshLambertMaterial({ map: tex, transparent: true, depthWrite: false }));
 }

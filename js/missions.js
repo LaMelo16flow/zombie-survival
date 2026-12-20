@@ -37,7 +37,7 @@ const CHAINS = {
   order: []   // the old Order chain (Elias, the Signal, Patient Zero) was removed: it belonged to the old story
 };
 const GIVER = { haven: 'Mara', wolves: 'Rook' };
-const KIND_NAME = { armored: 'riot-armoured Burned', inmate: 'prisoner Burned', drowned: 'drowned Burned', frozen: 'frozen Burned' };
+const KIND_NAME = { armored: 'riot-armoured zombies', inmate: 'prisoner zombies', drowned: 'drowned zombies', frozen: 'frozen zombies' };
 const KILL_AT = { armored: 'police', inmate: 'prison', drowned: 'bayou', frozen: 'lodge' };   // kill missions point at a place where that kind lives
 
 /* ---------- Side missions from survivors ---------- */
@@ -185,7 +185,7 @@ export function trackedMission() { const s = M(); return s.active.find(m => m.id
 export function openMissions() {
   const s = M();
   const rows = s.active.map(m => `<div class="row"><span><b>${m.title}</b>${m.chain ? ` <small style="color:${FACTIONS[m.chain].css}">${FACTIONS[m.chain].name}</small>` : ''}<br><small style="opacity:.8">${objectiveText(m)}</small></span>
-    <button class="small ${m.id === s.tracked ? 'primary' : ''}" data-tr="${m.id}">${m.id === s.tracked ? 'Tracking' : 'Track'}</button></div>`).join('') || '<p style="opacity:.7">No missions. Talk to faction leaders, or ask survivors if they need help.</p>';
+    <button class="small ${m.id === s.tracked ? 'primary' : ''}" data-tr="${m.id}">${m.id === s.tracked ? 'Tracking' : 'Track'}</button></div>`).join('') || '<p style="opacity:.7">No jobs. Ask the survivors you meet if they need help.</p>';
   showHub('missions', `<div class="panel"><h2>Missions</h2>${rows}<p style="font-size:12px;opacity:.6">Done: ${s.done.length}</p><button class="primary" id="ms-close">Close</button> <button id="ms-journal">Journal</button></div>`);
   document.querySelectorAll('[data-tr]').forEach(b => b.onclick = () => { s.tracked = b.dataset.tr; openMissions(); });
   document.getElementById('ms-close').onclick = closeModal;

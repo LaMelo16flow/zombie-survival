@@ -71,7 +71,7 @@ export const tierName = p => p.bond < 0 ? 'Distrustful' : TIERS[tierOf(p.bond)][
 const OUTPOST = [
   { name: 'Shelter',          cost: { wood: 4, cloth: 2 },          tier: 1, does: 'a dry place to sleep' },
   { name: 'Fire and stash',   cost: { wood: 3, scrap: 2 },          tier: 1, does: 'they start gathering, and share it with you' },
-  { name: 'Wall',             cost: { wood: 8, scrap: 4 },          tier: 2, does: 'the Burned can\'t rise inside; a safe place' },
+  { name: 'Wall',             cost: { wood: 8, scrap: 4 },          tier: 2, does: 'zombies can\'t get in; a safe place' },
   { name: 'Workshop & garden', cost: { scrap: 6, wood: 4, fuel: 1 }, tier: 2, does: 'doubles what they make and opens trading' }
 ];
 
@@ -261,9 +261,9 @@ export function talk(p, n) {
     const give = { [p.likes]: 2 }, get = Object.fromEntries(Object.entries(SKILLS[p.skill].makes).map(([k, v]) => [k, v * 2]));
     choices.push({ label: `Trade: ${costText(give)} → ${costText(get)}`, disabled: !has(give), fn: () => { pay(give); for (const [k, v] of Object.entries(get)) inv[k] = (inv[k] || 0) + v; bond(p, 2, true); toast('Deal.'); talk(p, n); } });
   }
-  choices.push({ label: mine ? `Ask them to join ${esc(mine.name)}` : 'Ask them to join you',
-    note: !mine ? 'Found your faction first (Faction menu)' : t < 2 ? `Needs Friend (bond ${p.bond}/35)` : members().length >= maxMembers() ? 'Your group is full — claim a base for more room' : 'They\'ll fight with you and work for you',
-    disabled: !mine || members().length >= maxMembers(), fn: () => askToJoin(p, n) });
+  if (mine) choices.push({ label: `Ask them to join ${esc(mine.name)}`,   // only old saves have a group: Ashford has no factions
+    note: t < 2 ? `Needs Friend (bond ${p.bond}/35)` : members().length >= maxMembers() ? 'Your group is full — claim a base for more room' : 'They\'ll fight with you and work for you',
+    disabled: members().length >= maxMembers(), fn: () => askToJoin(p, n) });
   choices.push({ label: 'Rob them', note: 'Take what they have — they, and others, will remember', fn: () => rob(p, n) });
   const odd = G.missions?.wandererChoice(n); if (odd) { odd.label = odd.label === 'Do you need help?' ? 'Any odd jobs going?' : odd.label; choices.push(odd); }
   choices.push({ label: 'Leave' });
@@ -368,14 +368,14 @@ function askToJoin(p, n) {
   if (tierOf(p.bond) < 2) { const q = say(p, 'recruit_no', n); return showChoice(header(p), `"${q}"`, [{ label: 'Back', fn: () => talk(p, n) }]); }
   const q = say(p, 'recruit_yes', n);
   const go = stay => { removeInteractable(n.talk); live.delete(p.id); p.member = true; recruitPerson(n, p, stay ? { x: p.hx, z: p.hz } : null); karma(1); };
-  if (p.out >= 2) showChoice(header(p), `"${q}"<br><br>Should ${esc(p.name)} come with you, or keep running their camp for your faction?`, [
+  if (p.out >= 2) showChoice(header(p), `"${q}"<br><br>Should ${esc(p.name)} come with you, or keep running their camp for your group?`, [
     { label: 'Come with me', fn: () => go(false) }, { label: 'Run the camp for us', note: 'They guard it and add what they make to it', fn: () => go(true) }]);
   else { showChoice(header(p), `"${q}"`, [{ label: 'Welcome aboard', fn: () => go(false) }]); }
 }
 export function leaveYou(p) {
   const n = npcOf(p); p.member = false;
   if (n) { say(p, 'leave', n); p.hx = n.pos.x; p.hz = n.pos.z; removeInteractable(n.talk); dismissMember(n); }
-  toast(`💔 <b>${esc(p.name)}</b> has left your faction.`, 3.5);
+  toast(`💔 <b>${esc(p.name)}</b> has left your group.`, 3.5);
   setTimeout(() => spawnPerson(p), 1500);
 }
 
@@ -385,7 +385,7 @@ function talkMember(p, n) {
     { label: n.mode === 'follow' ? 'Hold this position' : 'Follow me', fn: () => setMemberMode(n, n.mode === 'follow' ? 'guard' : 'follow') }];
   choices.push({ label: 'Go on a supply run', note: `About 6 hours. ${SKILLS[p.skill].label}s bring back ${Object.keys(SKILLS[p.skill].makes).map(k => GOOD_NAME[k]).join(' and ')}, plus scrap. There is some risk.`, fn: () => G.crewOrders?.sendOnRun(n) });
   if (p.out >= 2) choices.push({ label: 'Go back and run your camp', note: 'They guard it and add what they make to it', fn: () => { setMemberMode(n, 'guard', { x: p.hx, z: p.hz }); n.data.camp = p.id; } });
-  choices.push({ label: 'Part ways', note: 'They leave your faction', fn: () => { bond(p, -10, true); leaveYou(p); } }, { label: 'Leave' });
+  choices.push({ label: 'Part ways', note: 'They leave your group', fn: () => { bond(p, -10, true); leaveYou(p); } }, { label: 'Leave' });
   G.cinematic?.focus(n);
   showChoice(header(p), `"${quote}"<br>${knownLine(p)}<br><small style="opacity:.75">${SKILLS[p.skill].label}: ${SKILLS[p.skill].does}${p.perk ? ' (×2)' : ''}.</small>`, choices);
 }
@@ -410,7 +410,7 @@ function rob(p, n) {
   const inv = G.save.inv;
   inv.scrap += 1 + Math.floor(Math.random() * 3); inv.ammo += Math.floor(Math.random() * 4); inv.food += 1;
   for (const [k, v] of Object.entries(p.stash)) inv[k] = (inv[k] || 0) + v; p.stash = {};
-  karma(-3); changeRep('wolves', 5); changeRep('haven', -6);
+  karma(-3); changeRep('wolves', 5, true); changeRep('haven', -6, true);
   S().robbed = (S().robbed || 0) + 1;
   bond(p, -60); p.afraid = day() + 3; say(p, 'robbed', n);
   witness('cruel', n, p);

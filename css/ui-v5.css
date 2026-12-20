@@ -67,13 +67,14 @@ input[type=range] { accent-color: var(--cyan); }
 body.cine #modal.dialog .panel { background: var(--glass2); }
 
 /* ---------- Title: the city behind, a quiet column of text ---------- */
-#title { background: linear-gradient(90deg, rgba(8, 6, 5, .85) 0%, rgba(8, 6, 5, .55) 34%, rgba(8, 6, 5, 0) 62%); }
+#title { background: linear-gradient(90deg, rgba(8, 9, 11, .8) 0%, rgba(8, 9, 11, .45) 36%, rgba(8, 9, 11, 0) 66%), #23272b url(../assets/title.jpg) center 60% / cover; }   /* the picture: Centre Avenue, taken in the game */
 #title .logo h1 { font: 300 clamp(46px, min(9vw, 12vh), 104px)/.95 var(--ui); font-weight: 600; letter-spacing: .14em; color: var(--txt); transform: none; text-transform: uppercase; text-shadow: none; }
 #title .logo h1 span { color: var(--cyan); }
 #title .sub { color: var(--txt2); font-weight: 500; max-width: 36ch; line-height: 1.6; }
 #title .menu { gap: 8px; }
 #title .menu button { font: 600 13px var(--display); min-height: 46px; letter-spacing: .24em; text-transform: uppercase; text-align: left; padding-left: 18px; }
-#title .help, #title .ver { color: var(--txt3); }
+#title .help, #title .ver { color: var(--txt2); }
+#title .help { max-width: 62ch; }
 
 /* ---------- Hub: a full-screen layer, a left rail of sections, content on the right (PC) ---------- */
 #modal.kitwrap { background: linear-gradient(90deg, rgba(10,9,8,.97) 0%, rgba(14,13,12,.93) 45%, rgba(14,13,12,.88) 100%); backdrop-filter: blur(12px) saturate(.6); -webkit-backdrop-filter: blur(12px) saturate(.6); }

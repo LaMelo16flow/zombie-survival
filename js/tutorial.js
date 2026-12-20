@@ -16,13 +16,12 @@ const STEPS = [
   { id: 'jump', text: T ? 'Tap <b>JUMP</b> to jump. Next to a fence, crate or car it vaults over or climbs up.' : '<b>Space</b> jumps, and vaults fences and cars. <b>Ctrl</b> rolls.', done: () => G.player.air || !!G.player.mantle },
   { id: 'look', text: T ? 'Drag on the <b>right side</b> of the screen to look around.' : 'Move the mouse to look around.', done: () => Math.abs(input.lookX) > 2 },
   { id: 'loot', text: 'Press ' + (T ? '<b>USE</b>' : '<b>E</b>') + ' to search cupboards, fridges and crates.', ev: 'looted' },
-  { id: 'fight', text: 'Burned. Hit them with ' + (T ? '<b>HIT</b>' : '<b>F</b> or a left click') + '.', ev: 'zombieKilled' },
+  { id: 'fight', text: 'Zombies. Hit them with ' + (T ? '<b>HIT</b>' : '<b>F</b> or a left click') + '.', ev: 'zombieKilled' },
   { id: 'bag', text: (T ? 'Open the <b>hub</b>' : 'Press <b>I</b> for your backpack, or <b>Tab</b>') + ' to eat, drink and heal.', ev: 'bagOpened' },
   { id: 'gather', text: 'Press ' + (T ? '<b>USE</b>' : '<b>E</b>') + ' on trees and rocks for wood and stone.', ev: 'gathered' },
   { id: 'craft', text: (T ? 'Open crafting in the <b>hub</b>' : 'Press <b>C</b>') + ' to craft bandages and weapons.', ev: 'crafted' },
   { id: 'build', text: (T ? 'Tap <b>Build</b> in the hub' : 'Press <b>B</b>') + ' to build.', ev: 'built' },
-  { id: 'crew', text: (T ? 'Open <b>Faction</b> in the hub' : 'Press <b>Q</b>') + ' to start your own group. Survivors can join it.', ev: 'factionCreated' },
-  { id: 'quest', text: 'Leaders give missions. Yours shows as a <b>gold beacon</b>.', ev: 'missionStarted' }
+  { id: 'quest', text: 'Survivors sometimes need help. The job shows as a <b>gold beacon</b>.', ev: 'missionStarted' }
 ];
 /*
   v0.49 FIRST STEPS — a short guided start for a new game: five small goals, each with the gold beacon and
@@ -31,12 +30,12 @@ const STEPS = [
 const GUIDE = [
   { title: 'First steps 1/5', text: 'Search the nearest house for supplies', ev: 'looted',
     target: () => nearest(interactables.filter(it => { try { return /^(Search|Open|Check)/.test(typeof it.label === 'function' ? it.label() : it.label); } catch { return false; } }).map(it => it.getPos ? it.getPos() : it)) },
-  { title: 'First steps 2/5', text: 'A lone Hollow is shambling nearby. Take it down', ev: 'zombieKilled', start: () => {
+  { title: 'First steps 2/5', text: 'A lone zombie is shambling nearby. Take it down', ev: 'zombieKilled', start: () => {
       const P = G.player.pos, a = G.player.rot + (Math.random() - 0.5); const z = spawnZombie(P.x + Math.sin(a) * 24, P.z + Math.cos(a) * 24, 'walker', { state: 'wander' }); guideZ = z; },
     target: () => guideZ?.alive ? guideZ.pos : null },
   { title: 'First steps 3/5', text: 'Open your backpack and eat or drink something', ev: 'bagOpened', target: () => null },
   { title: 'First steps 4/5', text: 'Chop a tree for wood', ev: 'gathered', target: () => nearest(spots.tree) },
-  { title: 'First steps 5/5', text: 'Find the survivors at Greyhaven', target: () => ({ x: -330, z: -30 }), done: () => Math.hypot(G.player.pos.x + 330, G.player.pos.z + 30) < 35 }
+  { title: 'First steps 5/5', text: 'Find the relief camp', target: () => ({ x: -330, z: -30 }), done: () => Math.hypot(G.player.pos.x + 330, G.player.pos.z + 30) < 35 }
 ];
 let guideZ = null;
 function nearest(list) { const P = G.player.pos; let b = null, bd = 1e9; for (const p of list) { const d = Math.hypot(p.x - P.x, p.z - P.z); if (d < bd) { bd = d; b = p; } } return b; }

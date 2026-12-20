@@ -28,11 +28,12 @@ async function newGame(page, difficulty) {
   if (difficulty) { await page.click('[data-tab="story"]').catch(() => {}); await page.click(`[data-diff="${difficulty}"]`); }
   await page.click('#cc-go');
   await page.waitForFunction(() => window.G && G.player && G.save && G.running !== false, null, { timeout: 90000 });
-  // THE LAST BREATH: skip the prologue, then bring up the shelter radio's choice (the first story decision)
-  await page.waitForSelector('#lb-skip', { state: 'visible', timeout: 60000 }); await page.click('#lb-skip');
-  await page.waitForFunction(() => G.save.lb?.step === 'wake', null, { timeout: 60000 });
-  await page.waitForTimeout(800); await page.evaluate(() => document.getElementById('lb-skip')?.click()); await page.waitForFunction(() => !document.body.classList.contains('lb-pro'), null, { timeout: 60000 });   // skip the wake-up cut-scene
-  await page.evaluate(() => { G.save.lb.step = 'gear'; G.emit('shelter', { what: 'radio' }); });
+  // Ashford: the opening card shows for a few seconds, then you are at home and nobody tells you what to do
+  await page.waitForFunction(() => G.save.ab?.opened, null, { timeout: 60000 });
+  await page.waitForSelector('#ab-open', { state: 'attached', timeout: 60000 });
+  await page.waitForFunction(() => !document.getElementById('ab-open') && !G.paused, null, { timeout: 120000 });
+  // a dialog with choices, to check the sheet itself
+  await page.evaluate(async () => { const u = await import('./js/ui.js'); u.showChoice('Test', 'A short dialog.', [{ label: 'Stay' }, { label: 'Leave now' }, { label: 'Wait', note: 'note' }]); });
   await page.waitForSelector('#modal .choices [data-c]', { timeout: 20000 });
 }
 
@@ -41,7 +42,7 @@ async function run(label, ctxOpts, pc) {
   const ctx = await browser.newContext(ctxOpts);
   const page = await ctx.newPage();
   const errs = [];
-  page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  page.on('console', m => { if (m.type() === 'error' && !/build\.txt|favicon/.test(m.location().url)) errs.push(m.text() + ' ' + m.location().url); });   // build.txt exists only in the Windows app
   page.on('pageerror', e => errs.push(e.message));
   page.on('requestfailed', r => { if (!/fonts\.g/.test(r.url())) errs.push('failed: ' + r.url()); });
 
@@ -49,16 +50,16 @@ async function run(label, ctxOpts, pc) {
   await page.screenshot({ path: `${out}/${label}-story.png` });
   check(await page.evaluate(() => G.save.difficulty) === (pc ? 'hard' : 'story'), 'difficulty from the creator is saved');
 
-  // every story choice can be reached: on screen, or the "More choices" hint shows
+  // every choice can be reached: on screen, or the "More choices" hint shows
   const reach = await page.evaluate(() => {
     const panel = document.querySelector('#modal .panel'), bs = [...panel.querySelectorAll('[data-c]')];
     const hidden = bs.some(b => b.getBoundingClientRect().bottom > panel.getBoundingClientRect().bottom + 1);
     return { hidden, hint: !!document.querySelector('.morehint') };
   });
-  check(!reach.hidden || reach.hint, `all story choices reachable (${reach.hidden ? 'scroll hint shown' : 'all on screen'})`);
-  await page.click('#modal [data-c="1"]');   // "Leave now": no follow-up dialog
+  check(!reach.hidden || reach.hint, `all choices reachable (${reach.hidden ? 'scroll hint shown' : 'all on screen'})`);
+  await page.click('#modal [data-c="1"]');
   await page.waitForTimeout(2500);
-  check(await page.evaluate(() => document.getElementById('modal').classList.contains('hidden')), 'story choice closes the sheet');
+  check(await page.evaluate(() => document.getElementById('modal').classList.contains('hidden')), 'a choice closes the sheet');
   check(!(await page.$('.morehint')), 'scroll hint goes away with the sheet');
 
   if (pc) {
@@ -67,7 +68,7 @@ async function run(label, ctxOpts, pc) {
     for (const k of ['KeyF', 'KeyF', 'KeyH', 'Space', 'ControlLeft']) { await page.keyboard.press(k); await page.waitForTimeout(300); }
     const hHub = await page.evaluate(() => !document.getElementById('modal').classList.contains('hidden'));
     check(!hHub, 'H is a heavy attack, not the hub');
-    for (const k of ['KeyI', 'KeyC', 'KeyM', 'KeyO', 'KeyL', 'KeyQ', 'KeyK', 'KeyJ', 'KeyP', 'Tab']) {
+    for (const k of ['KeyI', 'KeyC', 'KeyM', 'KeyL', 'KeyK', 'KeyU', 'KeyJ', 'KeyP', 'Tab']) {
       await page.keyboard.press(k); await page.waitForTimeout(500);
       const open = await page.evaluate(() => !document.getElementById('modal').classList.contains('hidden'));
       await page.keyboard.press('Escape'); await page.waitForTimeout(600);

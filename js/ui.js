@@ -94,13 +94,13 @@ export function initHUD() {
   }
   $('initial').textContent = (G.save.player.name || 'S')[0].toUpperCase();
   $('hubbtn').onclick = () => openHub();
-  banner('The Ruins of Ashford', 'Day ' + G.save.world.day);
+  banner('Ashford County', 'Day ' + G.save.world.day);
 }
 
 export function showDeath(cause) {
   const s = G.save, d0 = (DIFFICULTY[s.difficulty] || DIFFICULTY.normal).death, death = cause === 'turned' && d0 === 'revive' ? 'reload' : d0;   // nobody gets back up from turning
   showModal(`<div class="panel center death"><h2>YOU DIED</h2>
-    <p>${cause === 'turned' ? 'The fever took you. A while later, you got back up as one of the Burned.' : cause === 'zombie' ? 'The Burned got you.' : cause === 'starving' ? 'Hunger and thirst took you.' : cause === 'raider' ? 'Raiders cut you down.' : cause === 'crash' ? 'You crashed.' : cause === 'wolf' ? 'The wolves got you.' : cause === 'explosion' ? 'Blown apart by an exploder.' : cause === 'boss' ? 'The boss was too strong — this time.' : cause === 'acid' ? 'Melted by acid.' : cause === 'cold' ? 'You froze to death.' : cause === 'air' ? 'The air ran out.' : cause === 'stag' ? 'A stag ran you down.' : 'You did not make it.'}</p>
+    <p>${cause === 'turned' ? 'The fever took you. A while later, you got back up as one of them.' : cause === 'zombie' ? 'The zombies got you.' : cause === 'starving' ? 'Hunger and thirst took you.' : cause === 'raider' ? 'Raiders cut you down.' : cause === 'crash' ? 'You crashed.' : cause === 'wolf' ? 'The wolves got you.' : cause === 'explosion' ? 'Blown apart by an exploder.' : cause === 'boss' ? 'The boss was too strong — this time.' : cause === 'acid' ? 'Melted by acid.' : cause === 'cold' ? 'You froze to death.' : cause === 'stag' ? 'A stag ran you down.' : 'You did not make it.'}</p>
     <p class="ab-big">${G.fmtSurvived ? 'You lasted ' + G.fmtSurvived(G.hoursSurvived()) + '.' : 'Survived to day ' + s.world.day + '.'}</p><p>${s.stats.kills} zombies killed</p>
     ${DEATH_TEXT[death]}
     ${DEATH_BUTTONS[death]}</div>`);

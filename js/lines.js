@@ -36,7 +36,7 @@ export const LINES = {
     greet2: "For you, I'd even share. Don't tell anyone.",
     chat0: 'Everything has a price now. Water, bullets, loyalty.',
     chat1: 'I had a stash once. Somebody found it. Never again.',
-    chat2: 'The Ash Walkers pay well for information. Just saying.',
+    chat2: 'People pay well for information. Just saying.',
     gift_love: "Now that's what I'm talking about!",
     gift_ok: "Huh. Not bad. I'll take it.",
     gift_bad: 'What am I supposed to do with this junk?',

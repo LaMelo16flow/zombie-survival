@@ -7,6 +7,28 @@ Every round follows the same loop: **playtest → pick the biggest problems → 
 
 ---
 
+## Stage 1 of the game plan — a clean base (2026-12-20)
+
+**Why:** the game had moved to the Ashford story, but the tests, the title screen and many texts still belonged to the old story about failing air and factions.
+
+**Changed**
+- New title screen: a street in Ashford, taken in the game, with the new story in one line and only the PC keys.
+- Character creator: the whole survivor is in the picture again. The isometric camera's long lens had cut off the head. The orange haze is gone too.
+- On-screen texts: "the Burned" are now zombies. Text about air, mask filters and founding a faction is gone. Strangers no longer offer to join a faction you cannot found.
+- The radio in the Civil Defence Shelter works again. It did nothing after the old story was removed.
+- Fixed: opening Build on "Board up" raised an error every frame, so its preview never showed.
+- `docs/STORY.md` and `README.md` are rewritten for Ashford.
+
+**Tests**
+- `tools/playtest.mjs` and `tools/mechanics.mjs` start the new game. Shooting, climbing and hunting checks use the isometric controls. Checks for factions, faction missions, the old quests and Chapter 5 are removed, because players cannot reach them.
+- New `tools/storytest.mjs`: plays the Ashford story from the opening to the Army's last transmission, opens every menu and looks for words of the old story.
+
+**Tested:** all three pass in a browser on low graphics. Not tested: the Windows app and a real graphics card.
+
+**Still open:** horde nights still need a faction base, so they do not happen in a normal game (stage 3). `tools/autoplay.mjs` and `tools/bughunt.mjs` still play the old story. The old faction, quest and story files are still in the code.
+
+---
+
 ## v0.51 — Realistic people, a real character creator, Project Zomboid survival
 
 **Why:** Melo asked to make the characters better with Hugging Face, then said he didn't want anime-style characters: everyone should look realistic. Next he asked for a much better character creator, for arms that never go inside the body, and for a clean rig and real animation even after you change the body. The AI-made gear (hats, bags) looked wrong, so he dropped it. Last, he asked for features from Project Zomboid and picked seven: jobs, traits with points, clothing by slot, hair and beard styles, moodles, body injuries, and skills that level by use.

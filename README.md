@@ -1,42 +1,53 @@
-# THE LAST BREATH — 3D survival game for PC
+# THE LAST BREATH
 
-A story-driven survival game for Windows PCs, built with Three.js and Electron. The air is failing, the Burned
-are everywhere, and every choice changes where the story goes.
+A 3D isometric survival game for Windows, in the style of Project Zomboid. Built with Three.js and Electron.
 
-**Play (Windows):** `python3 tools/build-windows.py` → `dist/LastBreath-<version>-windows.zip`. Unzip it into an empty folder and run `LastBreath.exe`; saves stay on the computer. A fresh build of the work-in-progress branch is published on every push as the `preview` release on GitHub.
+Ashford County, early July, the early 1990s. You wake up at home as the sickness starts. The Army has closed the roads
+and nobody is coming. How long can you last?
 
-**Graphics:** Settings → Graphics has Low, Medium, High and Ultra. Auto picks a level from the graphics card (Ultra on gaming cards).
+- **The story** comes to you through TV, radio and what people left behind: [docs/STORY.md](docs/STORY.md)
+- **What is done and what is next:** [STATUS.md](STATUS.md)
 
-**Developers:** before every push, run the automated tests (instructions at the top of each file): `node tools/playtest.mjs`, `node tools/storytest.mjs`, `node tools/storytest34.mjs`, and the bot that plays like a player, `node tools/autoplay.mjs` (story) and `MISSIONS=1 node tools/autoplay.mjs` (side missions).
+## Play (Windows)
+
+Every push builds the newest version and puts it on the Releases page as `preview`. Unzip it into an empty folder and run
+`LastBreath.exe`. Saves stay on your computer. To build it yourself: `python3 tools/build-windows.py`, which writes
+`dist/LastBreath-<version>-windows.zip`.
+
+Settings → Graphics has Low, Medium, High and Ultra. Auto picks a level from your graphics card.
 
 ## Controls
-| | PC | iPhone |
-|---|---|---|
-| Move | WASD | left thumb |
-| Look | mouse (click to lock) | drag right side |
-| Sprint | Shift | push stick to the edge |
-| Jump / vault / climb | Space | Jump |
-| Melee (light combo) | F / left click | big orange button |
-| Heavy attack (light, light, heavy = special) | H / middle click | Heavy |
-| Shoot | R / right click | SHOOT |
-| Dodge roll | Ctrl | Roll |
-| Block (perfect block staggers) | hold V | Block |
-| Use / search | E | hand button (lights up when there is something to use) |
-| Backpack | I | hub |
-| Map | M | hub |
-| Your faction | Q | hub |
-| Follow / hold position | G | hub |
-| Journal (goals + your decisions) | J | hub |
-| Hub (backpack, crafting, build, map, missions, faction, skills, journal, save & settings) | Tab | grid button (top right) |
-| Pause / save / load | P | hub → Save & settings |
-| Build mode (Z category, 1-7 pick, T rotate, F place, X remove) | B | hub |
-| Crafting | C | hub |
-| Skills | K | hub |
-| Missions | O | hub |
-| Drive: get in/out · gas/brake · steer · horn | E · W/S · A/D · F | USE · stick · HIT |
 
-## Build log
-Full development notes for each version: [DEVLOG.md](DEVLOG.md)
+| | Keys |
+|---|---|
+| Move · sprint · sneak | WASD · Shift · N |
+| Aim | mouse (wheel to zoom) |
+| Hit · heavy hit | F or left click · H or middle click |
+| Shoot | R or right click |
+| Block · roll · jump, vault or climb | V · Ctrl · Space |
+| Use, search, open | E |
+| Backpack · crafting · map | I · C · M |
+| People · skills · health · journal | L · K · U · J |
+| Build (Z category, 1 to 9 pick, T rotate, X remove) | B |
+| Survival wheel · menu | hold Tab · tap Tab |
+| Pause, save and settings | P or Escape |
+
+Every key can be changed in Settings. A controller works too.
+
+## Tests
+
+Run these before every push. The first lines of each file say how.
+
+| Test | What it checks |
+|---|---|
+| `node tools/playtest.mjs` | Menus, dialogs, difficulty, saving and dying |
+| `node tools/storytest.mjs` | The Ashford story from the first broadcast to the end, and that no words of the old story are on screen |
+| `node tools/mechanics.mjs` | The rules of fighting, survival, crafting, building, driving and more |
+
+`tools/autoplay.mjs` and `tools/bughunt.mjs` play the chapters of the earlier story. They do not work with Ashford.
+
+## Version history
+The full notes are in [DEVLOG.md](DEVLOG.md). Versions up to 0.51 were made as Dead Ground, so they mention things that are gone now, such as factions and anime characters.
 
 - **v0.1** — 3D open world (1 km²), third-person character, camera, PC + touch controls
 - **v0.2** — zombies (walker, runner, brute), melee + guns, health/food/water/stamina, day–night cycle (night = more, faster zombies), flashlight, death screen
@@ -90,15 +101,3 @@ Full development notes for each version: [DEVLOG.md](DEVLOG.md)
 - **v0.50** — anime "manga panel" UI (paper panels, ink borders, slanted buttons, new fonts that work offline); HUD bars with icons and a health number; crafting says what's missing; HUD size, left-handed controls and screen-shake settings; whole-body attack animations with crescent slash trails, a leap strike and executions; anime faces and hair; a 1:45 trailer
 - **v0.51** — realistic people by default (Microsoft Rocketbox, motion-capture walk and run); a new character creator with a big 3D preview: pick a person, swap tops, trousers, shoes and hair, colours, body shape, beards, scars and dirt; jobs and traits with points; moodles, wounds on body parts, infection and a Health screen (U); ten skills that level by use; a wardrobe in camp; whole-body keyframed attacks
 - **v0.45** — difficulty levels (Easy / Normal / Hard: damage, zombie health and numbers, hunger and thirst, loot, horde nights; pick it in the creator, change it in Settings), story choices fit a sideways phone with a "More choices" tag when needed, controls help fixed (Space jump, Ctrl roll, H heavy, Tab hub), itch.io build script, automated playtest
-
-## Saving to GitHub
-1. Create a fine-grained token: github.com → Settings → Developer settings → Personal access tokens → Fine-grained tokens → *Generate new token*.
-   - Repository access: **Only select repositories** → this repo
-   - Permissions → Repository → **Contents: Read and write**
-2. In the game: title screen → **GitHub storage** (or pause → GitHub settings). Owner and repo fill in automatically on GitHub Pages; paste the token.
-3. Pause → **Save to GitHub**. Each save is a commit to `saves/<slot>.json` — your full world, faction, members and decisions.
-
-The token is kept only in that browser's local storage and is only sent to `api.github.com`.
-
-## How decisions change the game
-Every story choice sets flags, shifts faction reputation, can wipe out or arm whole factions, changes zombie strength/numbers, and unlocks different endings. Your journal (J) records every decision.

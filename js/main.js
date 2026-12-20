@@ -63,7 +63,7 @@ function initRenderer() {
   G.renderer = renderer;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0xc99a72, 50, 220);   // dusty orange haze
+  scene.fog = new THREE.Fog(0xb4bcc0, 70, 320);   // a pale summer haze (daynight.js takes over in the game)
   G.scene = scene;
   G.sky = createSky(scene);
   G.water = waterUniforms;
@@ -143,7 +143,7 @@ function loop(now) {
   endFrame();
   if (G.running && G.creating) animatePreview(dt);   // v0.51: the wardrobe at camp
   if (!G.running && G.creating) { G.time += dt; G.sky.update(G.camera, dt); animatePreview(dt); }
-  else if (!G.running) { G.time += dt; G.sky.update(G.camera, dt); G.water.time.value += dt; G.camera.position.set(Math.sin(G.time * 0.03) * 150, 75, Math.cos(G.time * 0.03) * 150); G.camera.lookAt(0, 22, 0); }   // circling over the ruins of Ashford
+  else if (!G.running) { G.time += dt; G.sky.update(G.camera, dt); G.water.time.value += dt; G.camera.position.set(Math.sin(G.time * 0.03) * 150, 75, Math.cos(G.time * 0.03) * 150); G.camera.lookAt(0, 22, 0); }   // behind the title picture (assets/title.jpg)
   updateCulling(dt, G.camera.position, G.scene.fog.far, G.drawScale || 1);
   if (G.player) nearGrass.update(G.player.pos.x, G.player.pos.z);
   trackFrame(dt);

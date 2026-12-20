@@ -35,7 +35,8 @@ export function openRealCreator(onDone, opts = {}) {
   let name = opts.name || '', perk = 'fighter', difficulty = 'normal', tab = 'person', filter = 'all', occ = 'unemployed', traits = [];
   G.creating = true; input.enabled = false; document.exitPointerLock?.(); document.body.classList.add('creating');   // hides the touch controls behind it
   document.getElementById('title')?.classList.add('hidden');
-  const at = wardrobe ? G.player.pos.clone() : new THREE.Vector3(150, 0, 330);   // THE LAST BREATH: south-east of the ruins, with Ashford's broken towers in the haze behind you at.y = heightAt(at.x, at.z);
+  const at = wardrobe ? G.player.pos.clone() : new THREE.Vector3(150, 0, 330);   // south-east of town, with Ashford in the haze behind you
+  at.y = heightAt(at.x, at.z);
   if (wardrobe && G.player.mesh) G.player.mesh.visible = false;
   C = { R, at, yaw: wardrobe ? G.player.rot + Math.PI : 0.35, dist: 2.9, distT: 2.9, ty: 0.95, tyT: 0.95, pose: 'idle', fightT: 0, h: null, token: 0, busy: false };
 
@@ -154,7 +155,8 @@ export function openRealCreator(onDone, opts = {}) {
     cv.removeEventListener('wheel', wheel); cv.removeEventListener('touchmove', touches);
     if (C?.h) G.scene.remove(C.h);
     if (C?.key) { G.scene.remove(C.key, C.key.target); C.key.dispose(); }
-    C = null; G.creating = false; closeModal(); document.body.classList.remove('creating');
+    C = null; G.creating = false; closeModal(); if (G.view) { G.camera.fov = G.view.fov; G.camera.updateProjectionMatrix(); }   // back to the game's lens
+    document.body.classList.remove('creating');
     if (wardrobe) { if (G.player.mesh) G.player.mesh.visible = true; input.enabled = true; G.paused = false; }
   };
   rebuild(); render();
@@ -174,7 +176,10 @@ export function animateRealPreview(dt) {
   C.dist += (C.distT - C.dist) * Math.min(1, dt * 6); C.ty += (C.tyT - C.ty) * Math.min(1, dt * 6);
   const narrow = innerWidth < 760, cam = G.camera, a = C.at;
   const side = narrow ? 0 : C.dist * 0.32, lift = narrow ? -C.dist * 0.22 : 0;
-  cam.position.set(a.x + side, a.y + C.ty + 0.1 + C.dist * 0.05, a.z + C.dist);
+  const fov = narrow ? 60 : 40;   // the game's isometric lens is far too long for a portrait (it cut the head off)
+  if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
+  const back = C.dist * Math.tan(Math.PI / 6) / Math.tan(fov * Math.PI / 360);   // same framing as a 60 degree lens, whatever the lens
+  cam.position.set(a.x + side, a.y + C.ty + 0.1 + C.dist * 0.05, a.z + back);
   cam.lookAt(a.x + side, a.y + C.ty + lift, a.z);
   if (C.key) { C.key.position.set(a.x + 2, a.y + 3, a.z + 4); C.key.target.position.set(a.x, a.y + 1, a.z); }
 }

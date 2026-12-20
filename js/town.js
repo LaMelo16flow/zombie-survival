@@ -1127,7 +1127,7 @@ function buildOpenings(scene) {
       set hp(v) { if (st.b > 0) st.b = v; else if (o.kind === 'win') st.gh = v; else st.h = v; },
       closed: () => st.b > 0 || (o.kind === 'win' ? !st.g : !st.o && !st.x),
       onDamage() { WD()[o.id] = st; if (o.bShown && !(st.b > 0)) { st.b = 0; showBoards(o); openingColliders(o); burst(o.cx, o.cy, o.cz, 0xb0773f, 16, 4, 0.14);
-        const P = G.player.pos; if (Math.hypot(P.x - o.cx, P.z - o.cz) < 40) toast('The Burned tore the boards off!', 2); } },
+        const P = G.player.pos; if (Math.hypot(P.x - o.cx, P.z - o.cz) < 40) toast('Zombies tore the boards off!', 2); } },
       onBreak() { if (o.kind === 'win') breakGlass(o); else { st.x = 1; hide(leafIM, o.lslot); openingColliders(o); burst(o.cx, o.cy, o.cz, 0x8a6a4a, 20, 4, 0.14); sfx.hit(); } WD()[o.id] = st; },
       climb(zb, dt, tx, tz) {   // a broken, unboarded window: they haul themselves over the sill
         if (o.kind !== 'win' || !st.g || st.b > 0) return false;
