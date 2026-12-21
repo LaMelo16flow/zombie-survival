@@ -90,9 +90,10 @@ function maxZombies() {
 
 function pickKind(x = 0, z = 0) {
   const r = Math.random(), d = G.save.world.day, b = G.biomeAt ? G.biomeAt(x, z) : {};
+  if (G.calmStart?.()) return r < 0.15 ? 'crawler' : 'walker';   // the first day, before your first fight: only the slow ones
   if (b.snow > 0.5 && r < 0.55) return 'frozen';
   if (b.swamp > 0.5 && r < 0.55) return r < 0.12 && d >= 2 ? 'spitter' : 'drowned';
-  if (b.city > 0.5 && r < 0.12) return Math.random() < 0.5 ? 'screamer' : 'armored';
+  if (b.city > 0.5 && r < 0.12 && d >= 3) return Math.random() < 0.5 ? 'screamer' : 'armored';
   if (r > 0.96 - Math.min(0.04, 0.01 * d) * (b.city > 0.5 ? 2 : 1)) return 'watcher';
   if (r < Math.min(0.05, 0.012 * d)) return 'screamer';
   if (r < Math.min(0.1, 0.025 * d)) return 'exploder';
@@ -100,7 +101,7 @@ function pickKind(x = 0, z = 0) {
   if (r < Math.min(0.17, 0.15 + 0.008 * d) && d >= 2) return 'spitter';
   if (r < 0.2) return 'crawler';
   if (r < 0.2 + Math.min(0.08, 0.02 * d)) return 'brute';
-  if (r < 0.38 + (isNight() ? 0.15 : 0)) return 'runner';
+  if (r < (d <= 2 ? 0.26 : d <= 5 ? 0.32 : 0.38) + (isNight() ? 0.15 : 0)) return 'runner';   // the first days: mostly shamblers
   return 'walker';
 }
 

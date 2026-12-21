@@ -555,7 +555,7 @@ export function furnish(bd, room, list) {
     if (res.search) { const fx = spot.x + Math.sin(spot.rot) * (res.d / 2 + 0.3), fz = spot.z + Math.cos(spot.rot) * (res.d / 2 + 0.3); bd.search(fx, fz, res.search[0], res.search[1]); }
     if (kind === 'bed' || kind === 'tv') { const fx = spot.x + Math.sin(spot.rot) * (res.d / 2 + 0.3), fz = spot.z + Math.cos(spot.rot) * (res.d / 2 + 0.3), cx = Math.cos(spot.rot) * 0.55, cz = -Math.sin(spot.rot) * 0.55;
       const w = { x: bd.wx(fx + cx, fz + cz), z: bd.wz(fx + cx, fz + cz), bx: bd.wx(spot.x, spot.z), bz: bd.wz(spot.x, spot.z) };
-      if (kind === 'bed') beds.push(w);
+      if (kind === 'bed') { beds.push(w); addInteractable({ x: w.bx, z: w.bz, y: B, r: 1.6, label: () => 'Sleep', action: () => G.sleepIn?.(w) }); }
       else { tvs.push(w); addInteractable({ x: w.x, z: w.z, y: B, r: 1.2, label: () => G.tvLabel?.() || 'Turn on the TV', action: () => G.watchTV?.(w) }); }
     }
     if (kind === 'bsink' || kind === 'counter') {   // a tap: water until the county's water goes off (decay.js)
@@ -1213,6 +1213,8 @@ export function buildTown(scene, more) {
   if (LOWCARS) scene.add(LOWCARS.mesh(main));
   buildSigns(scene); buildPickups(scene); buildOpenings(scene);
   G.hitWorld = hitWorld;
+  G.townSpots = () => spots;
+  G.boardsNear = (x, z, r) => OPENINGS.filter(o => o.st?.b > 0 && Math.hypot(o.cx - x, o.cz - z) < r).length;   // horde nights count the boards on your home
   G.glassAt = (x, z) => OPENINGS.some(o => o.kind === 'win' && o.st?.g && !(o.st.b > 0) && Math.hypot(o.cx - x, o.cz - z) < 1.1);   // broken glass still in the frame: climbing through cuts you
   for (const h of houses) for (let cx = Math.floor(h.x0 / 30); cx <= Math.floor(h.x1 / 30); cx++) for (let cz = Math.floor(h.z0 / 30); cz <= Math.floor(h.z1 / 30); cz++) {
     const k = cx + ',' + cz; (HG.get(k) || HG.set(k, []).get(k)).push(h); }

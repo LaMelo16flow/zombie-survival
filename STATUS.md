@@ -4,7 +4,7 @@ Read this first. Last updated: 2026-12-20.
 
 ## Now
 
-- THE LAST BREATH: branch `the-last-breath`, stage 1 of the game plan is done (2026-12-20)
+- THE LAST BREATH: branch `the-last-breath`, stages 1 to 3 of the game plan are done (2026-12-20)
 - Dead Ground: branch `main`, version 0.51, 2026-12-10
 
 ## Done on THE LAST BREATH
@@ -16,6 +16,8 @@ Read this first. Last updated: 2026-12-20.
 - The Ashford County story, with radio, TV, notes and a trail to follow
 - Hotbar and building placement in the isometric view
 - Stage 1, a clean base: new title screen, creator fixed, old story texts removed, `docs/STORY.md` and `README.md` rewritten
+- Stage 2, the first day: six goals that teach by doing, only slow zombies until your first fight, tips rewritten for the isometric game
+- Stage 3, horde nights at your home: the house where you last slept, boards count, no sleeping through it
 - Tests that pass: `tools/playtest.mjs`, `tools/storytest.mjs` (new) and `tools/mechanics.mjs`. Run `mechanics` in parts, for example `node tools/mechanics.mjs URL craft,guns`: all of it takes about 20 minutes without a graphics card
 
 - 2026-12-20: plan for chapters 5–6 and beyond written in `docs/STORY.md` (4c), from Melo's bible. Nothing coded yet, no tests run
@@ -24,18 +26,17 @@ Read this first. Last updated: 2026-12-20.
 
 ## Next
 
-- Melo's call on the rewritten chapters plan: Chapter 5 home, the county courthouse or the farm outside the fence, and whether the house stays reachable after you move
-- Stage 2, the first day: the first 20 minutes teach by doing, clear first goals, fair early fights
-- Stage 3: horde nights still need a faction base, so they never happen now
+- Build chapter 5 at the county courthouse (Melo chose it on 2026-12-20). Still open: whether the old house stays reachable after you move
 - Owner: try the new preview on a real PC. Only low graphics was tested
 - Owner's choices: special zombies or mostly normal ones, the ending, voices or text only
 - The owner wanted THE LAST BREATH in its own new repository, `the-last-breath`. It was not found on 2026-12-19, so the work is still in this branch
-- Build chapter 5 (a home of your own) from `docs/CHAPTERS-PLAN.md`, then chapter 6 (the fence), once Melo chooses the place
+- Then chapter 6 (the fence), from `docs/CHAPTERS-PLAN.md`
 
 ## History
 
 | Date | Change |
 |---|---|
+| 2026-12-20 | Stages 2 and 3: the first day, horde nights at your home, beds in town; chapter 5 = the courthouse |
 | 2026-12-20 | Stage 1 of the game plan: title, creator, texts, documents and tests for Ashford |
 | 2026-12-20 | Planned chapters 5 to 8 (notes only, no code change) |
 | 2026-12-20 | Chapters 5 to 8 plan rewritten for Ashford (notes only, no code change) |

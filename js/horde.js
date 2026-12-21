@@ -1,6 +1,7 @@
 /*
   HORDE NIGHTS + CREW ORDERS
-  • Every 4th night (from day 4), once you have a base, the dead come for it: a warning at 18:00,
+  • Every 4th night (from day 4) the dead come for your home: the house where you last slept (ashford.js),
+    or an old faction base from an older save. A warning at 18:00,
     then three waves at 21:00, 22:30 and midnight, bigger and nastier as the days go by.
     - If you're there: fight. Hold until dawn with the base standing and everyone gets rewarded.
     - If you're away: your guards and your walls, traps and towers decide it by themselves.
@@ -19,7 +20,11 @@ import { diff } from './difficulty.js';
 const S = () => (G.save.horde ||= { nights: 0, held: 0, lost: 0 });
 const day = () => G.save.world.day;
 const absH = () => G.save.world.day * 24 + G.save.world.hour;
-const base = () => { const id = G.save.factions.player?.base; return id && LOCATIONS.find(l => l.id === id); };
+const base = () => {
+  const id = G.save.factions?.player?.base, l = id && LOCATIONS.find(l => l.id === id); if (l) return l;
+  const h = G.home?.(); return h ? { x: h.x, z: h.z, r: 9, name: 'your house', home: true } : null;
+};
+const mineMembers = () => G.save.factions?.player?.members || [];
 const hordeDay = d => d >= 4 && d % 4 === 0;
 const DEF = { wall: 1, stonewall: 2.5, gate: 2.5, barricade: 1.2, door: 0.8, spikes: 1.5, tower: 3, torch: 0.2 };
 
@@ -47,13 +52,14 @@ function spawnWave(b, n) {
 function defenseScore(b) {
   let s = 0;
   for (const d of G.save.builds || []) if (Math.hypot(d.x - b.x, d.z - b.z) < b.r + 30) s += DEF[d.type] || 0;
-  for (const m of G.save.factions.player.members) if (m.mode === 'guard' && m.atBase) { const p = m.pid && person(m.pid); s += 4 + (p?.courage === 'brave' ? 2 : 0) + (p?.bond >= 60 ? 2 : 0); }
+  if (b.home) s += (G.boardsNear?.(b.x, b.z, 14) || 0) * 1.5;   // boarded windows and doors on your house
+  for (const m of mineMembers()) if (m.mode === 'guard' && m.atBase) { const p = m.pid && person(m.pid); s += 4 + (p?.courage === 'brave' ? 2 : 0) + (p?.bond >= 60 ? 2 : 0); }
   return s;
 }
 function dawn() {
   const s = S(), b = base(); if (!b || !s.active) return;
   s.active = false; wave = 0;
-  const P = G.player.pos, here = Math.hypot(P.x - b.x, P.z - b.z) < b.r + 90, mine = G.save.factions.player;
+  const P = G.player.pos, here = Math.hypot(P.x - b.x, P.z - b.z) < b.r + 90, mine = G.save.factions?.player;
   const guards = members().filter(n => n.data.atBase && n.data.mode === 'guard');
   let held;
   if (here || s.fought) held = !G.dead;
@@ -68,11 +74,13 @@ function dawn() {
     G.story?.log?.(`Held ${b.name} through horde night ${s.nights}.`);
   } else {
     s.lost++;
-    const st = mine.stock; for (const k of Object.keys(st)) st[k] = Math.floor(st[k] / 2);
+    if (b.home) {   // they got into the house: what you left in its cupboards is torn apart, half of it gone
+      for (const s of G.townSpots?.() || []) if (Math.hypot(s.x - b.x, s.z - b.z) < 12) { const c = G.save.world.cont?.[s.id]; if (c) for (const k of Object.keys(c)) c[k] = Math.floor(c[k] / 2); }
+    } else if (mine?.stock) { const st = mine.stock; for (const k of Object.keys(st)) st[k] = Math.floor(st[k] / 2); }
     let fallen = null;
     for (const n of guards) { n.hp = Math.max(10, n.hp - 45); n.data.hp = n.hp; if (!fallen && Math.random() < 0.15) fallen = n; }
     if (fallen) fallen.hurt(9999);
-    showChoice('Dawn', `The walls of ${esc(b.name)} didn't hold. Half the stockpile is gone and your guards are hurt.${fallen ? ` <b>${esc(fallen.name)}</b> didn't make it.` : ''}<br><br><small>More walls, traps, towers and guards make the next horde night easier.</small>`, [{ label: 'Rebuild' }]);
+    showChoice('Dawn', b.home ? `They got into ${esc(b.name)} in the night. Half of what you left in the cupboards is gone.` : `The walls of ${esc(b.name)} didn't hold. Half the stockpile is gone and your guards are hurt.${fallen ? ` <b>${esc(fallen.name)}</b> didn't make it.` : ''}<br><br><small>More walls, traps, towers and guards make the next horde night easier.</small>`, [{ label: 'Rebuild' }]);
     G.story?.log?.(`${b.name} was overrun on horde night ${s.nights}.`);
   }
   waveZ = [];
@@ -113,23 +121,23 @@ export const hordeSystem = {
     G.crewOrders = { sendOnRun };
     // blood moon: the sky turns red on horde nights (0…1)
     G.bloodMoon = () => {
-      if (!base()) return 0; const h = G.save.world.hour, s = S();
+      const b = base(); if (!b || b.home) return 0; const h = G.save.world.hour, s = S();   // no red sky over Ashford: just a normal night
       if (hordeDay(day()) && h >= 18) return Math.min(1, (h - 18) / 2);
       if (s.active && h < 6) return h < 5 ? 1 : 6 - h;
       return 0;
     };
-    G.hordeNight = { isTonight: () => hordeDay(day()), wave: () => wave, force: () => { S().warned = day(); S().active = true; S().nights++; spawnWave(base(), 1); } };
+    G.hordeNight = { isTonight: () => hordeDay(day()), wave: () => wave, awake: () => !!base() && ((hordeDay(day()) && G.save.world.hour >= 18) || S().active), force: () => { S().warned = day(); S().active = true; S().nights++; spawnWave(base(), 1); } };
   },
   update(dt) {
     checkT -= dt; if (checkT > 0) return; checkT = 1;
-    const s = S(), h = G.save.world.hour, b = base(), mine = G.save.factions.player;
+    const s = S(), h = G.save.world.hour, b = base(), mine = G.save.factions?.player;
     // people out on supply runs come back
     if (mine) for (const d of mine.members) if (d.away && absH() >= d.away.until) returnFromRun(d);
     if (!b || G.paused) return;
     if (hordeDay(day()) && h >= 18 && h < 21 && s.warned !== day()) {
       s.warned = day();
       G.banner?.('Tonight at 21:00', 'HORDE NIGHT', 4);
-      toast(`🧟 A horde is gathering. It will hit <b>${esc(b.name)}</b> at 21:00. Build walls, set traps, post guards.`, 6);
+      toast(b.home ? `A horde is gathering. It will reach <b>your house</b> at 21:00. Board the windows and doors, or be somewhere else tonight.` : `🧟 A horde is gathering. It will hit <b>${esc(b.name)}</b> at 21:00. Build walls, set traps, post guards.`, 6);
     }
     if (hordeDay(day()) && h >= 21 && !s.active && s.started !== day()) { s.started = day(); s.active = true; s.nights++; s.fought = false; spawnWave(b, 1); }
     const nightOf = s.active ? s.started : null;

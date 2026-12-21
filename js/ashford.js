@@ -31,7 +31,6 @@ const inWindow = (b, t) => at(t.d, t.h) >= at(...b.from) && at(t.d, t.h) < at(..
 // ---------- a new game: your home ----------
 export function newStory(save) {
   save.ab = { heard: {}, notes: {}, lead: null, ended: false, home: null, heli: 4 + Math.floor(Math.random() * 4), opened: false };
-  save.guide = { i: 99 };                           // no tutorial voice: you're on your own
   save.world.hour = 8; save.world.regions = ['city'];
   const inv = save.inv; inv.melee = 'fists'; inv.ownedMelee = (inv.ownedMelee || []).filter(m => m !== 'bat'); inv.bag = 'none'; inv.radio = 1;
 }
@@ -39,17 +38,19 @@ export function newStory(save) {
 function setupHome() {
   const home = beds.slice().sort((a, b) => Math.hypot(a.x - 40, a.z - 70) - Math.hypot(b.x - 40, b.z - 70))[0];
   if (!home) { S().home = { x: G.player.pos.x, z: G.player.pos.z }; return; }
-  S().home = { x: home.x, z: home.z };
+  S().home = { x: home.x, z: home.z, bx: home.bx, bz: home.bz };
   const P = G.player.pos; P.x = home.x; P.z = home.z; P.y = heightAt(home.x, home.z) + 0.2; G.player.rot = Math.atan2(home.bx - home.x, home.bz - home.z) + Math.PI;
   // your house's cupboards: a bag, the bat from the closet, what was in the kitchen
   const mine = spots.filter(s => Math.hypot(s.x - home.x, s.z - home.z) < 9);
   const cont = W().cont ||= {};
-  const put = (pred, things) => { const s = mine.find(pred) || mine[0]; if (!s) return; const c = cont[s.id] ||= {}; for (const [k, n] of Object.entries(things)) c[k] = (c[k] || 0) + n; };
-  put(s => s.loot === 'wardrobe', { 'bag:school': 1, cloth: 2 });
+  const at = S().spots = {};   // where the first day's things are (the first-day guide points at them)
+  const put = (pred, things, tag) => { const s = mine.find(pred) || mine[0]; if (!s) return; const c = cont[s.id] ||= {}; for (const [k, n] of Object.entries(things)) c[k] = (c[k] || 0) + n; if (tag) at[tag] = { x: s.x, z: s.z }; };
+  put(s => s.loot === 'wardrobe', { 'bag:school': 1, cloth: 2 }, 'bag');
   put(s => s.loot === 'cupboard', { food: 3, water: 2 });
   put(s => s.loot === 'fridge', { veg: 2, meat: 1, water: 1 });
   put(s => s.loot === 'medicine' || s.loot === 'nightstand', { bandage: 2, disinfect: 1 });
-  put(s => s.loot === 'living' || s.loot === 'wardrobe', { 'melee:bat': 1 });
+  put(s => s.loot === 'living' || s.loot === 'wardrobe', { 'melee:bat': 1 }, 'bat');
+  put(s => s.loot === 'cupboard' || s.loot === 'living', { wood: 4 }, 'wood');   // old planks: enough to board two windows
   for (const s of mine) if (s.loot === 'fridge') G.markFridge?.(s.id);
 }
 
@@ -65,6 +66,7 @@ function showBroadcast(list, medium, idx = 0) {
     document.getElementById('ab-off').onclick = closeModal; return;
   }
   const b = list[idx % list.length], first = !S().heard[b.id];
+  G.emit('broadcast', b.id);
   if (first) { S().heard[b.id] = W().day; G.entertain?.(12); if (b.lead && !S().lead) setLead(b.lead); }
   else G.entertain?.(4);
   showModal(`<div class="panel center ab-cast"><small>${b.station}</small>
@@ -205,6 +207,14 @@ export const ashfordSystem = {
       delete G.save.lb;
     }
     G.watchTV = watchTV; G.listenRadio = listenRadio; G.openJournal = openJournal; G.hoursSurvived = hoursSurvived; G.fmtSurvived = fmtSurvived; G.abHeli = startHeli; G.abHeliState = () => heli;
+    G.homeSpot = k => k === 'bed' ? (S().home && { x: S().home.bx ?? S().home.x, z: S().home.bz ?? S().home.z }) : S().spots?.[k] || null;
+    // sleeping in a bed makes that house your home: it's where a horde night comes for you (horde.js)
+    G.sleepIn = w => {
+      if (!G.sleep?.()) return;
+      const h = S().home;
+      if (!h || Math.hypot(h.x - w.x, h.z - w.z) > 12) { S().home = { x: w.x, z: w.z, bx: w.bx, bz: w.bz }; toast('You slept here. This house is your home now.', 3); }
+    };
+    G.home = () => S().home;
     G.tvLabel = () => (G.hasPower?.() ?? true) ? 'Watch TV' : 'The TV (no power)';
     G.shelterDoor?.open();   // the old civil-defence shelter stands open
     if (!S().home) setupHome();

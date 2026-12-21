@@ -301,10 +301,14 @@ function toggleDoor(r) {
 function sleep() {
   const P = G.player.pos;
   if (zombies.some(z => z.alive && Math.hypot(z.pos.x - P.x, z.pos.z - P.z) < 25)) return toast('You can\'t sleep with zombies nearby!');
+  if (G.hordeNight?.awake?.()) return toast('You can\'t sleep. Something is coming tonight.');
   const w = G.save.world; if (w.hour > 7) { w.day++; G.emit('newDay', w.day); } w.hour = 7;
   const s = G.save.stats; s.fatigue = 0; s.hp = s.maxHp; s.hunger = Math.max(0, s.hunger - 15); s.thirst = Math.max(0, s.thirst - 20);
   G.banner?.('Day ' + w.day, 'YOU WAKE UP RESTED');
+  G.emit('slept');
+  return true;
 }
+G.sleep = sleep;
 const STORE = ['food', 'water', 'meds', 'meat', 'wood', 'stone', 'scrap', 'metal', 'cloth', 'leather', 'ammo', 'bolts'];
 function openChest(data) {
   data.stash = data.stash || {};

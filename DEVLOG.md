@@ -7,6 +7,24 @@ Every round follows the same loop: **playtest → pick the biggest problems → 
 
 ---
 
+## Stages 2 and 3 of the game plan — the first day, and horde nights at your house (2026-12-20)
+
+**Why:** a new game dropped you in a house with no idea what to do, and the first zombies could be runners and specials. Horde nights still needed a faction base, so they never came.
+
+**Changed**
+- **The first day:** six small goals with a marker on the map: watch the news, find your bag in the wardrobe, find your bat, put down one zombie in the street, board up a window (the planks are in the house) and sleep in your bed.
+- Until that first fight only slow zombies (walkers and a few crawlers) roam, and fewer of them. Runners are rarer on days 1 to 5, and screamers and armoured zombies wait until day 3.
+- The tips are rewritten for the isometric game: aim with the mouse, sneak with N, Health on U, Board up, the journal. The old "move the mouse to look around" tip could never finish, and it blocked every tip after it.
+- **Beds in town:** you can sleep in any bed. The house where you last slept is your home.
+- **Horde nights at your home:** every 4th night from day 4, the horde comes to your house at 21:00. Boarded windows and doors count towards holding it. If they get in while you're away, half of what you left in the cupboards is gone. You can't sleep through a horde night, and the sky stays a normal night sky.
+- Chapter 5 will be the county courthouse (Melo's choice). Not built yet.
+
+**Tests:** `playtest.mjs` and `storytest.mjs` pass. `mechanics.mjs` passes the base, night, specials and world parts. A browser test walked the six goals, slept in a bed across town (it became home) and started a horde night there.
+
+**Not tested:** the Windows app, a real graphics card, a full horde night played by hand.
+
+---
+
 ## Stage 1 of the game plan — a clean base (2026-12-20)
 
 **Why:** the game had moved to the Ashford story, but the tests, the title screen and many texts still belonged to the old story about failing air and factions.

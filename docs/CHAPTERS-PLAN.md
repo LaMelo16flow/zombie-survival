@@ -17,7 +17,7 @@ the player decides to stop following it. Nothing here is coded yet.
 
 - **Why the player moves:** the water stops on a day between 7 and 14 and the power between 10 and 20. What is left in
   the house, and the house itself, do not last. The house is not a home, it is a place you were in.
-- **The place:** the owner's choice, two ideas that need no new map:
+- **The place:** Melo chose **the county courthouse** (2026-12-20). The two ideas were:
   - *The county courthouse* on the town square: heavy doors, a jail, a records room full of the trail, and a roof you
     can see the whole town from.
   - *A farm outside the fence* on the Route 4 road: a well, a barn, fuel for the generator, and a long, quiet road
@@ -70,7 +70,6 @@ the player decides to stop following it. Nothing here is coded yet.
 
 ## Open (for Melo)
 
-- Chapter 5: the courthouse or the farm?
 - Mostly normal zombies, or keep the special ones (spitters, exploders, screamers, brutes)?
 - Is "no rescue" the final ending?
 - Recorded voices for TV and radio, or text only?

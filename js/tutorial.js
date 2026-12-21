@@ -2,7 +2,7 @@ import { G } from './state.js';
 import { input, isTouch } from './input.js';
 import { settings } from './settings.js';
 import { interactables } from './interact.js';
-import { spots, heightAt } from './world.js';
+import { tvs } from './town.js';
 import { spawnZombie } from './zombies.js';
 
 /*
@@ -12,30 +12,28 @@ import { spawnZombie } from './zombies.js';
 const T = isTouch;
 const STEPS = [
   { id: 'move', text: T ? 'Move with your <b>left thumb</b>. Push it far to sprint.' : 'Move with <b>WASD</b>. Hold <b>Shift</b> to sprint.', done: () => G.player.moving },
-  { id: 'heavy', text: T ? 'Tap <b>HIT</b> up to 4 times for a combo. <b>HEAVY</b> hits hard and breaks shields. HIT, HIT, HEAVY = special move.' : 'Click or press <b>F</b> to swing. <b>H</b> or a middle-click hits heavy and breaks shields.', done: () => !!G.meleeState?.()?.m?.heavy || !!G.meleeState?.()?.m?.spin },
-  { id: 'jump', text: T ? 'Tap <b>JUMP</b> to jump. Next to a fence, crate or car it vaults over or climbs up.' : '<b>Space</b> jumps, and vaults fences and cars. <b>Ctrl</b> rolls.', done: () => G.player.air || !!G.player.mantle },
-  { id: 'look', text: T ? 'Drag on the <b>right side</b> of the screen to look around.' : 'Move the mouse to look around.', done: () => Math.abs(input.lookX) > 2 },
-  { id: 'loot', text: 'Press ' + (T ? '<b>USE</b>' : '<b>E</b>') + ' to search cupboards, fridges and crates.', ev: 'looted' },
-  { id: 'fight', text: 'Zombies. Hit them with ' + (T ? '<b>HIT</b>' : '<b>F</b> or a left click') + '.', ev: 'zombieKilled' },
-  { id: 'bag', text: (T ? 'Open the <b>hub</b>' : 'Press <b>I</b> for your backpack, or <b>Tab</b>') + ' to eat, drink and heal.', ev: 'bagOpened' },
-  { id: 'gather', text: 'Press ' + (T ? '<b>USE</b>' : '<b>E</b>') + ' on trees and rocks for wood and stone.', ev: 'gathered' },
-  { id: 'craft', text: (T ? 'Open crafting in the <b>hub</b>' : 'Press <b>C</b>') + ' to craft bandages and weapons.', ev: 'crafted' },
-  { id: 'build', text: (T ? 'Tap <b>Build</b> in the hub' : 'Press <b>B</b>') + ' to build.', ev: 'built' },
-  { id: 'quest', text: 'Survivors sometimes need help. The job shows as a <b>gold beacon</b>.', ev: 'missionStarted' }
+  { id: 'loot', text: 'Press ' + (T ? '<b>USE</b>' : '<b>E</b>') + ' to open cupboards, fridges and wardrobes. What you leave in them stays there.', ev: 'looted' },
+  { id: 'heavy', text: T ? 'Tap <b>HIT</b> to swing. <b>HEAVY</b> hits hard.' : 'You face the <b>mouse</b>. Click or press <b>F</b> to swing at it, <b>H</b> or a middle-click for a heavy hit.', ev: 'zombieKilled' },
+  { id: 'sneak', text: (T ? 'Tap <b>SNEAK</b>' : 'Press <b>N</b>') + ' to sneak. Zombies only see what\'s in front of them, and running is loud.', done: () => !!G.player.sneak },
+  { id: 'bag', text: (T ? 'Open the <b>hub</b>' : 'Press <b>I</b> for your backpack') + ' to eat, drink, read and listen to the radio.', ev: 'bagOpened' },
+  { id: 'health', text: 'Hurt? ' + (T ? 'Open <b>Health</b> in the hub' : 'Press <b>U</b> for Health') + ' to bandage, clean or splint each wound.', done: () => (G.save.player?.pz?.wounds || []).length > 0 && document.querySelector('.pz-health') },
+  { id: 'build', text: (T ? 'Tap <b>Build</b> in the hub' : 'Press <b>B</b>') + ' and pick <b>Board up</b> to nail planks over a window.', ev: 'built' },
+  { id: 'journal', text: (T ? 'Open the <b>Journal</b> in the hub' : 'Press <b>J</b> for your journal') + ': what you heard and read.', done: () => !!document.querySelector('.ab-journal') },
 ];
 /*
-  v0.49 FIRST STEPS — a short guided start for a new game: five small goals, each with the gold beacon and
-  the star on the minimap. Fewer zombies roam until you've won your first fight.
+  THE FIRST DAY (Ashford): six small goals that teach the game by doing it, with the marker on the map.
+  Fewer zombies roam, and no runners or specials, until you've won your first fight (zombies.js).
 */
+const home = k => G.homeSpot?.(k) || null;
 const GUIDE = [
-  { title: 'First steps 1/5', text: 'Search the nearest house for supplies', ev: 'looted',
-    target: () => nearest(interactables.filter(it => { try { return /^(Search|Open|Check)/.test(typeof it.label === 'function' ? it.label() : it.label); } catch { return false; } }).map(it => it.getPos ? it.getPos() : it)) },
-  { title: 'First steps 2/5', text: 'A lone zombie is shambling nearby. Take it down', ev: 'zombieKilled', start: () => {
-      const P = G.player.pos, a = G.player.rot + (Math.random() - 0.5); const z = spawnZombie(P.x + Math.sin(a) * 24, P.z + Math.cos(a) * 24, 'walker', { state: 'wander' }); guideZ = z; },
+  { title: 'The first day 1/6', text: 'Turn on the TV in the living room and watch the news', ev: 'broadcast', target: () => nearest(tvs) },
+  { title: 'The first day 2/6', text: 'Find your school bag in the wardrobe', done: () => (G.save.inv.bag || 'none') !== 'none', target: () => home('bag') },
+  { title: 'The first day 3/6', text: 'Find something to fight with. Your old bat is in the house', done: () => (G.save.inv.melee || 'fists') !== 'fists', target: () => home('bat') },
+  { title: 'The first day 4/6', text: 'There\'s one in the street. Sneak up behind it (N) and put it down', ev: 'zombieKilled', start: () => {
+      const P = G.player.pos, a = Math.random() * 6.28; const z = spawnZombie(P.x + Math.sin(a) * 20, P.z + Math.cos(a) * 20, 'walker', { state: 'wander' }); z.rot = a; guideZ = z; },
     target: () => guideZ?.alive ? guideZ.pos : null },
-  { title: 'First steps 3/5', text: 'Open your backpack and eat or drink something', ev: 'bagOpened', target: () => null },
-  { title: 'First steps 4/5', text: 'Chop a tree for wood', ev: 'gathered', target: () => nearest(spots.tree) },
-  { title: 'First steps 5/5', text: 'Find the relief camp', target: () => ({ x: -330, z: -30 }), done: () => Math.hypot(G.player.pos.x + 330, G.player.pos.z + 30) < 35 }
+  { title: 'The first day 5/6', text: 'Board up a window before dark. Press B, pick Board up and face a window (the planks are in the house)', ev: 'built', target: () => home('wood') },
+  { title: 'The first day 6/6', text: 'Get some sleep in your bed tonight', ev: 'slept', target: () => home('bed') },
 ];
 let guideZ = null;
 function nearest(list) { const P = G.player.pos; let b = null, bd = 1e9; for (const p of list) { const d = Math.hypot(p.x - P.x, p.z - P.z); if (d < bd) { bd = d; b = p; } } return b; }
@@ -43,7 +41,7 @@ function guideStep() { const g = G.save.guide; return g && g.i < GUIDE.length ? 
 function guideNext() {
   const g = G.save.guide; g.i++; const s = guideStep();
   if (s) { s.start?.(); G.guide = { title: s.title, text: s.text, target: s.target }; G.toast?.(s.text, 2.5); }
-  else { G.guide = null; G.toast?.('First steps done. You\'re on your own now. Good luck.', 3); G.addXP?.(50, 'first steps'); }
+  else { G.guide = null; G.toast?.('You made it through the first day. From here on, nobody tells you what to do.', 4); G.addXP?.(50, 'the first day'); }
 }
 
 let el, cur = null, shownT = 0, spoken = null;
@@ -69,16 +67,16 @@ export const tutorialSystem = {
     if (!G.save.guide) {   // a brand-new game gets the guide; saves from before v0.49 don't
       const fresh = G.save.world.day <= 1 && !(G.save.stats?.kills) && !(G.save.tutorial?.length > 2);
       G.save.guide = { i: fresh ? -1 : 99 };
-      const go = () => document.getElementById('modal')?.classList.contains('hidden') === false ? setTimeout(go, 1500) : guideNext();   // after the opening story card
+      const go = () => document.getElementById('modal')?.classList.contains('hidden') === false || document.getElementById('ab-open') ? setTimeout(go, 1500) : guideNext();   // after the opening card
       if (fresh) setTimeout(go, 5000);
     }
-    G.calmStart = () => (G.save.guide?.i ?? 9) < 2;   // fewer zombies until the first fight
+    G.calmStart = () => (G.save.guide?.i ?? 9) < 4;   // fewer, slower zombies until the first fight
   },
   update(dt) {
     const gs = guideStep();
     if (gs && !G.guide) G.guide = { title: gs.title, text: gs.text, target: gs.target };   // reloaded save
     if (gs?.done?.()) guideNext();
-    if (gs && gs.title.endsWith('2/5') && !guideZ?.alive && G.guide) { guideZ = null; gs.start(); }   // the guide zombie despawned
+    if (gs?.start && !guideZ?.alive && G.guide) { guideZ = null; gs.start(); }   // the guide zombie despawned
     if (!settings.tips) { if (cur) { el.classList.add('hidden'); cur = null; } return; }
     if (!cur) return;
     shownT += dt;
