@@ -35,6 +35,7 @@ the player decides to stop following it. Nothing here is coded yet.
 
 ### Chapter 6 — The Fence
 
+- **Built 2026-12-20** (`js/fence.js`, `js/migration.js`): the fence runs round the town; only a recording answers on the Army band.
 - **The trigger:** the Army pulls back to Camp Rourke on day 7 and the quarantine fence is left with nobody on it.
   The radio says the fence is the safe side; the world does not agree. Private Danny Coates' note and the truck
   driver's log (`js/ashford-text.js`) already point here.

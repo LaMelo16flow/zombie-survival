@@ -292,7 +292,7 @@ export const zombieSystem = {
         if (!close && a > 1.22) sees = false;
         else if (!close && d > 5) { if ((zb.losT = (zb.losT || 0) - dt) <= 0) { zb.losT = 0.3; zb.los = !wallBetween(zb.pos.x, zb.pos.z, P.pos.x, P.pos.z, zb.pos.y + 1.4); } sees = zb.los; }
       }
-      if (zb.state !== 'chase' && sees) { zb.state = 'chase'; alertPack(zb); if (d < 40) (sfx.zalert || sfx.groan)(zb.pos.x, zb.pos.z, zb.k.scale ? 0.7 : 1); }
+      if (zb.state !== 'chase' && sees) { zb.state = 'chase'; alertPack(zb); if (d < 40) (sfx.zalert ? sfx.zalert(zb.pos.x, zb.pos.z) : sfx.groan(zb.pos.x, zb.pos.z, zb.k.scale ? 0.7 : 1)); }   // called on sfx, so 'this' works
       else if (d < 30 && Math.random() < dt * (zb.state === 'chase' ? 0.12 : 0.03)) sfx.groan(zb.pos.x, zb.pos.z, zb.k.scale ? 0.7 : zb.k.thin ? 1.3 : 1);
       if (zb.state === 'chase') { if (td < sight * 2.2) zb.lastSeen = { x: tx, z: tz }; else { zb.state = zb.lastSeen ? 'search' : 'wander'; zb.searchT = 10; } }
 

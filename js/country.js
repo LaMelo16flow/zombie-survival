@@ -11,7 +11,7 @@ import * as T from './town.js';
 
 const { L, K } = T;
 // the roads: waypoints, smoothed. 'end: broken' stops at the river where the bridge came down
-const ROADS = [
+export const ROADS = [
   { w: 9, pts: [[-312, 200], [-380, 214], [-460, 250], [-540, 292], [-604, 314]] },                     // Route 4 west to Kerr Farm
   { w: 8, pts: [[60, -244], [56, -320], [30, -410], [0, -500], [-28, -588]] },                          // north, up onto the ridge to Station Kilo
   { w: 8, pts: [[-228, -244], [-270, -320], [-330, -400], [-402, -484]] },                              // north-west to the Great Air Plant

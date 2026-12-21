@@ -7,6 +7,31 @@ Every round follows the same loop: **playtest → pick the biggest problems → 
 
 ---
 
+## Chapter 6 — The Fence, and crowds that come for noise (2026-12-20)
+
+**Why:** the story talked about the quarantine fence, but there wasn't one, and loud things didn't really cost you anything.
+
+**Changed**
+- **The quarantine fence** runs around the town of Ashford, 262 m out from the centre. The farms, Camp Rourke and everything else in the county are outside it (Melo's choice).
+- **Gates:** there's a gate on every road through the fence. Each one is chained shut, but its side door hangs open, so you can walk through and a car can't.
+- **Choices at every gate:** cut the chain (cars and crowds get through), seal it with 2 wood or 2 scrap (nothing gets through), or leave it.
+- **The gap:** a torn stretch on the east side.
+- **Chapter 6** starts after the courthouse choice, or on day 16. It has three goals:
+  1. See the Route 4 checkpoint.
+  2. Radio out on the Army band. Only a recording answers (Melo's choice).
+  3. Decide the Route 4 gate: the road out is open, it's closed, or the fence stays whole.
+- The first time you step outside the fence, the game tells you.
+- **Crowds:** loud noises build up where they happen. That means gunshots, breaking glass, the generator and the helicopter, but not footsteps. Past a line, a crowd of the dead (10 to 40, growing with the days) forms 110 to 150 m away and walks there.
+  - A count at the top of the screen shows how many are coming, from which way and how far.
+  - At most one crowd a game day, from day 3. An open Route 4 gate brings them sooner. The fence holds them like anything else.
+- Fixed: a zombie spotting you could throw an error when its alert sound was missing.
+
+**Tests:** `playtest.mjs` and `storytest.mjs` pass. `mechanics.mjs` passes the move, drive, world and base parts. The drive check failed once and passed on three reruns. A browser test walked through the side door, was stopped by the fence, saw the gap, cut the Route 4 chain and called a crowd.
+
+**Not tested:** driving a car all the way round the fence, or a crowd against a sealed gate played by hand.
+
+---
+
 ## Chapter 5 — A Home of Your Own: the county courthouse (2026-12-20)
 
 **Why:** once the water stops, the house can't keep you. Chapter 5 gives you somewhere to go, and a choice about what kind of place it becomes.

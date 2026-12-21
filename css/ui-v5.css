@@ -392,3 +392,8 @@ body.hud-calm #hotbar { opacity: .35; } #hotbar { transition: opacity .3s; }
 /* ---------- Chapter 5: what kind of place the courthouse becomes ---------- */
 .c5-opt { display: block; width: 100%; text-align: left; margin: 8px 0; padding: 10px 12px; }
 .c5-opt b { display: block; font-size: 16px; margin-bottom: 2px; } .c5-opt span { font-size: 14px; line-height: 1.4; color: var(--txt2); }
+
+/* ---------- A crowd coming (migration.js) ---------- */
+#migr { position: fixed; top: 52px; left: 50%; transform: translateX(-50%); padding: 5px 12px; background: rgba(40,20,16,.82); border: 1px solid #a0503a; border-radius: 3px;
+  font: 600 13px var(--ui); color: #f0d8c8; font-variant-numeric: tabular-nums; z-index: 6; }
+#migr.close { background: rgba(110,26,18,.9); border-color: #e8402c; color: #fff; }
