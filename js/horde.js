@@ -30,7 +30,7 @@ const DEF = { wall: 1, stonewall: 2.5, gate: 2.5, barricade: 1.2, door: 0.8, spi
 
 /* ---------- Horde nights ---------- */
 let wave = 0, waveZ = [];
-function size(n) { const d = day(); return Math.min(Math.round(40 * diff('horde')), Math.round((6 + d * 1.2 + n * 3) * diff('horde'))); }
+function size(n) { const d = day(), m = diff('horde') * (base()?.home ? G.placeMods?.horde() ?? 1 : 1); return Math.min(Math.round(40 * m), Math.round((6 + d * 1.2 + n * 3) * m)); }   // the courthouse choice (chapter5.js) changes it
 function kinds() {
   const d = day() - diff('hordeKinds'), k = ['walker', 'walker', 'runner', 'crawler'];
   if (d >= 8) k.push('brute', 'screamer'); if (d >= 12) k.push('exploder', 'armored'); if (d >= 16) k.push('brute', 'armored');
@@ -52,7 +52,7 @@ function spawnWave(b, n) {
 function defenseScore(b) {
   let s = 0;
   for (const d of G.save.builds || []) if (Math.hypot(d.x - b.x, d.z - b.z) < b.r + 30) s += DEF[d.type] || 0;
-  if (b.home) s += (G.boardsNear?.(b.x, b.z, 14) || 0) * 1.5;   // boarded windows and doors on your house
+  if (b.home) s += (G.boardsNear?.(b.x, b.z, Math.max(14, b.r || 0)) || 0) * 1.5 * (G.placeMods?.boards() ?? 1);   // boarded windows and doors on your house
   for (const m of mineMembers()) if (m.mode === 'guard' && m.atBase) { const p = m.pid && person(m.pid); s += 4 + (p?.courage === 'brave' ? 2 : 0) + (p?.bond >= 60 ? 2 : 0); }
   return s;
 }

@@ -7,6 +7,36 @@ Every round follows the same loop: **playtest → pick the biggest problems → 
 
 ---
 
+## Chapter 5 — A Home of Your Own: the county courthouse (2026-12-20)
+
+**Why:** once the water stops, the house can't keep you. Chapter 5 gives you somewhere to go, and a choice about what kind of place it becomes.
+
+**Changed**
+- **The Ashford County Courthouse** stands on Main Street, where a row of shops was. It has a courtroom with the judge's bench and pews, a jail with two cots, a break room and a records room. Out back there's a hand pump and a generator. Every other house and cupboard in town is where it was, so older saves still match.
+- **It starts when the water goes off** (day 7 to 14). Bill from next door pushes a note into your house. Then seven goals, each with a marker:
+  1. Read the note.
+  2. Go to the courthouse.
+  3. Clear it: six of them are inside.
+  4. Board up 4 windows or doors.
+  5. Try the hand pump.
+  6. Sleep in a cell, which makes the courthouse home.
+  7. Choose what kind of place it becomes.
+- **The hand pump** gives water without the county water.
+- **The generator** runs for a game day on each can of fuel. It lights the lamp over the door and is loud enough to draw zombies.
+- Three notes in the records room tell you what the neighbours left behind.
+- **The choice (Open, Closed, Trading or Alone)** can't be changed later:
+  - *Open:* the lamp stays lit and draws them, horde nights are 25% bigger, and every 2 days strangers leave something in the box by the door.
+  - *Closed:* horde nights are 25% smaller and every board counts double.
+  - *Trading:* every day at noon a voice on the radio tells you about an untouched cupboard in town, with a marker.
+  - *Alone:* horde nights are 40% smaller, the pump fails half the time, and cupboards hold less.
+- Your old house stays as it was, with what you left in it. It just isn't home any more.
+
+**Tests:** `playtest.mjs` and `storytest.mjs` pass. `mechanics.mjs` passes the base, night, loot and world parts. A browser test went from the water going off through every goal to the choice, and checked the radio tip's marker.
+
+**Not tested:** playing it by hand from day 1 to the water going off, and a horde night at the courthouse.
+
+---
+
 ## Stages 2 and 3 of the game plan — the first day, and horde nights at your house (2026-12-20)
 
 **Why:** a new game dropped you in a house with no idea what to do, and the first zombies could be runners and specials. Horde nights still needed a faction base, so they never came.

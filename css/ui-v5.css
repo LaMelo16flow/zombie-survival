@@ -388,3 +388,7 @@ body.iso canvas { cursor: crosshair; }
 body.hud-calm #hotbar { opacity: .35; } #hotbar { transition: opacity .3s; }
 [data-device=phone] #hotbar { bottom: auto; top: max(54px, env(safe-area-inset-top)); transform: translateX(-50%) scale(.8); }
 [data-device=phone] .hb-load { display: none; }
+
+/* ---------- Chapter 5: what kind of place the courthouse becomes ---------- */
+.c5-opt { display: block; width: 100%; text-align: left; margin: 8px 0; padding: 10px 12px; }
+.c5-opt b { display: block; font-size: 16px; margin-bottom: 2px; } .c5-opt span { font-size: 14px; line-height: 1.4; color: var(--txt2); }

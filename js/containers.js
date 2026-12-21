@@ -51,16 +51,16 @@ export function rollLoot(type) {
   const t = LOOT[type] || LOOT.town, out = {};
   const add = (k, n) => { if (n > 0) out[k] = (out[k] || 0) + n; };
   for (const [k, v] of Object.entries(t)) {
-    if (k === 'gun') { if (Math.random() < v * diff('loot')) { add('gun:' + (Math.random() < 0.4 ? 'rifle' : Math.random() < 0.5 ? 'shotgun' : 'pistol'), 1); add('ammo', scaleCount(6)); } continue; }
-    if (k === 'armor') { if (Math.random() < v * diff('loot')) add('armor:riot', 1); continue; }
-    if (k === 'melee') { if (Math.random() < v * diff('loot')) add('melee:machete', 1); continue; }
-    if (MELEE[k] && typeof v === 'number') { if (Math.random() < v * diff('loot')) add('melee:' + k, 1); continue; }
+    if (k === 'gun') { if (Math.random() < v * diff('loot') * (G.placeMods?.loot() ?? 1)) { add('gun:' + (Math.random() < 0.4 ? 'rifle' : Math.random() < 0.5 ? 'shotgun' : 'pistol'), 1); add('ammo', scaleCount(6)); } continue; }
+    if (k === 'armor') { if (Math.random() < v * diff('loot') * (G.placeMods?.loot() ?? 1)) add('armor:riot', 1); continue; }
+    if (k === 'melee') { if (Math.random() < v * diff('loot') * (G.placeMods?.loot() ?? 1)) add('melee:machete', 1); continue; }
+    if (MELEE[k] && typeof v === 'number') { if (Math.random() < v * diff('loot') * (G.placeMods?.loot() ?? 1)) add('melee:' + k, 1); continue; }
     if (v.length > 2 && Math.random() > v[2]) continue;   // [min, max, chance]: often there's none
     let n = v[0] + Math.floor(Math.random() * (v[1] - v[0] + 1));
     if (G.skillMul && Math.random() < G.skillMul('loot') - 1) n++;   // scavengers find a bit more
     add(k, scaleCount(n));
   }
-  const b = BAG_ODDS[type]; if (b && Math.random() < b[1] * diff('loot')) add('bag:' + b[0], 1);
+  const b = BAG_ODDS[type]; if (b && Math.random() < b[1] * diff('loot') * (G.placeMods?.loot() ?? 1)) add('bag:' + b[0], 1);
   if (BOOK_ODDS[type] && Math.random() < BOOK_ODDS[type]) { const books = Object.keys(ITEMS).filter(k => k.startsWith('book_')); add(Math.random() < 0.4 ? 'mag' : books[Math.floor(Math.random() * books.length)], 1); }
   return out;
 }
@@ -142,7 +142,7 @@ export const containerSystem = {
   init() {
     const inv = G.save.inv;
     if (inv.bag === undefined) inv.bag = G.save.world.day > 1 || (G.save.stats.kills || 0) > 0 ? 'hiking' : 'school';   // older saves: a bag big enough for what they carried
-    G.openContainer = openContainer; G.containerLabel = containerLabel; G.pzLoad = load; G.carried = carried; G.capacity = capacity;
+    G.openContainer = openContainer; G.containerContents = contents; G.containerLabel = containerLabel; G.pzLoad = load; G.carried = carried; G.capacity = capacity;
   },
   update() {
     if (cur && document.getElementById('modal').classList.contains('hidden')) cur = null;   // closed some other way (Esc)

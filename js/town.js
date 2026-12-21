@@ -269,6 +269,10 @@ export function planTown() {
       }
     }
   }
+  // the county courthouse: the Main Street shops of one block become one lot (chapter 5, chapter5.js). Done after the
+  // loop so every other lot keeps the same seed as before, and older saves keep their houses and cupboards.
+  const cl = lots.filter(l => l.block === 52 && l.face < 0 && l.zone === 'shop');
+  if (cl.length) { Object.assign(cl[0], { x0: Math.min(...cl.map(l => l.x0)), x1: Math.max(...cl.map(l => l.x1)), zone: 'courthouse', merged: cl.length }); for (const l of cl.slice(1)) lots.splice(lots.indexOf(l), 1); }
   // Route 4: a gas station and a motel on the south side, a diner on the north side
   const pick = (zone, fz, x) => { const l = lots.find(l => l.zone === 'house' && l.street === ROUTE && Math.sign(l.zf - ROUTE) === fz && l.x0 <= x && l.x1 >= x); if (l) l.zone = zone; };
   pick('gas', 1, 96); pick('motel', 1, -110); pick('diner', -1, 150); pick('gas', -1, -190);
@@ -1183,6 +1187,47 @@ function townInside(P) {
   }
   return !!h;
 }
+/* ---------- The Ashford County Courthouse (chapter 5: a home of your own) ----------
+  A courtroom at the front, the jail, a break room and the records room at the back. Steel front doors, a hand pump
+  and a generator out back. Its world positions go to G.courthouse for chapter5.js. */
+export const COURT = {};
+function buildCourthouse(g, gr, lot) {
+  const q = rng(lot.seed), lw = LW(lot), ld = LD(lot), yaw = LY(lot);
+  const W = Math.min(lw - 6, 30), D = Math.min(22, ld - 9), Hc = 4.4, set = 7;
+  const c = local(lot, 0, -set - D / 2), bd = new Bld(g, gr, c.x, c.z, yaw, 'ct' + lot.seed, q);
+  const EXT = [0xcfc6b2, L.side], E = () => EXT, I = () => [0xd6cdb6, L.plas], J = () => [0x9a9a92, L.conc];
+  const zi = -D / 2 + 7, xs = W / 6;
+  g.box(0, 0.035, 0, W, 0.05, D, K(L.woodf, 1.3), L.woodf, { skip: NOBOT });
+  const fw = []; for (const x of [-W / 2 + 3, -W / 4, W / 4, W / 2 - 3]) fw.push({ a: x - 0.6, b: x + 0.6, k: 'win', sill: 1.1, head: 3.2, v: q() < 0.7 ? 'glass' : 'broken' });
+  wallRun(bd, 'x', D / 2, -W / 2 - TW / 2, W / 2 + TW / 2, TW, Hc, E, I, [door(0, 2.4, 2.8), ...fw], [], 1);
+  wallRun(bd, 'x', -D / 2, -W / 2 - TW / 2, W / 2 + TW / 2, TW, Hc, I, E, [door(0, 1.2, 2.15), { a: -W / 2 + 2, b: -W / 2 + 3, k: 'win', sill: 1.6, head: 2.4, v: 'glass' }, { a: W / 2 - 3, b: W / 2 - 2, k: 'win', sill: 1.6, head: 2.4, v: 'glass' }], [], -1);
+  for (const s of [-1, 1]) { const o = []; for (let z = -D / 2 + 9; z < D / 2 - 1.5; z += 3.4) o.push({ a: z - 0.6, b: z + 0.6, k: 'win', sill: 1.1, head: 3.2, v: q() < 0.7 ? 'glass' : 'broken' });
+    wallRun(bd, 'z', s * W / 2, -D / 2 + TW / 2, D / 2 - TW / 2, TW, Hc, s > 0 ? E : I, s > 0 ? I : E, o, [], s); }
+  // the back rooms: the jail (left), the break room (middle), the records room (right)
+  wallRun(bd, 'x', zi, -W / 2 + TW / 2, W / 2 - TW / 2, TI, Hc, I, I, [door(-W / 3, 1.2), door(0, 1.2), door(W / 3, 1.2)], [-xs, xs], 0);
+  for (const s of [-1, 1]) wallRun(bd, 'z', s * xs, -D / 2 + TW / 2, zi - TI / 2, TI, Hc, s < 0 ? I : J, s < 0 ? J : I, [], [], 0);
+  // the courtroom: the judge's bench, then the pews in two rows
+  g.box(0, 0.55, zi + 1.4, 4.6, 1.1, 1.2, 0x5a4230, L.wood, { skip: NOBOT }); bd.coll(0, zi + 1.4, 4.6, 1.2, 1.1);
+  g.box(0, 1.2, zi + 0.6, 1.6, 0.1, 0.8, 0x5a4230, L.wood);
+  for (let z = zi + 4.2; z < D / 2 - 3; z += 1.3) for (const s of [-1, 1]) { bd.at(s * 3.2, z, 0, gg => FURN.pew(gg)); bd.coll(s * 3.2, z, 3.0, 0.45, 0.9); }
+  bd.search(-W / 2 + 1.5, zi + 1.5, 'Search the clerk\'s desk', 'desk');
+  furnish(bd, { x0: -W / 2, x1: -xs, z0: -D / 2, z1: zi, wins: {}, clear: [[-W / 3 - 0.9, zi - 1.4, -W / 3 + 0.9, zi]] }, [{ k: 'bed', c: 0x6a6e5a, arg: 0.9, walls: 'n' }, { k: 'bed', c: 0x6a6e5a, arg: 0.9, walls: 'n' }, { k: 'toilet' }]);
+  furnish(bd, { x0: -xs, x1: xs, z0: -D / 2, z1: zi, wins: {}, clear: [[-0.9, zi - 1.4, 0.9, zi], [-0.9, -D / 2, 0.9, -D / 2 + 1.4]] }, [{ k: 'counter', c: 0xe4ded2, arg: 2.2 }, { k: 'fridge', c: 0xe0dcd2 }, { k: 'table', centre: true }]);
+  furnish(bd, { x0: xs, x1: W / 2, z0: -D / 2, z1: zi, wins: {}, clear: [[W / 3 - 0.9, zi - 1.4, W / 3 + 0.9, zi]] }, [{ k: 'shelf' }, { k: 'shelf' }, { k: 'desk' }, { k: 'desk' }]);
+  // the porch: four columns and a step
+  g.box(0, 0.12, D / 2 + 1.6, 12, 0.24, 3.2, 0xbab2a0, L.conc, { skip: NOBOT });
+  for (const x of [-5, -1.8, 1.8, 5]) { g.box(x, Hc / 2, D / 2 + 2.8, 0.5, Hc, 0.5, 0xe2dccc, L.plas); bd.coll(x, D / 2 + 2.8, 0.5, 0.5, Hc); }
+  gr.box(0, Hc + 0.25, D / 2 + 1.6, 12.4, 0.5, 3.4, 0xd8d0be, L.plas);
+  const Hr = gable(gr, W, D, Hc, 0.2, 0x4a4440, EXT, 0.45, 0.32);
+  bd.inside(-W / 2 - 0.3, -D / 2 - 0.3, W / 2 + 0.3, D / 2 + 0.3, Hr + 0.5, Hc);
+  // out back: the hand pump and the generator
+  g.box(-2.5, 0.5, -D / 2 - 2, 0.3, 1.0, 0.3, 0x3a4a3a, L.metal); g.box(-2.5, 1.05, -D / 2 - 1.8, 0.12, 0.1, 0.7, 0x3a4a3a, L.metal); bd.coll(-2.5, -D / 2 - 2, 0.4, 0.4, 1.0);
+  g.box(3.5, 0.45, -D / 2 - 2, 1.4, 0.9, 0.8, 0xa8942a, L.metal); g.box(3.5, 0.95, -D / 2 - 2, 1.2, 0.1, 0.6, 0x2a2a2a, L.metal); bd.coll(3.5, -D / 2 - 2, 1.4, 0.8, 0.95);
+  SIGNS.push({ ...local(lot, 0, -set + 0.2 + 3.3), y: B + Hc + 0.25, w: 7, h: 0.55, yaw, text: 'ASHFORD COUNTY COURTHOUSE', bg: 0x3a3a34 });
+  const w = (x, z) => ({ x: bd.wx(x, z), z: bd.wz(x, z) });
+  Object.assign(COURT, { at: w, inside: [w(-W / 3, -D / 2 + 3), w(-W / 3 + 1.5, -D / 2 + 5), w(0, -D / 2 + 3), w(W / 3, -D / 2 + 3), w(W / 3 - 1.5, -D / 2 + 5), w(-W / 2 + 3, D / 2 - 3), w(W / 2 - 3, zi + 3)], ...w(0, 0), r: Math.hypot(W, D) / 2 + 3, door: w(0, D / 2 + 1.2), pump: w(-2.5, -D / 2 - 1.3), gen: w(3.5, -D / 2 - 1.2), lamp: w(0, D / 2 + 1.6),
+    records: [w(W / 2 - 2.2, -D / 2 + 2), w(W / 2 - 4.5, zi - 1.2), w(xs + 1.5, -D / 2 + 3.5)], cells: w(-W / 3, -D / 2 + 2.5), x0: -W / 2, x1: W / 2, z0: -D / 2, z1: D / 2, yaw, cx: bd.wx(0, 0), cz: bd.wz(0, 0) });
+}
 export function buildTown(scene, more) {
   const t0 = performance.now(), plan = planTown(), byBlock = new Map();
   const geo = b => byBlock.get(b) || byBlock.set(b, { g: new Geo(), gr: new Geo() }).get(b);
@@ -1197,6 +1242,7 @@ export function buildTown(scene, more) {
       case 'gas': buildGas(g, gr, lot); break;
       case 'motel': buildMotel(g, gr, lot); break;
       case 'church': buildChurch(g, gr, lot); break;
+      case 'courthouse': buildCourthouse(g, gr, lot); si += lot.merged - 1; break;   // the shops it replaced keep their turn in the list
       case 'park': buildPark(g, gr, lot); break;
       case 'cemetery': buildCemetery(g, gr, lot); break;
       case 'warehouse': buildWarehouse(g, gr, lot); break;

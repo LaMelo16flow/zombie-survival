@@ -18,6 +18,7 @@ Read this first. Last updated: 2026-12-20.
 - Stage 1, a clean base: new title screen, creator fixed, old story texts removed, `docs/STORY.md` and `README.md` rewritten
 - Stage 2, the first day: six goals that teach by doing, only slow zombies until your first fight, tips rewritten for the isometric game
 - Stage 3, horde nights at your home: the house where you last slept, boards count, no sleeping through it
+- Chapter 5, the courthouse: starts when the water goes off, 7 goals, hand pump, generator, the Open / Closed / Trading / Alone choice (`js/chapter5.js`, building in `js/town.js`)
 - Tests that pass: `tools/playtest.mjs`, `tools/storytest.mjs` (new) and `tools/mechanics.mjs`. Run `mechanics` in parts, for example `node tools/mechanics.mjs URL craft,guns`: all of it takes about 20 minutes without a graphics card
 
 - 2026-12-20: plan for chapters 5–6 and beyond written in `docs/STORY.md` (4c), from Melo's bible. Nothing coded yet, no tests run
@@ -26,16 +27,16 @@ Read this first. Last updated: 2026-12-20.
 
 ## Next
 
-- Build chapter 5 at the county courthouse (Melo chose it on 2026-12-20). Still open: whether the old house stays reachable after you move
 - Owner: try the new preview on a real PC. Only low graphics was tested
 - Owner's choices: special zombies or mostly normal ones, the ending, voices or text only
 - No separate repository: the owner chose on 2026-12-20 to keep THE LAST BREATH on this branch
-- Then chapter 6 (the fence), from `docs/CHAPTERS-PLAN.md`
+- Next: chapter 6 (the fence), from `docs/CHAPTERS-PLAN.md`
 
 ## History
 
 | Date | Change |
 |---|---|
+| 2026-12-20 | Chapter 5: the courthouse, from the water going off to the Open / Closed / Trading / Alone choice |
 | 2026-12-20 | Stages 2 and 3: the first day, horde nights at your home, beds in town; chapter 5 = the courthouse |
 | 2026-12-20 | Stage 1 of the game plan: title, creator, texts, documents and tests for Ashford |
 | 2026-12-20 | Planned chapters 5 to 8 (notes only, no code change) |

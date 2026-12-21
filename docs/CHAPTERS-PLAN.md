@@ -17,6 +17,7 @@ the player decides to stop following it. Nothing here is coded yet.
 
 - **Why the player moves:** the water stops on a day between 7 and 14 and the power between 10 and 20. What is left in
   the house, and the house itself, do not last. The house is not a home, it is a place you were in.
+- **Built 2026-12-20** (`js/chapter5.js`): starts when the water goes off; the old house stays and keeps what you left.
 - **The place:** Melo chose **the county courthouse** (2026-12-20). The two ideas were:
   - *The county courthouse* on the town square: heavy doors, a jail, a records room full of the trail, and a roof you
     can see the whole town from.

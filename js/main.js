@@ -36,6 +36,7 @@ import { pzSystem, startProfile } from './pz.js';
 import { containerSystem } from './containers.js';
 import { decaySystem } from './decay.js';
 import { hotbarSystem } from './hotbar.js';
+import { chapter5System } from './chapter5.js';
 import { ashfordSystem, newStory } from './ashford.js';
 import { compassSystem } from './compass.js';
 import { wheelSystem, WHEEL_SLOW } from './wheel.js';
@@ -108,7 +109,7 @@ function startGame(save) {
   document.getElementById('title').classList.add('hidden');
   document.getElementById('hud').classList.remove('hidden');
   createPlayer();
-  G.systems = [combatSystem, weatherSystem, dayNight, survival, zombieSystem, meleeSystem, interactSystem, locationSystem, npcSystem, storageSystem, effectsSystem, buildingSystem, vehicleSystem, craftingSystem, gatherSystem, fellingSystem, animalSystem, characterSystem, pzSystem, containerSystem, decaySystem, missionSystem, eventsSystem, regionSystem, defenseSystem, propSystem, survivorSystem, hordeSystem, tutorialSystem, ashfordSystem, compassSystem, wheelSystem, hotbarSystem, uiSystem];
+  G.systems = [combatSystem, weatherSystem, dayNight, survival, zombieSystem, meleeSystem, interactSystem, locationSystem, npcSystem, storageSystem, effectsSystem, buildingSystem, vehicleSystem, craftingSystem, gatherSystem, fellingSystem, animalSystem, characterSystem, pzSystem, containerSystem, decaySystem, missionSystem, eventsSystem, regionSystem, defenseSystem, propSystem, survivorSystem, hordeSystem, tutorialSystem, ashfordSystem, chapter5System, compassSystem, wheelSystem, hotbarSystem, uiSystem];
   for (const s of G.systems) s.init?.();
   if (!LOW_GFX && !G.propsBuilt) { G.propsBuilt = true; buildRealProps(G.scene); }   // PC: real street props, placed by the world builders (loads in the background)
   initHUD();
