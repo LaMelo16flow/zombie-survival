@@ -29,7 +29,7 @@ Read this first. Last updated: 2026-12-20.
 - Build chapter 5 at the county courthouse (Melo chose it on 2026-12-20). Still open: whether the old house stays reachable after you move
 - Owner: try the new preview on a real PC. Only low graphics was tested
 - Owner's choices: special zombies or mostly normal ones, the ending, voices or text only
-- The owner wanted THE LAST BREATH in its own new repository, `the-last-breath`. It was not found on 2026-12-19, so the work is still in this branch
+- No separate repository: the owner chose on 2026-12-20 to keep THE LAST BREATH on this branch
 - Then chapter 6 (the fence), from `docs/CHAPTERS-PLAN.md`
 
 ## History
