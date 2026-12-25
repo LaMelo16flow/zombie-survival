@@ -95,6 +95,14 @@ function play(a, name, speed = 1) {
   act.reset().play(); if (a.act && a.act !== act) a.act.crossFadeTo(act, name === 'death' ? 0.15 : 0.25, false); a.act = act;
 }
 
+// Creatures the owner made in My workplace (js/creations.js): a textured GLB with the clips idle, walk, run, slash, hurt.
+// like: 'wolf' hunts you, 'deer' walks about and only runs when hurt. Nothing to butcher; a dead one fades from the map.
+export function addMadeKind(id, k, gltf) {
+  const root = gltf.scene, clip = n => gltf.animations.find(c => c.name === n), box = new THREE.Box3().setFromObject(root), size = box.getSize(new THREE.Vector3()), s = k.tall / size.y;
+  root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; o.material.envMapIntensity = 0.8; } });
+  KINDS[id] = { ...k, made: true, loot: {}, h: k.tall * 0.6, len: Math.max(0.6, Math.min(3, Math.max(size.x, size.z) * s)), color: 0x777777 };
+  models[id] = { root, scale: s, lift: -box.min.y * s, clips: { idle: clip('idle'), walk: clip('walk'), run: clip('run'), attack: clip('slash'), hit: clip('hurt') } };
+}
 export const animals = [];
 function spawn(kind, x, z) {
   const k = KINDS[kind], g = new THREE.Group();
@@ -116,16 +124,18 @@ function add(kind, k, g, legs, body) {
 }
 function hurt(a, dmg) {
   if (!a.alive) return;
+  const like = a.k.like || a.kind;
   a.hp -= dmg; damageNumber(a.pos.x, a.pos.y + a.k.h + 0.6, a.pos.z, dmg);
   burst(a.pos.x, a.pos.y + a.k.h, a.pos.z, 0x9a1018, 6, 3); impact(a.pos.x, a.pos.y + a.k.h, a.pos.z, 0xffffff, 0.4); sfx.hit();
-  a.state = a.kind === 'stag' || a.kind === 'wolf' ? 'attack' : 'flee';
+  a.state = like === 'stag' || like === 'wolf' ? 'attack' : 'flee';
   if (a.hp > dmg && a.mixer && a.kind !== 'deer' && a.kind !== 'fox') { play(a, 'hit', 1.6); a.hitT = 0.35; }
   for (const o of animals) if (o.kind === a.kind && o.alive && Math.hypot(o.pos.x - a.pos.x, o.pos.z - a.pos.z) < 20) o.state = a.state;   // herd reacts
   if (a.hp <= 0) die(a);
 }
 function die(a) {
   a.alive = false;
-  if (a.mixer) play(a, 'death', 1.3); else { a.g.rotation.z = Math.PI / 2; a.g.position.y += a.k.h * 0.3; }
+  if (a.mixer && a.acts.death) play(a, 'death', 1.3); else { a.g.rotation.z = Math.PI / 2; a.g.position.y += a.k.h * 0.3; }
+  if (a.k.made) { a.deadT = 0; return; }
   G.emit('animalKilled', a);
   a.inter = addInteractable({ getPos: () => a.pos, r: 2.4, label: () => `Butcher the ${a.k.name.toLowerCase()}`, action: () => {
     const inv = G.save.inv, got = [], bonus = G.skillMul?.('hunt') || 1;
@@ -175,24 +185,25 @@ export const animalSystem = {
       const a = animals[i], k = a.k;
       const dx = P.pos.x - a.pos.x, dz = P.pos.z - a.pos.z, d = Math.hypot(dx, dz);
       if (d > 190) { if (a.inter) removeInteractable(a.inter); G.scene.remove(a.g); animals.splice(i, 1); continue; }
-      if (!a.alive) { if (a.mixer && d < 100) a.mixer.update(dt); continue; }
+      if (!a.alive) { if (a.k.made) { a.deadT += dt; if (a.deadT > 40) { G.scene.remove(a.g); animals.splice(i, 1); } continue; } if (a.mixer && d < 100) a.mixer.update(dt); continue; }
       a.cd -= dt; a.t -= dt;
-      let speed = 0, face = null;
-      if (a.kind === 'fox' || a.kind === 'deer') {
-        if (d < k.scared * loud * (G.player.elevated ? 0.4 : 1)) a.state = 'flee';
-        if (a.state === 'flee') { face = Math.atan2(-dx, -dz); speed = k.run; if (d > k.scared * 2.5) a.state = 'wander'; }
+      let speed = 0, face = null; const kind = k.like || a.kind;
+      if (k.made && a.home && a.state === 'wander' && Math.hypot(a.pos.x - a.home.x, a.pos.z - a.home.z) > 9) { a.rot = Math.atan2(a.home.x - a.pos.x, a.home.z - a.pos.z); a.walk = true; }   // stays near its place
+      if (kind === 'fox' || kind === 'deer') {
+        if (d < (k.scared || 0) * loud * (G.player.elevated ? 0.4 : 1)) a.state = 'flee';
+        if (a.state === 'flee') { face = Math.atan2(-dx, -dz); speed = k.run; if (d > (k.scared || 12) * 2.5) a.state = 'wander'; }
       } else {
-        const range = a.kind === 'wolf' ? k.hunt * (isNight() ? 1.4 : 1) : k.angry;
+        const range = kind === 'wolf' ? k.hunt * (isNight() ? 1.4 : 1) : k.angry;
         if (d < range && !G.dead && !G.driving) a.state = 'attack';
         if (a.state === 'attack') {
           if (a.hp < k.hp * 0.3 || d > range * 2.5) { a.state = a.hp < k.hp * 0.3 ? 'flee' : 'wander'; a.warned = false; }
           face = Math.atan2(dx, dz); speed = d > 1.6 ? k.run : 0;
           // v0.48: a warning before the first attack (the stag paws and lowers its antlers, the wolf crouches and growls),
           // then the stag charges faster; every bite or gore is a visible lunge
-          if (!a.warned) { a.warned = true; a.windT = a.kind === 'stag' ? 0.9 : 0.5; if (d < 40) sfx.groan(a.pos.x, a.pos.z, a.kind === 'stag' ? 1.1 : 2.2); }
+          if (!a.warned) { a.warned = true; a.windT = kind === 'stag' ? 0.9 : 0.5; if (d < 40) sfx.groan(a.pos.x, a.pos.z, kind === 'stag' ? 1.1 : 2.2); }
           if (a.windT > 0) { a.windT -= dt; speed = 0; }
-          else if (a.kind === 'stag' && d > 2.5) speed = k.run * 1.25;
-          if (d < 1.8 && a.cd <= 0 && !G.player.elevated && !(a.windT > 0)) { a.cd = 1.2; a.atkT = a.mixer ? 0.6 : 0.35; P.hurt(k.dmg, a.kind, a); if (a.kind === 'stag') { G.player.pos.x += dx / d * 1.5; G.player.pos.z += dz / d * 1.5; } }
+          else if (kind === 'stag' && d > 2.5) speed = k.run * 1.25;
+          if (d < 1.8 && a.cd <= 0 && !G.player.elevated && !(a.windT > 0)) { a.cd = 1.2; a.atkT = a.mixer ? 0.6 : 0.35; P.hurt(k.dmg, kind, a); if (kind === 'stag') { G.player.pos.x += dx / d * 1.5; G.player.pos.z += dz / d * 1.5; } }
         }
         if (a.state === 'flee') { face = Math.atan2(-dx, -dz); speed = k.run; if (d > 60) a.state = 'wander'; }
       }

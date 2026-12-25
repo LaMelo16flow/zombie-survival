@@ -7,6 +7,20 @@ Every round follows the same loop: **playtest → pick the biggest problems → 
 
 ---
 
+## Creations from My workplace (2026-12-25)
+
+**Why:** the owner makes pictures and 3D models in My workplace and wants them in the game without anyone writing code.
+
+**Changed**
+- `js/creations.js` reads `models/workplace/list.json` (what is in the game) and `places.json` (14 places in Ashford County). Kinds: thing (solid), friend (walks about, runs when hurt), enemy (hunts you). The list is empty for now.
+- Moving creations use the animal system (`addMadeKind` in `js/animals.js`): zombies, hits and damage already work with it. Nothing to butcher; a killed one comes back later.
+- "Try it": when `window.__try = { name }` is set, a new game starts beside that creation and nothing else hostile from the list appears.
+- `js/install.js` no longer stops the game in a locked frame. The Windows build includes `models/`.
+
+**Tested:** a chest, a stag and a hound in the park and a box at home, on a PC screen and in a locked phone-size frame; `playtest.mjs` and `storytest.mjs` pass. Not tested on a real phone or PC.
+
+---
+
 ## Chapter 6 — The Fence, and crowds that come for noise (2026-12-20)
 
 **Why:** the story talked about the quarantine fence, but there wasn't one, and loud things didn't really cost you anything.

@@ -1,6 +1,6 @@
 # Status
 
-Read this first. Last updated: 2026-12-20.
+Read this first. Last updated: 2026-12-25.
 
 ## Now
 
@@ -9,6 +9,7 @@ Read this first. Last updated: 2026-12-20.
 
 ## Done on THE LAST BREATH
 
+- Creations from My workplace: `models/workplace/` list and places, read by `js/creations.js`, no code needed to add one (the list is empty). "Try it" starts the game beside one
 - Isometric camera and muted look
 - Air system removed
 - Moodles, injuries and the incurable infection
@@ -37,6 +38,7 @@ Read this first. Last updated: 2026-12-20.
 
 | Date | Change |
 |---|---|
+| 2026-12-25 | Creations from My workplace: things, friends and enemies at 14 places, with Try it |
 | 2026-12-20 | Chapter 6: the fence round the town, gates, the gap, the Route 4 choice; crowds drawn by noise |
 | 2026-12-20 | Chapter 5: the courthouse, from the water going off to the Open / Closed / Trading / Alone choice |
 | 2026-12-20 | Stages 2 and 3: the first day, horde nights at your home, beds in town; chapter 5 = the courthouse |

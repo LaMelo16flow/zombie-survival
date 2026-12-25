@@ -1,0 +1,16 @@
+{ "v": 1, "kinds": ["thing", "friend", "enemy"], "places": [
+  {"id": "home", "en": "Your house", "fr": "Ta maison", "x": 0, "z": 0, "r": 14, "home": true, "safe": true},
+  {"id": "park", "en": "The town park", "fr": "Le parc de la ville", "x": 24, "z": 113, "r": 24},
+  {"id": "centre", "en": "Ashford Centre", "fr": "Le centre d’Ashford", "x": 0, "z": 0, "r": 42},
+  {"id": "courthouse", "en": "The courthouse", "fr": "Le tribunal", "x": -61, "z": 50, "r": 32},
+  {"id": "church", "en": "The church", "fr": "L’église", "x": -48, "z": -59, "r": 34},
+  {"id": "cemetery", "en": "The cemetery", "fr": "Le cimetière", "x": -192, "z": -211, "r": 28},
+  {"id": "school", "en": "Ashford High school", "fr": "Le lycée d’Ashford", "x": -40, "z": 150, "r": 40},
+  {"id": "motel", "en": "The motel on Route 4", "fr": "Le motel de la Route 4", "x": -120, "z": 216, "r": 30},
+  {"id": "diner", "en": "The diner on Route 4", "fr": "Le restaurant de la Route 4", "x": 147, "z": 177, "r": 28},
+  {"id": "farm", "en": "Kerr Farm", "fr": "La ferme Kerr", "x": -640, "z": 320, "r": 45},
+  {"id": "radio", "en": "KXAF Radio", "fr": "La radio KXAF", "x": -40, "z": -620, "r": 42},
+  {"id": "pump", "en": "The Old Pump House", "fr": "L’ancienne station de pompage", "x": 600, "z": 330, "r": 40},
+  {"id": "shacks", "en": "River Shacks", "fr": "Les cabanes de la rivière", "x": 620, "z": -200, "r": 45},
+  {"id": "lodge", "en": "Burnt Pines Lodge", "fr": "Le chalet Burnt Pines", "x": 260, "z": -560, "r": 42}
+] }

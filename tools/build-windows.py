@@ -21,7 +21,7 @@ json.dump(pkg, open(f'{src}/package.json', 'w'), indent=2)
 os.makedirs(f'{src}/game')
 for f in ('index.html',):
     shutil.copy(f, f'{src}/game')
-for d in ('css', 'js', 'lib', 'icons', 'audio', 'assets'):
+for d in ('css', 'js', 'lib', 'icons', 'audio', 'assets', 'models'):
     if os.path.isdir(d): shutil.copytree(d, f'{src}/game/{d}')
 # build stamp shown on the title screen, so two copies of the game can be told apart
 stamp = subprocess.run(['git', 'log', '-1', '--format=%h %cs'], capture_output=True, text=True).stdout.strip()

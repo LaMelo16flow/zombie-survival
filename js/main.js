@@ -3,7 +3,7 @@ import { G, VERSION, newSave } from './state.js';
 import { RGBELoader } from '../lib/RGBELoader.js';
 import { buildRealProps } from './realprops.js';
 import { initInput, endFrame, input, trigger, pollPad } from './input.js';
-import { buildTerrain, buildForest, waterUniforms, G_grass, updateCulling, nearGrass } from './world.js';
+import { buildTerrain, buildForest, waterUniforms, G_grass, updateCulling, nearGrass, blockedAt, inWater, wallBetween, heightAt } from './world.js';
 import { settings, initSettings, trackFrame, openGameSettings, quality } from './settings.js';
 import { tutorialSystem } from './tutorial.js';
 import { initInstall } from './install.js';
@@ -31,6 +31,7 @@ import { craftingSystem } from './crafting.js';
 import { gatherSystem } from './gather.js';
 import { fellingSystem } from './felling.js';
 import { animalSystem } from './animals.js';
+import { creationSystem, creations } from './creations.js';
 import { characterSystem, openCreator, animatePreview, PERKS } from './character.js';
 import { pzSystem, startProfile } from './pz.js';
 import { containerSystem } from './containers.js';
@@ -111,7 +112,7 @@ function startGame(save) {
   document.getElementById('title').classList.add('hidden');
   document.getElementById('hud').classList.remove('hidden');
   createPlayer();
-  G.systems = [combatSystem, weatherSystem, dayNight, survival, zombieSystem, meleeSystem, interactSystem, locationSystem, npcSystem, storageSystem, effectsSystem, buildingSystem, vehicleSystem, craftingSystem, gatherSystem, fellingSystem, animalSystem, characterSystem, pzSystem, containerSystem, decaySystem, missionSystem, eventsSystem, regionSystem, defenseSystem, propSystem, survivorSystem, hordeSystem, tutorialSystem, ashfordSystem, chapter5System, fenceSystem, migrationSystem, compassSystem, wheelSystem, hotbarSystem, uiSystem];
+  G.systems = [combatSystem, weatherSystem, dayNight, survival, zombieSystem, meleeSystem, interactSystem, locationSystem, npcSystem, storageSystem, effectsSystem, buildingSystem, vehicleSystem, craftingSystem, gatherSystem, fellingSystem, animalSystem, creationSystem, characterSystem, pzSystem, containerSystem, decaySystem, missionSystem, eventsSystem, regionSystem, defenseSystem, propSystem, survivorSystem, hordeSystem, tutorialSystem, ashfordSystem, chapter5System, fenceSystem, migrationSystem, compassSystem, wheelSystem, hotbarSystem, uiSystem];
   for (const s of G.systems) s.init?.();
   if (!LOW_GFX && !G.propsBuilt) { G.propsBuilt = true; buildRealProps(G.scene); }   // PC: real street props, placed by the world builders (loads in the background)
   initHUD();
@@ -178,6 +179,14 @@ if (local) btn(`Continue (day ${local.world.day})`, () => startGame(local), 'pri
 if (!local) document.getElementById('title').classList.add('fresh');
 const boot = takeBootSave();
 if (boot) startGame(boot);
+// "Try it" in My workplace opens the game with window.__try = { name }: a new game starts at once beside that creation. Nothing is saved.
+if (window.__try && !boot) {
+  const s = newSave('Test'); s.difficulty = 'story'; newStory(s); s.ab.opened = true; startGame(s);
+  const wait = setInterval(() => { if (!creationSystem.ready || !G.player) return; clearInterval(wait);
+    const c = creations.find(q => q.e.name === window.__try.name); if (!c) return; const far = c.e.kind === 'enemy' ? 19 : 4 + c.tall; let q = null;
+    for (let a = 0.8; a < 7.1 && !q; a += 0.4) { const x = c.home.x + Math.sin(a) * far, z = c.home.z + Math.cos(a) * far; if (!blockedAt(x, z, 0.6) && !inWater(x, z) && !wallBetween(x, z, c.home.x, c.home.z, heightAt(x, z) + 1)) q = { x, z }; }
+    q = q || { x: c.home.x + 3, z: c.home.z + 3 }; const P = G.player; P.pos.x = q.x; P.pos.z = q.z; P.pos.y = heightAt(q.x, q.z) + 0.2; P.rot = Math.atan2(c.home.x - q.x, c.home.z - q.z); }, 200);
+}
 G.music?.cue('theme');   // the main theme on the title screen (starts with the first click or key)
 requestAnimationFrame(loop);
 G.newGame = () => { clearLocal(); location.reload(); };
